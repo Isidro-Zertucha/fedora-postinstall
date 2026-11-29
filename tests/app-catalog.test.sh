@@ -69,7 +69,7 @@ assert_contains "$README" 'GSConnect'
 
 # Morrow replaces Obsidian as the notes/PKM app; latest AppImage with SHA-256.
 # It is opt-in: it inherits Obsidian's role, not its old default-section slot.
-assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)'
+assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol automount)'
 if grep -Eq '^DEFAULT_SECTIONS=.*morrow' "$SCRIPT"; then
     fail 'morrow must not be a default section'
 fi

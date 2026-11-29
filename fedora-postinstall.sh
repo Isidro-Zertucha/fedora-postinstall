@@ -16,6 +16,8 @@
 #            Center), Aura live wallpapers, tldr, desktop extras
 #   morrow   Morrow — local-first notes/PKM workspace replacing Obsidian. Reads
 #            existing Obsidian Markdown vaults; pinned v2.3.0 AppImage, SHA-256 verified
+#   automount Labeled internal BTRFS/ext4 drives mounted at boot under
+#            /run/media/system/<LABEL> — Bazzite model, Fedora-native service
 #
 # Optional sections (only with --with):
 #   legion      Lenovo Legion power modes (verifies native kernel support first)
@@ -58,7 +60,7 @@
 #   limusic     limusic audio player — pinned v1.4.1 RPM, SHA-256 verified
 #   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, pinned
 #               v3.2.1 official Fedora RPM, SHA-256 verified
-#
+
 # Runtime toggles (after gametweaks is installed):
 #   sudo ./fedora-postinstall.sh --scx on|off|status|boot-on|boot-off
 #   (or the installed shortcut:  scx-toggle on|off|status|boot-on|boot-off)
@@ -101,7 +103,7 @@ set -uo pipefail
 # ---------------------------------------------------------------------------
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
-DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
+DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol automount)
 OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
@@ -525,6 +527,7 @@ declare -A SECTION_DESC=(
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [limusic]="limusic — music player (latest official RPM)"
     [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
+    [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -538,7 +541,7 @@ MENU_CATEGORY_NAMES=(
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
-    "privacy base codecs nvidia snapper virt battery legion asus peripherals gametweaks"
+    "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox"
     "gaming wine lutris heroic faugus aurora fastclient fullsteam"
@@ -1163,6 +1166,90 @@ section_flatpak() {
         # COSMIC Store reads the system remotes, so Flathub is enough here.
         ok "COSMIC detected — COSMIC Store picks up Flathub; Flatseal covers permissions"
     fi
+}
+
+section_automount() {
+    header "AUTOMOUNT — labeled internal drives ready at boot"
+
+    # Bazzite solves this with ublue-os-media-automount. On package-based Fedora
+    # there is no immutable image to protect, but editing /etc/fstab is still a
+    # shared contract: one bad line can block boot. Keep Bazzite's safety filters
+    # and mount through a oneshot unit with nofail instead, so a missing disk is
+    # harmless and the drives are visible before the desktop starts.
+    cat > /usr/local/bin/fedora-automount <<'FEDORA_AUTOMOUNT'
+#!/usr/bin/env bash
+# Mount labeled internal BTRFS/ext4 partitions that are neither already mounted
+# nor declared in /etc/fstab. Adapted from Bazzite's ublue-os-media-automount.
+set -u
+
+fs_opts() {
+    case "$1" in
+        ext4)  printf '%s' 'defaults,noatime,errors=remount-ro,nofail,rw,users,exec,x-gvfs-show' ;;
+        btrfs) printf '%s' 'defaults,noatime,lazytime,commit=120,discard=async,compress-force=zstd:1,space_cache=v2,nofail,rw,users,exec,x-gvfs-show' ;;
+        *)     return 1 ;;
+    esac
+}
+
+# findmnt -s reads fstab entries without requiring them to be mounted. Bazzite
+# uses PARTUUIDs as the identity because device names can move between boots.
+declare -A declared=()
+while IFS= read -r partuuid; do
+    [[ -n "$partuuid" ]] && declared["$partuuid"]=1
+done < <(findmnt -s -n -o PARTUUID 2>/dev/null || true)
+
+# lsblk -P emits KEY="value" pairs; pull one field without eval'ing device data.
+field() {
+    [[ $1 =~ (^|[[:space:]])$2=\"([^\"]*)\" ]] || return 1
+    printf '%s' "${BASH_REMATCH[2]}"
+}
+
+while IFS= read -r line; do
+    name=$(field "$line" NAME || true)
+    fstype=$(field "$line" FSTYPE || true)
+    type=$(field "$line" TYPE || true)
+    hotplug=$(field "$line" HOTPLUG || true)
+    mountpoints=$(field "$line" MOUNTPOINTS || true)
+    label=$(field "$line" LABEL || true)
+    partlabel=$(field "$line" PARTLABEL || true)
+    partuuid=$(field "$line" PARTUUID || true)
+
+    [[ "$type" == "part" ]] || continue
+    base=${name##*/}
+    [[ "$base" =~ ^(sd[a-z][0-9]+|nvme[0-9]+n[0-9]+p[0-9]+)$ ]] || continue
+    opts=$(fs_opts "$fstype") || continue
+    [[ -z "${declared[$partuuid]:-}" ]] || continue
+    [[ -z "$mountpoints" ]] || continue
+    [[ "$hotplug" != "1" ]] || continue
+    [[ -n "$label" || -n "$partlabel" ]] || continue
+
+    if ! systemd-mount --collect --no-block --options="$opts" "$name"; then
+        echo "fedora-automount: failed to mount $name" >&2
+    fi
+done < <(lsblk -P -p -o NAME,FSTYPE,TYPE,HOTPLUG,MOUNTPOINTS,LABEL,PARTLABEL,PARTUUID 2>/dev/null || true)
+FEDORA_AUTOMOUNT
+    chmod +x /usr/local/bin/fedora-automount
+
+    cat > /etc/systemd/system/fedora-automount.service <<'FEDORA_AUTOMOUNT_SVC'
+[Unit]
+Description=Mount labeled internal BTRFS/ext4 partitions
+Documentation=man:systemd-mount(1)
+After=local-fs.target
+Wants=local-fs.target
+ConditionPathExists=/usr/local/bin/fedora-automount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/fedora-automount
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+FEDORA_AUTOMOUNT_SVC
+
+    step "Enable automount at boot" bash -c \
+        'systemctl daemon-reload && systemctl enable --now fedora-automount.service'
+
+    ok "Labeled internal drives mount under /run/media/system/<LABEL> at boot"
 }
 
 section_gsconnect() {

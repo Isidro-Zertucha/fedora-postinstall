@@ -60,6 +60,9 @@
 #   limusic     limusic audio player — pinned v1.4.1 RPM, SHA-256 verified
 #   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, pinned
 #               v3.2.1 official Fedora RPM, SHA-256 verified
+#   anvildroid  AnvilDroid + Waydroid for Android games (COD Mobile). Opt-in:
+#               AMD/Mesa default, NVIDIA needs explicit opt-in, no spoofing
+#               automation, no anti-cheat claims
 
 # Runtime toggles (after gametweaks is installed):
 #   sudo ./fedora-postinstall.sh --scx on|off|status|boot-on|boot-off
@@ -104,7 +107,7 @@ set -uo pipefail
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol automount)
-OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow)
+OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow anvildroid)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -528,6 +531,7 @@ declare -A SECTION_DESC=(
     [limusic]="limusic — music player (latest official RPM)"
     [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
     [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
+    [anvildroid]="AnvilDroid + Waydroid for Android games (COD Mobile) — AMD/Mesa default, NVIDIA opt-in"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -544,7 +548,7 @@ MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox"
-    "gaming wine lutris heroic faugus aurora fastclient fullsteam"
+    "gaming wine lutris heroic faugus aurora fastclient fullsteam anvildroid"
     "media streaming creative music photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow"
 )
@@ -983,6 +987,8 @@ external_phase Aurora \
     refresh_latest_github_rpm "Aurora" "mollie2999/Aurora" "-1.x86_64.rpm" "^aurora$"
 external_phase Morrow \
     refresh_latest_github_appimage "Morrow" "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"
+external_phase AnvilDroid \
+    refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1.x86_64.rpm" "^anvildroid-controller$"
 
 echo "==> firmware"
 fw_phase "firmware metadata refresh" refresh --force
@@ -2785,6 +2791,42 @@ section_aurora() {
     warn "Aurora is a BETA release candidate and follows the latest release — expect rough edges, do not rely on it daily."
     step "Aurora (BETA — latest release, SHA-256 verified)" \
         install_latest_github_rpm "mollie2999/Aurora" "-1.x86_64.rpm" "aurora.rpm"
+}
+
+# AnvilDroid is the front-end for a Waydroid container. This section installs
+# only signed Fedora packages and a release-API digest-verified RPM; it never
+# touches GRUB, SELinux, sysctl, an existing Waydroid image, or a hidden
+# curl-to-shell. The GAPPS image, ARM translation, GPU selection, keymaps and
+# device identity spoofing stay in AnvilDroid's GUI where the choice is visible.
+section_anvildroid() {
+    header "ANVILDROID — Waydroid + COD Mobile controls (opt-in)"
+
+    warn "COD Mobile is not officially supported on Waydroid: boot, input and account risk depend on the game's own anti-cheat. No ban guarantee is made."
+    warn "AnvilDroid device identity spoofing is a GUI option, NOT enabled here. Using it is an explicit, non-default choice and carries account risk."
+    warn "Never present this setup as an anti-cheat bypass; use an account you accept risking."
+
+    if [[ "${XDG_SESSION_TYPE:-}" != "wayland" ]]; then
+        warn "Waydroid needs a Wayland session. Log into 'Plasma (Wayland)' before using AnvilDroid."
+    fi
+
+    local gpu=""
+    if command -v lspci >/dev/null 2>&1; then
+        gpu=$(lspci -nn 2>/dev/null | grep -Ei 'vga|3d|display' || true)
+    fi
+    if grep -qi nvidia <<<"$gpu"; then
+        warn "NVIDIA GPU detected: AnvilDroid marks NVIDIA support experimental (driver 535+, kernel modesetting, /dev/udmabuf, single GPU, matching Vulkan ICD). AMD + Mesa is the supported default."
+        if [[ "${ANVILDROID_NVIDIA:-}" != "1" ]]; then
+            err "NVIDIA needs an explicit opt-in: re-run with ANVILDROID_NVIDIA=1"
+            warn "No AnvilDroid or Waydroid changes were made."
+            return 0
+        fi
+        warn "NVIDIA opt-in accepted; no kernel or driver setting is changed by this installer."
+    fi
+
+    step "Waydroid (Fedora package)" dnf -y install waydroid
+    step "Waydroid container service" systemctl enable --now waydroid-container.service
+    step "AnvilDroid controller (latest GitHub release, SHA-256 verified)" \
+        install_latest_github_rpm "anvildroid/anvildroid" "-1.x86_64.rpm" "anvildroid.rpm"
 }
 
 section_fastclient() {

@@ -29,8 +29,9 @@ assert_contains "$README" 'ANVILDROID_NVIDIA=1'
 
 # The RPM must be resolved from the release API and digest-verified like the
 # other GitHub-backed installs; no checked-in version or digest is acceptable.
-assert_contains "$SCRIPT" 'install_latest_github_rpm "anvildroid/anvildroid" "-1.x86_64.rpm" "anvildroid.rpm"'
-assert_contains "$SCRIPT" 'refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1.x86_64.rpm" "^anvildroid-controller$"'
+assert_contains "$SCRIPT" 'install_latest_github_rpm "anvildroid/anvildroid" "-1-x86_64.rpm" "anvildroid.rpm"'
+assert_contains "$SCRIPT" 'refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1-x86_64.rpm" "^anvildroid-controller$"'
+assert_not_contains "$SCRIPT" 'anvildroid/anvildroid" "-1.x86_64.rpm"'
 
 # Safety invariants: the section never touches boot, SELinux, kernel args, an
 # existing Waydroid image, or a hidden curl-to-shell. Device identity spoofing
@@ -91,11 +92,11 @@ fi
 run_section '1' "$NVIDIA_GPU"
 assert_contains "$ACTION_LOG" 'dnf -y install waydroid'
 assert_contains "$ACTION_LOG" 'systemctl enable --now waydroid-container.service'
-assert_contains "$ACTION_LOG" 'install_latest_github_rpm anvildroid/anvildroid -1.x86_64.rpm anvildroid.rpm'
+assert_contains "$ACTION_LOG" 'install_latest_github_rpm anvildroid/anvildroid -1-x86_64.rpm anvildroid.rpm'
 
 # AMD (the default target) needs no extra opt-in.
 run_section '' "$AMD_GPU"
-assert_contains "$ACTION_LOG" 'install_latest_github_rpm anvildroid/anvildroid -1.x86_64.rpm anvildroid.rpm'
+assert_contains "$ACTION_LOG" 'install_latest_github_rpm anvildroid/anvildroid -1-x86_64.rpm anvildroid.rpm'
 assert_not_contains "$OUT_LOG" 'ERR'
 
 echo 'PASS: AnvilDroid section wiring, digest verification, and NVIDIA opt-in gate'

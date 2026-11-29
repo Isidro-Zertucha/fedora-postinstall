@@ -633,6 +633,43 @@ validate_menu_categories() {
         err "Menu categories cover $count of ${#all[@]} sections"; exit 1; }
 }
 
+# Read one key from the menu input fd. ESC sequences are consumed whole so a
+# Ctrl+arrow cannot leave its final letter for the next prompt; only plain
+# arrows are navigation and every other sequence is discarded. A bare ESC is
+# still returned as ESC.
+MENU_INPUT_FD=0
+KEY=""
+read_menu_key() {
+    local fd="${MENU_INPUT_FD:-0}" c1 c2 c3 last modified=0
+    KEY=""
+    IFS= read -r -s -n1 -u "$fd" c1 || return 1
+    if [[ "$c1" != $'\e' ]]; then
+        KEY="$c1"
+        return 0
+    fi
+    if ! IFS= read -r -s -n1 -t 0.05 -u "$fd" c2; then
+        KEY=$'\e'
+        return 0
+    fi
+    [[ "$c2" == '[' || "$c2" == 'O' ]] || return 0
+    IFS= read -r -s -n1 -t 0.05 -u "$fd" c3 || return 0
+    if [[ "$c3" =~ [0-9] ]]; then
+        modified=1
+        while IFS= read -r -s -n1 -t 0.05 -u "$fd" last; do
+            c3="$last"
+            [[ "$c3" =~ [A-Za-z~] ]] && break
+        done
+    fi
+    (( modified == 0 )) || return 0
+    case "$c2$c3" in
+        '[A'|'OA') KEY=$'\e[A' ;;
+        '[B'|'OB') KEY=$'\e[B' ;;
+        '[C'|'OC') KEY=$'\e[C' ;;
+        '[D'|'OD') KEY=$'\e[D' ;;
+    esac
+    return 0
+}
+
 # Interactive, step-by-step category picker. Defaults start checked and
 # optionals unchecked; ENTER advances a step, then reviews before installing.
 # The result is written into ONLY_SECTIONS so exactly the checked set runs.
@@ -649,7 +686,7 @@ run_menu() {
     for s in "${DEFAULT_SECTIONS[@]}";  do checked[$s]=1; done
     for s in "${OPTIONAL_SECTIONS[@]}"; do checked[$s]=0; done
 
-    local cat=0 cur=0 key seq reviewing=0
+    local cat=0 cur=0 key reviewing=0
     local total_categories=${#MENU_CATEGORY_NAMES[@]}
     local vis top i mark selected_here selected_total nw=0 l
     local -a members sel=()
@@ -708,17 +745,13 @@ run_menu() {
             printf "\n    Selected here: %d/%d · total: %d\n\n" \
                 "$selected_here" "${#members[@]}" "$selected_total"
 
-            IFS= read -n1 -s -r key
+            read_menu_key || { echo; err "Menu input closed."; exit 0; }
+            key="$KEY"
             case "$key" in
-                $'\e')                    # arrows arrive as ESC [ A/B/C/D or ESC O A/B/C/D
-                    read -n2 -s -r -t 0.05 seq || true
-                    case "$seq" in
-                        '[A'|'OA') (( cur > 0 )) && cur=$(( cur - 1 )) ;;
-                        '[B'|'OB') (( cur < ${#members[@]} - 1 )) && cur=$(( cur + 1 )) ;;
-                        '[C'|'OC') (( cat < total_categories - 1 )) && { cat=$(( cat + 1 )); cur=0; } ;;
-                        '[D'|'OD') (( cat > 0 )) && { cat=$(( cat - 1 )); cur=0; } ;;
-                    esac
-                    ;;
+                $'\e[A') (( cur > 0 )) && cur=$(( cur - 1 )) ;;
+                $'\e[B') (( cur < ${#members[@]} - 1 )) && cur=$(( cur + 1 )) ;;
+                $'\e[C') (( cat < total_categories - 1 )) && { cat=$(( cat + 1 )); cur=0; } ;;
+                $'\e[D') (( cat > 0 )) && { cat=$(( cat - 1 )); cur=0; } ;;
                 ' ') s="${members[$cur]}"
                      checked["$s"]=$(( 1 - checked["$s"] )) ;;
                 ''|$'\n'|$'\r')
@@ -755,7 +788,8 @@ run_menu() {
         fi
         echo
 
-        IFS= read -n1 -s -r key
+        read_menu_key || { echo; err "Menu input closed."; exit 0; }
+        key="$KEY"
         case "$key" in
             ''|$'\n'|$'\r') break ;;
             b|B) reviewing=0 ;;

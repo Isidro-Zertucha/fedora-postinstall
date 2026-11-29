@@ -10,14 +10,14 @@ assert_contains() {
     grep -Fq -- "$2" "$1" || fail "expected '$2' in $1"
 }
 
-# automount is a default-on catalog section, wired into the picker and README.
+# automount is an opt-in catalog section, wired into the picker and README.
 assert_contains "$SCRIPT" 'section_automount() {'
 assert_contains "$SCRIPT" '[automount]="'
-if ! grep -Eq '^DEFAULT_SECTIONS=.*automount' "$SCRIPT"; then
-    fail 'automount must be a default section'
+if grep -Eq '^DEFAULT_SECTIONS=.*automount' "$SCRIPT"; then
+    fail 'automount must not be a default section'
 fi
-if grep -Eq '^OPTIONAL_SECTIONS=.*automount' "$SCRIPT"; then
-    fail 'automount must not be an optional section'
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*automount' "$SCRIPT"; then
+    fail 'automount must be an optional section'
 fi
 assert_contains "$SCRIPT" '"privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"'
 assert_contains "$README" '| `automount`'

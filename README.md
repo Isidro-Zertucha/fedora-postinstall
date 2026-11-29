@@ -68,13 +68,13 @@ That last command opens the same picker.
 | `media`   | mpv + yt-dlp (the player and the downloader everyone appreciates), + **EasyEffects** (per-device EQ and mic noise reduction via RNNoise, a PipeWire effect chain) |
 | `virt`    | KVM/QEMU + virt-manager |
 | `qol`     | Archive formats, fonts, monitors (htop/btop/fastfetch + **Mission Center** for per-process GPU, VRAM and encoder load, which the terminal ones can't see), **Aura** live wallpapers (GNOME support experimental), tldr, desktop-matched extras |
-| `automount` | Internal **labeled BTRFS/ext4** drives mounted at boot under `/run/media/system/<LABEL>` and shown in the file manager. Fedora-native adaptation of Bazzite's `ujust automounting`: a oneshot systemd unit with `nofail`, so a missing disk cannot break boot. Skips removable devices, unlabeled partitions, anything already mounted and anything already in `/etc/fstab` — that file is never edited. NTFS/exFAT and encrypted drives stay out of scope |
 
 ### Optional sections (choose them in the picker)
 
 | Section      | What it does |
 |--------------|--------------|
 | `privacy`    | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Off unless you select it in the picker |
+| `automount`  | Internal **labeled BTRFS/ext4** drives mounted at boot under `/run/media/system/<LABEL>` and shown in the file manager. Fedora-native adaptation of Bazzite's `ujust automounting`: a oneshot systemd unit with `nofail`, so a missing disk cannot break boot. Skips removable devices, unlabeled partitions, anything already mounted and anything already in `/etc/fstab` — that file is never edited. NTFS/exFAT and encrypted drives stay out of scope |
 | `legion`     | LenovoLegionLinux — community fan/power control (falls back to source instructions if COPR is stale) |
 | `asus`       | asusctl + supergfxctl (ASUS laptops, asus-linux.org COPR) |
 | `battery`    | Charge threshold, default 80%, persisted across reboot **and** resume. Vendor-neutral: detected from the `power_supply` sysfs class, so Lenovo, ASUS, ThinkPad, Huawei and Framework are one code path. Installs the `battery-limit` tool |

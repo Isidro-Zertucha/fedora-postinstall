@@ -453,6 +453,25 @@ declare -A SECTION_DESC=(
     [aurora]="Aurora game launcher — BETA (pinned 1.0.0-rc4), not for daily use"
 )
 
+# Category order used only by the interactive picker. Execution order stays in
+# DEFAULT_SECTIONS/OPTIONAL_SECTIONS; every section must appear exactly once.
+MENU_CATEGORY_NAMES=(
+    "System & hardware"
+    "Desktop & info"
+    "Development"
+    "Gaming"
+    "Media & creativity"
+    "Productivity"
+)
+MENU_CATEGORY_MEMBERS=(
+    "privacy base codecs nvidia snapper virt battery legion asus peripherals gametweaks"
+    "flatpak qol mycomputer"
+    "dev distrobox"
+    "gaming wine lutris heroic faugus aurora"
+    "media streaming creative music photos upscayl"
+    "communication reading browser filesharing onlyoffice"
+)
+
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
 # as bash -c "$(curl …)" and $0 is the '--' placeholder, not a path — the old
 # self-parse read stdin instead and hung on a terminal. The section tables are
@@ -467,7 +486,7 @@ Usage:
   sudo bash -c "\$(curl -fsSL $REPO_RAW)" -- [flags]
 
 Flags:
-  --menu                 Force the interactive picker (a TTY with no flags opens it anyway)
+  --menu                 Force the category picker (a TTY with no flags opens it anyway)
   --nvidia               Force NVIDIA setup even if no card is detected
   --no-nvidia            Skip NVIDIA even if a card is present
   --only  a,b,c          Run ONLY these sections
@@ -492,6 +511,8 @@ USAGE
     cat <<USAGE
 
 Notes:
+  With no flags on a terminal, the picker walks categories one step at a time;
+  defaults come pre-checked and optionals start unchecked.
   Every step is idempotent — re-running only does what is still missing.
   Package-based Fedora only: image-based variants (Silverblue, Kinoite, COSMIC
   Atomic, Bazzite) are refused, they layer with rpm-ostree instead of dnf.
@@ -499,15 +520,41 @@ Notes:
 USAGE
 }
 
-# Interactive section picker. Defaults start checked, optionals unchecked.
-# Navigation stays on the list: up/down arrows move the highlight, SPACE
-# toggles the row, ENTER installs. The result is written into ONLY_SECTIONS
-# so exactly the checked set runs.
+# Guard the category map against the most likely future regression: adding a
+# section to DEFAULT/OPTIONAL but forgetting to place it in a picker step.
+validate_menu_categories() {
+    local all=("${DEFAULT_SECTIONS[@]}" "${OPTIONAL_SECTIONS[@]}")
+    declare -A known mapped
+    local s group member count=0
+    for s in "${all[@]}"; do known[$s]=1; done
+
+    for group in "${MENU_CATEGORY_MEMBERS[@]}"; do
+        for member in $group; do
+            [[ -n ${known[$member]:-} ]] || {
+                err "Menu category references unknown section: $member"; exit 1; }
+            [[ -z ${mapped[$member]:-} ]] || {
+                err "Menu category lists $member twice"; exit 1; }
+            mapped[$member]=1
+            count=$(( count + 1 ))
+        done
+    done
+    for s in "${all[@]}"; do
+        [[ -n ${mapped[$s]:-} ]] || {
+            err "Menu categories miss section: $s"; exit 1; }
+    done
+    (( count == ${#all[@]} )) || {
+        err "Menu categories cover $count of ${#all[@]} sections"; exit 1; }
+}
+
+# Interactive, step-by-step category picker. Defaults start checked and
+# optionals unchecked; ENTER advances a step, then reviews before installing.
+# The result is written into ONLY_SECTIONS so exactly the checked set runs.
 run_menu() {
     if [[ ! -t 0 ]]; then
         err "--menu needs an interactive terminal (stdin is not a TTY)"
         exit 1
     fi
+    validate_menu_categories
 
     local all=("${DEFAULT_SECTIONS[@]}" "${OPTIONAL_SECTIONS[@]}")
     declare -A checked
@@ -515,76 +562,120 @@ run_menu() {
     for s in "${DEFAULT_SECTIONS[@]}";  do checked[$s]=1; done
     for s in "${OPTIONAL_SECTIONS[@]}"; do checked[$s]=0; done
 
-local cur=0 key seq total=${#all[@]} vis top
-    # Fit the window to the terminal: keep the header/help/footer + two paging
-    # indicators on screen (min 6 rows), and never more rows than sections.
-    vis=$(tput lines 2>/dev/null || echo 24)
-    vis=$(( vis - 6 ))
-    (( vis < 6 )) && vis=6
-    (( vis > total )) && vis=$total
-
-    # Name column width follows the longest section name, plus breathing room,
-    # so the description column always starts at the same, comfortable spot.
-    local nw=0 l
+    local cat=0 cur=0 key seq reviewing=0
+    local total_categories=${#MENU_CATEGORY_NAMES[@]}
+    local vis top i mark selected_here selected_total nw=0 l
+    local -a members sel=()
     for s in "${all[@]}"; do l=${#s}; (( l > nw )) && nw=$l; done
     nw=$(( nw + 2 ))
 
     while true; do
-        clear 2>/dev/null || true
-        echo -e "${BOLD}==> Select sections${NC}  (defaults pre-checked; optionals off — ${total} total)"
-        echo -e "    \u2191/\u2193 navigate \u00b7 SPACE toggle \u00b7 'a' all \u00b7 'n' none \u00b7 'd' defaults \u00b7 ENTER install \u00b7 'q' quit\n"
+        if (( reviewing == 0 )); then
+            read -ra members <<<"${MENU_CATEGORY_MEMBERS[$cat]}"
 
-        # Slide a viewport around cur so the highlight always stays visible.
-        if (( total > vis )); then
-            top=$(( cur - vis / 2 ))
-            (( top < 0 )) && top=0
-            (( top + vis > total )) && top=$(( total - vis ))
-        else
-            top=0
-        fi
+            # Fit the window to the terminal: header, help, footer and paging
+            # indicators stay visible; never show more rows than this step has.
+            vis=$(tput lines 2>/dev/null || echo 24)
+            vis=$(( vis - 7 ))
+            (( vis < 5 )) && vis=5
+            (( vis > ${#members[@]} )) && vis=${#members[@]}
 
-        local i s mark
-        if (( top > 0 )); then
-            printf "    \e[2m\u22ee %d more above\u22ee\e[0m\n" "$top"
-        fi
-        for (( i = top; i < top + vis; i++ )); do
-            s="${all[$i]}"
-            mark=" "
-            [[ ${checked[$s]} -eq 1 ]] && mark="x"
-            if (( i == cur )); then
-                printf "${BOLD}\e[7m  %2d) [%s] %-${nw}s %s\e[0m${NC}\n" \
-                    "$((i+1))" "$mark" "$s" "${SECTION_DESC[$s]:-}"
+            selected_here=0
+            selected_total=0
+            for s in "${members[@]}"; do
+                [[ ${checked[$s]} -eq 1 ]] && selected_here=$(( selected_here + 1 ))
+            done
+            for s in "${all[@]}"; do
+                [[ ${checked[$s]} -eq 1 ]] && selected_total=$(( selected_total + 1 ))
+            done
+
+            clear 2>/dev/null || true
+            echo -e "${BOLD}==> Select sections — step $((cat+1))/$total_categories: ${MENU_CATEGORY_NAMES[$cat]}${NC}"
+            echo -e "    ↑/↓ move · SPACE toggle · ←/→ categories · a/n current category · d defaults · ENTER next · q quit\n"
+
+            if (( ${#members[@]} > vis )); then
+                top=$(( cur - vis / 2 ))
+                (( top < 0 )) && top=0
+                (( top + ${#members[@]} > vis )) && top=$(( ${#members[@]} - vis ))
             else
-                printf "  %2d) [%s] %-${nw}s %s\n" \
-                    "$((i+1))" "$mark" "$s" "${SECTION_DESC[$s]:-}"
+                top=0
             fi
+            if (( top > 0 )); then
+                printf "    \e[2m⋮ %d more above⋮\e[0m\n" "$top"
+            fi
+            for (( i = top; i < top + vis; i++ )); do
+                s="${members[$i]}"
+                mark=" "
+                [[ ${checked[$s]} -eq 1 ]] && mark="x"
+                if (( i == cur )); then
+                    printf "${BOLD}\e[7m  %2d) [%s] %-${nw}s %s\e[0m${NC}\n" \
+                        "$((i+1))" "$mark" "$s" "${SECTION_DESC[$s]:-}"
+                else
+                    printf "  %2d) [%s] %-${nw}s %s\n" \
+                        "$((i+1))" "$mark" "$s" "${SECTION_DESC[$s]:-}"
+                fi
+            done
+            if (( top + vis < ${#members[@]} )); then
+                printf "    \e[2m⋮ %d more below⋮\e[0m\n" "$(( ${#members[@]} - top - vis ))"
+            fi
+            printf "\n    Selected here: %d/%d · total: %d\n\n" \
+                "$selected_here" "${#members[@]}" "$selected_total"
+
+            IFS= read -n1 -s -r key
+            case "$key" in
+                $'\e')                    # arrows arrive as ESC [ A/B/C/D or ESC O A/B/C/D
+                    read -n2 -s -r -t 0.05 seq || true
+                    case "$seq" in
+                        '[A'|'OA') (( cur > 0 )) && cur=$(( cur - 1 )) ;;
+                        '[B'|'OB') (( cur < ${#members[@]} - 1 )) && cur=$(( cur + 1 )) ;;
+                        '[C'|'OC') (( cat < total_categories - 1 )) && { cat=$(( cat + 1 )); cur=0; } ;;
+                        '[D'|'OD') (( cat > 0 )) && { cat=$(( cat - 1 )); cur=0; } ;;
+                    esac
+                    ;;
+                ' ') s="${members[$cur]}"
+                     checked["$s"]=$(( 1 - checked["$s"] )) ;;
+                ''|$'\n'|$'\r')
+                    if (( cat < total_categories - 1 )); then
+                        cat=$(( cat + 1 )); cur=0
+                    else
+                        reviewing=1
+                    fi
+                    ;;
+                a|A) for s in "${members[@]}"; do checked[$s]=1; done ;;
+                n|N) for s in "${members[@]}"; do checked[$s]=0; done ;;
+                d|D) for s in "${DEFAULT_SECTIONS[@]}";  do checked[$s]=1; done
+                     for s in "${OPTIONAL_SECTIONS[@]}"; do checked[$s]=0; done ;;
+                q|Q) echo; err "Cancelled."; exit 0 ;;
+            esac
+            continue
+        fi
+
+        sel=()
+        for s in "${all[@]}"; do [[ ${checked[$s]} -eq 1 ]] && sel+=("$s"); done
+        selected_total=${#sel[@]}
+        vis=$(tput lines 2>/dev/null || echo 24)
+        vis=$(( vis - 10 ))
+        (( vis < 5 )) && vis=5
+
+        clear 2>/dev/null || true
+        echo -e "${BOLD}==> Review selection${NC}  (${selected_total} sections)"
+        echo -e "    ENTER install · b back · q quit\n"
+        for (( i = 0; i < selected_total && i < vis; i++ )); do
+            printf "  [x] %s\n" "${sel[$i]}"
         done
-        if (( top + vis < total )); then
-            printf "    \e[2m\u22ee %d more below\u22ee\e[0m\n" "$(( total - top - vis ))"
+        if (( selected_total > vis )); then
+            printf "  ... and %d more\n" "$(( selected_total - vis ))"
         fi
         echo
 
         IFS= read -n1 -s -r key
         case "$key" in
-            $'\e')                       # arrow keys arrive as ESC [ A / ESC O A
-                read -n2 -s -r -t 0.05 seq || true
-                case "$seq" in
-                    '[A'|'OA') (( cur > 0 ))              && ((cur--)) ;;
-                    '[B'|'OB') (( cur < ${#all[@]} - 1 )) && ((cur++)) ;;
-                esac
-                ;;
-            ' ') checked["${all[$cur]}"]=$(( 1 - checked["${all[$cur]}"] )) ;;
             ''|$'\n'|$'\r') break ;;
-            a|A) for s in "${all[@]}"; do checked[$s]=1; done ;;
-            n|N) for s in "${all[@]}"; do checked[$s]=0; done ;;
-            d|D) for s in "${DEFAULT_SECTIONS[@]}";  do checked[$s]=1; done
-                 for s in "${OPTIONAL_SECTIONS[@]}"; do checked[$s]=0; done ;;
+            b|B) reviewing=0 ;;
             q|Q) echo; err "Cancelled."; exit 0 ;;
         esac
     done
 
-    local sel=()
-    for s in "${all[@]}"; do [[ ${checked[$s]} -eq 1 ]] && sel+=("$s"); done
     if [[ ${#sel[@]} -eq 0 ]]; then
         err "Nothing selected — aborting."
         exit 0

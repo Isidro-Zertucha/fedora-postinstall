@@ -23,13 +23,15 @@ behave like GNOME. Separate script, separate command — it is not part of the p
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)"
 ```
 
-That is all. On a terminal with **no flags** it opens an **interactive picker** where you
-check the sections you want (`x` = install, blank = skip). The defaults come pre-checked,
-optionals start unchecked — press Enter to install exactly what is marked, or `n` to
-uncheck everything and build your own set. `--menu` forces the picker; it is otherwise
-the default behaviour whenever stdin is a terminal. Without a terminal (cron, SSH, a
-pipe, an unattended script) the defaults run straight through instead, so nothing ever
-hangs waiting on a prompt.
+That is all. On a terminal with **no flags** it opens an **interactive, step-by-step picker**:
+it walks through six categories — System & hardware, Desktop & info, Development, Gaming,
+Media & creativity and Productivity — one screen at a time. Defaults come pre-checked,
+optionals start unchecked. Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip),
+`←`/`→` to change category, `a`/`n` to select or clear the current category, and `ENTER`
+to advance. The last screen reviews the full selection before installing; `q` cancels at
+any point. `--menu` forces the picker; it is otherwise the default whenever stdin is a
+terminal. Without a terminal (cron, SSH, a pipe, an unattended script) the defaults run
+straight through instead, so nothing ever hangs waiting on a prompt.
 
 With flags, the picker is skipped — everything after `--` is passed to the script:
 

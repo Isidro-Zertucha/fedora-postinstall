@@ -15,7 +15,7 @@
 #   qol      archives, fonts (incl. MS core fonts), monitors (htop/btop/Mission
 #            Center), Aura live wallpapers, tldr, desktop extras
 #   morrow   Morrow — local-first notes/PKM workspace replacing Obsidian. Reads
-#            existing Obsidian Markdown vaults; pinned v2.3.0 AppImage, SHA-256 verified
+#            existing Obsidian Markdown vaults; latest release AppImage, SHA-256 verified
 #   automount Labeled internal BTRFS/ext4 drives mounted at boot under
 #            /run/media/system/<LABEL> — Bazzite model, Fedora-native service
 #
@@ -52,14 +52,14 @@
 #               Fedora already ships LibreOffice, so this one stays opt-in.
 #   mycomputer  "My Computer" drives/volumes panel for GNOME Files (Nautilus
 #               extension, upstream COPR — needs Fedora 43+ and Nautilus)
-#   aurora      Aurora game launcher — BETA, pinned 1.0.0-rc4 Fedora RPM.
+#   aurora      Aurora game launcher — BETA, latest release Fedora RPM.
 #               Release candidate, NOT for daily use. Opt-in only.
 #   mousam      Mousam weather desktop widget — verified Flathub
 #   fastclient  FastClient Minecraft launcher — official Linux RPM (no upstream digest)
 #   fullsteam   Full Steam Ahead — import games into Steam (verified Flathub)
-#   limusic     limusic audio player — pinned v1.4.1 RPM, SHA-256 verified
-#   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, pinned
-#               v3.2.1 official Fedora RPM, SHA-256 verified
+#   limusic     limusic audio player — latest release RPM, SHA-256 verified
+#   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest
+#               release official Fedora RPM, SHA-256 verified
 #   anvildroid  AnvilDroid + Waydroid for Android games (COD Mobile). Opt-in:
 #               AMD/Mesa default, NVIDIA needs explicit opt-in, no spoofing
 #               automation, no anti-cheat claims

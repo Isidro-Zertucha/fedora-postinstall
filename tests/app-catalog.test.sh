@@ -141,6 +141,16 @@ fi
 # The help table must not have a blank row for upscayl.
 assert_contains "$SCRIPT" '[upscayl]="Upscayl'
 
+# The header overview must describe the same latest-release behavior as the code.
+header=$(sed -n '1,70p' "$SCRIPT")
+if grep -Eqi 'pinned v?[0-9]' <<<"$header"; then
+    fail 'header overview must not advertise pinned GitHub asset versions'
+fi
+assert_contains "$SCRIPT" '#            existing Obsidian Markdown vaults; latest release AppImage, SHA-256 verified'
+assert_contains "$SCRIPT" '#   aurora      Aurora game launcher — BETA, latest release Fedora RPM.'
+assert_contains "$SCRIPT" '#   limusic     limusic audio player — latest release RPM, SHA-256 verified'
+assert_contains "$SCRIPT" '#   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest'
+
 # Every GitHub-backed section states how it gets updates. update-all already
 # refreshes all five, so the notice must say that instead of implying only a
 # full re-run can update them.

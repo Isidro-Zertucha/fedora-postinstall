@@ -130,6 +130,7 @@ url=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -o) shift; out=$1 ;;
+        -w) shift ;;
         -*) ;;
         *) url=$1 ;;
     esac
@@ -139,7 +140,7 @@ echo "curl $url" >> "$UPDATE_LOG"
 if [[ -n "$out" ]]; then
     printf 'asset content\n' > "$out"
 else
-    printf '%s\n' "${FAKE_RELEASE_JSON:-}"
+    printf '%s\n%s\n' "${FAKE_RELEASE_JSON:-}" "${FAKE_HTTP_CODE:-200}"
 fi
 STUB
     cat > "$bin/sha256sum" <<'STUB'

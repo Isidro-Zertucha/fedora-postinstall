@@ -374,6 +374,12 @@ resolves the GitHub release API, verifies the published SHA-256 and reinstalls t
 asset. Aurora is included because it is explicitly opt-in and BETA; its latest-tag
 risk is accepted by the user.
 
+The release lookup uses GitHub's unauthenticated API by default. A 403/429 response now
+reports the rate limit explicitly instead of a generic download failure. To authenticate it,
+set `GITHUB_TOKEN` to a GitHub personal access token, for example
+`sudo GITHUB_TOKEN=<token> ./fedora-postinstall.sh` (or the same prefix for
+`/usr/local/bin/update-all`). The token is sent only to `api.github.com`, never to asset URLs.
+
 ---
 
 ## Companion: `kde-gnomify.sh`

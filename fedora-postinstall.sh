@@ -172,9 +172,24 @@ step_soft() {
 # integrity against what upstream published; unlike a checked-in pin, it does
 # not preserve a human-reviewed version checkpoint.
 latest_github_asset() {
-    local repo="$1" suffix="$2" payload url sha
+    local repo="$1" suffix="$2" payload url sha code
+    local -a auth=()
+    [[ -n "${GITHUB_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
 
-    payload=$(curl -fsSL "https://api.github.com/repos/${repo}/releases/latest") || return 1
+    # Keep -f off: a rate-limit body is useful and %{http_code} distinguishes
+    # 403/429 from a release that simply has no matching asset.
+    payload=$(curl -sSL -w $'\n%{http_code}' "${auth[@]}" \
+        "https://api.github.com/repos/${repo}/releases/latest") || return 1
+    code=${payload##*$'\n'}
+    payload=${payload%$'\n'*}
+    if [[ "$code" != 200 ]]; then
+        if [[ "$code" == 403 || "$code" == 429 ]]; then
+            echo "GitHub API rate limit reached (HTTP $code). Set GITHUB_TOKEN and retry." >&2
+        else
+            echo "Could not read the latest GitHub release for $repo (HTTP $code)." >&2
+        fi
+        return 1
+    fi
     while IFS=$'\t' read -r url sha; do
         [[ "$url" == *"$suffix" ]] || continue
         printf '%s\t%s\n' "$url" "$sha"
@@ -905,9 +920,24 @@ fw_phase() {
 # Resolve a latest GitHub release asset and its API SHA-256. The digest proves
 # integrity against what upstream published, but does not pin a reviewed version.
 latest_github_asset() {
-    local repo="$1" suffix="$2" payload url sha
+    local repo="$1" suffix="$2" payload url sha code
+    local -a auth=()
+    [[ -n "${GITHUB_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
 
-    payload=$(curl -fsSL "https://api.github.com/repos/${repo}/releases/latest") || return 1
+    # Keep -f off: a rate-limit body is useful and %{http_code} distinguishes
+    # 403/429 from a release that simply has no matching asset.
+    payload=$(curl -sSL -w $'\n%{http_code}' "${auth[@]}" \
+        "https://api.github.com/repos/${repo}/releases/latest") || return 1
+    code=${payload##*$'\n'}
+    payload=${payload%$'\n'*}
+    if [[ "$code" != 200 ]]; then
+        if [[ "$code" == 403 || "$code" == 429 ]]; then
+            echo "GitHub API rate limit reached (HTTP $code). Set GITHUB_TOKEN and retry." >&2
+        else
+            echo "Could not read the latest GitHub release for $repo (HTTP $code)." >&2
+        fi
+        return 1
+    fi
     while IFS=$'\t' read -r url sha; do
         [[ "$url" == *"$suffix" ]] || continue
         printf '%s\t%s\n' "$url" "$sha"

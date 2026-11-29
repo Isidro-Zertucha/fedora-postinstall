@@ -33,10 +33,10 @@ everything is chosen on screen. Without a real terminal (an unattended script, f
 defaults run by themselves, so nothing ever hangs waiting for a prompt.
 
 > **Why `bash -c "$(curl …)"` and not `curl … | sudo bash`?**
-> With a pipe, the script's **stdin becomes the download stream**, so the picker and the
-> interactive prompts break — in particular the **Secure Boot MOK password** prompt
-> (`mokutil --import`) in the NVIDIA section. The command-substitution form keeps stdin attached
-> to your terminal.
+> With a pipe, the script's **stdin becomes the download stream**. The section picker now falls
+> back to `/dev/tty` when a controlling terminal exists, but other interactive prompts can still
+> break — in particular the **Secure Boot MOK password** prompt (`mokutil --import`) in the NVIDIA
+> section. The command-substitution form keeps stdin attached to your terminal.
 
 ### Review first, then run (recommended for any root script)
 

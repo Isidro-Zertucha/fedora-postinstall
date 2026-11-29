@@ -662,6 +662,28 @@ validate_menu_categories() {
 # callers must not treat an ignored sequence as Enter.
 MENU_INPUT_FD=0
 KEY=""
+
+# Keyboard for the picker. When the script itself arrives on a pipe (curl … |
+# bash), fd 0 is the source stream, so read the controlling terminal instead.
+# Regular files and /dev/null stay non-interactive; cron and redirected runs
+# must never hang waiting for a key.
+open_menu_input() {
+    MENU_INPUT_FD=0
+    [[ -t 0 ]] && return 0
+    [[ -p /dev/stdin ]] || return 1
+
+    shopt -s execfail
+    if { exec {MENU_INPUT_FD}<>/dev/tty; } 2>/dev/null; then
+        shopt -u execfail
+        [[ -t "$MENU_INPUT_FD" ]] && return 0
+        exec {MENU_INPUT_FD}>&-
+    else
+        shopt -u execfail
+    fi
+    MENU_INPUT_FD=0
+    return 1
+}
+
 read_menu_key() {
     local fd="${MENU_INPUT_FD:-0}" c1 c2 c3 last modified=0
     KEY=""
@@ -698,7 +720,7 @@ read_menu_key() {
 # optionals unchecked; ENTER advances a step, then reviews before installing.
 # The result is written into ONLY_SECTIONS so exactly the checked set runs.
 run_menu() {
-    if [[ ! -t 0 ]]; then
+    if [[ ! -t "$MENU_INPUT_FD" ]]; then
         err "--menu needs an interactive terminal (stdin is not a TTY)"
         exit 1
     fi
@@ -3236,6 +3258,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+main() {
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -3266,12 +3289,20 @@ header "Fedora post-install (v3) — log: $LOG_FILE"
 log "User: $REAL_USER | GPU(s): $(lspci -nn | grep -Ei 'vga|3d' | sed 's/^[0-9a-f:.]* //' | paste -sd ' | ')"
 
 # Interactive picker overrides section selection with exactly the checked set.
-# No flags + a terminal -> the picker opens by default (defaults pre-checked;
-# uncheck what you do not want). No flags + no TTY (cron, SSH, scripts, pipes)
-# -> the defaults run straight through so nothing hangs waiting on a prompt.
-# Any explicit flag keeps the script non-interactive, exactly as before.
-if [[ "$MENU_MODE" == "yes" ]] || { [[ ${#ORIGINAL_ARGS[@]} -eq 0 ]] && [[ -t 0 ]]; }; then
-    run_menu
+# No flags + a keyboard -> the picker opens by default (defaults pre-checked;
+# uncheck what you do not want). A piped script still has a keyboard on
+# /dev/tty; files, /dev/null and piped jobs without a controlling terminal run
+# the defaults straight through so nothing hangs. Any explicit flag keeps the
+# script non-interactive, exactly as before.
+if [[ "$MENU_MODE" == "yes" ]] || [[ ${#ORIGINAL_ARGS[@]} -eq 0 ]]; then
+    if open_menu_input; then
+        run_menu
+    elif [[ "$MENU_MODE" == "yes" ]]; then
+        err "--menu needs an interactive terminal (stdin is not a TTY)"
+        exit 1
+    else
+        log "No interactive keyboard; running the default sections."
+    fi
 fi
 
 for s in "${DEFAULT_SECTIONS[@]}" "${OPTIONAL_SECTIONS[@]}"; do
@@ -3342,3 +3373,6 @@ if [[ -n "$REBOOT_BLOCKED" ]]; then
 else
     warn "Reboot recommended:  systemctl reboot"
 fi
+}
+
+main "$@"

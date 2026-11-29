@@ -23,6 +23,7 @@ trap 'rm -rf "$tmp"' EXIT
     cat <<'STUBS'
 BOLD=''
 NC=''
+MENU_INPUT_FD=0
 validate_menu_categories() { :; }
 clear() { :; }
 err() { printf 'ERR %s\n' "$*"; }

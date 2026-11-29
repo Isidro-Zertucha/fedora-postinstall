@@ -38,4 +38,16 @@ if grep -Eq '^[[:space:]]*--category\)' "$SCRIPT"; then
     fail 'the category picker must not require a new CLI flag'
 fi
 
+# Quick start stays approachable: one command, no flags near the top.
+ADVANCED="$ROOT/ADVANCED.md"
+quick_start=$(sed -n '/^## Quick start/,/^## What it installs/p' "$README")
+if printf '%s\n' "$quick_start" | grep -Eq -- '--(with|only|skip|menu|nvidia|dns|parallel|scx|battery|list)'; then
+    fail 'README quick start must not show flags'
+fi
+if grep -Fq -- 'only with `--with`' "$README"; then
+    fail 'optional sections must be presented as picker choices, not flag-only'
+fi
+assert_contains "$ADVANCED" '--with  a,b,c'
+assert_contains "$ADVANCED" '--dns PROVIDER'
+
 echo 'PASS: interactive category stepper is wired into the installer'

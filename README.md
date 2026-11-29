@@ -23,53 +23,34 @@ behave like GNOME. Separate script, separate command — it is not part of the p
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)"
 ```
 
-That is all. On a terminal with **no flags** it opens an **interactive, step-by-step picker**:
-it walks through six categories — System & hardware, Desktop & info, Development, Gaming,
-Media & creativity and Productivity — one screen at a time. Defaults come pre-checked,
-optionals start unchecked. Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip),
-`←`/`→` to change category, `a`/`n` to select or clear the current category, and `ENTER`
-to advance. The last screen reviews the full selection before installing; `q` cancels at
-any point. `--menu` forces the picker; it is otherwise the default whenever stdin is a
-terminal. Without a terminal (cron, SSH, a pipe, an unattended script) the defaults run
-straight through instead, so nothing ever hangs waiting on a prompt.
-
-With flags, the picker is skipped — everything after `--` is passed to the script:
-
-```bash
-# Add optional sections
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)" -- --with gametweaks,lutris
-
-# Skip NVIDIA even if a card is present
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)" -- --no-nvidia
-
-# Only a couple of sections
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)" -- --only codecs,gaming
-```
+That is all. With **no arguments**, the script opens a step-by-step picker: it walks through six
+categories — System & hardware, Desktop & info, Development, Gaming, Media & creativity and
+Productivity — one screen at a time. Defaults come pre-checked, optionals start unchecked.
+Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip), `←`/`→` to change category,
+`a`/`n` to select or clear the current category, and `ENTER` to advance. The last screen shows the
+full selection before installing; `q` cancels at any point. You do not need to learn any options:
+everything is chosen on screen. Without a real terminal (an unattended script, for example) the
+defaults run by themselves, so nothing ever hangs waiting for a prompt.
 
 > **Why `bash -c "$(curl …)"` and not `curl … | sudo bash`?**
-> With a pipe, the script's **stdin becomes the download stream**, so interactive prompts break —
-> in particular the **Secure Boot MOK password** prompt (`mokutil --import`) in the NVIDIA section.
-> The command-substitution form keeps stdin attached to your terminal, so those prompts work, and
-> it lets you pass flags naturally.
+> With a pipe, the script's **stdin becomes the download stream**, so the picker and the
+> interactive prompts break — in particular the **Secure Boot MOK password** prompt
+> (`mokutil --import`) in the NVIDIA section. The command-substitution form keeps stdin attached
+> to your terminal.
 
 ### Review first, then run (recommended for any root script)
 
-You're piping code that runs as **root** and touches repos, kernel args, and sudoers. Reading it
-first is the responsible move:
+You're downloading code that runs as **root** and touches repos, kernel args, and sudoers. Reading
+it first is the responsible move:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh
-less fedora-postinstall.sh          # read it
+less fedora-postinstall.sh
 chmod +x fedora-postinstall.sh
-sudo ./fedora-postinstall.sh --with gametweaks
+sudo ./fedora-postinstall.sh
 ```
 
-Prefer to pick sections interactively instead of memorizing flags? The local file does that
-by default on a terminal; `--menu` forces the picker explicitly:
-
-```bash
-sudo ./fedora-postinstall.sh --menu
-```
+That last command opens the same picker.
 
 ---
 
@@ -88,11 +69,11 @@ sudo ./fedora-postinstall.sh --menu
 | `virt`    | KVM/QEMU + virt-manager |
 | `qol`     | Archive formats, fonts, monitors (htop/btop/fastfetch + **Mission Center** for per-process GPU, VRAM and encoder load, which the terminal ones can't see), **Obsidian** (notes/PKM, via Flathub), **Aura** live wallpapers (GNOME support experimental), tldr, desktop-matched extras |
 
-### Optional sections (only with `--with`)
+### Optional sections (choose them in the picker)
 
 | Section      | What it does |
 |--------------|--------------|
-| `privacy`    | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. `--dns cloudflare` for the unfiltered alternative. Off unless you ask for it |
+| `privacy`    | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Off unless you select it in the picker |
 | `legion`     | LenovoLegionLinux — community fan/power control (falls back to source instructions if COPR is stale) |
 | `asus`       | asusctl + supergfxctl (ASUS laptops, asus-linux.org COPR) |
 | `battery`    | Charge threshold, default 80%, persisted across reboot **and** resume. Vendor-neutral: detected from the `power_supply` sysfs class, so Lenovo, ASUS, ThinkPad, Huawei and Framework are one code path. Installs the `battery-limit` tool |
@@ -167,21 +148,13 @@ sudo systemctl disable --now grub-btrfs-watch.path
 sudo dnf copr remove kylegospo/grub-btrfs && sudo dnf -y remove grub-btrfs
 ```
 
-### Encrypted DNS (`--with privacy`)
+### Encrypted DNS (`privacy` section)
 
-The `privacy` section is **off by default**. It enables `systemd-resolved` and writes
-`/etc/systemd/resolved.conf.d/99-privacy.conf`, sending every DNS query over
-**DNS-over-TLS (port 853)** to **Quad9**:
-
-| Provider | Addresses | Notes |
-|---|---|---|
-| `quad9` (default) | `9.9.9.9`, `149.112.112.112` (+ IPv6) | Blocks malware/phishing/fraud at the DNS layer, validates DNSSEC, does not record user IPs (Swiss foundation) |
-| `cloudflare` | `1.1.1.1`, `1.0.0.1` (+ IPv6) | No filtering; often a few ms faster on cold lookups |
-
-```bash
-sudo ./fedora-postinstall.sh --with privacy
-sudo ./fedora-postinstall.sh --with privacy --dns cloudflare
-```
+The `privacy` section is **off by default**; select it in the picker. It enables
+`systemd-resolved` and writes `/etc/systemd/resolved.conf.d/99-privacy.conf`, sending every
+DNS query over **DNS-over-TLS (port 853)** to **Quad9** — malware/phishing/fraud blocking,
+DNSSEC validation, no user IP logging (Swiss foundation). The unfiltered Cloudflare alternative
+is described in [Advanced usage](ADVANCED.md).
 
 `DNSOverTLS=yes` is strict — a resolver that cannot complete the TLS handshake is not
 used — and `FallbackDNS=` is emptied so resolved never silently falls back to plaintext.
@@ -238,32 +211,10 @@ and updates with everything else via `update-all`.
 
 ---
 
-## Flags
+## Advanced usage
 
-```
---menu                 Interactive picker: check/uncheck sections before running
---nvidia               Force NVIDIA setup even if no card is detected
---no-nvidia            Skip NVIDIA even if a card is present
---only  a,b,c          Run ONLY these sections
---skip  a,b,c          Run defaults EXCEPT these
---with  a,b,c          Add optional sections to the defaults
---parallel N           Force dnf parallel downloads (1–20); default: auto-probe the network
---dns PROVIDER         Encrypted DNS for --with privacy: quad9 (default)|cloudflare
---scx VERB             Gaming scheduler toggle: on|off|status|boot-on|boot-off
---battery VERB         Charge cap: <40-100>|full|status|apply
---list                 List available sections and exit
--h, --help             Show usage (works both locally and via curl)
-```
-
-`--menu` opens a terminal checklist (defaults pre-checked, optionals off). The highlight
-stays **on the list**: ↑/↓ move over the sections, **SPACE** toggles the row between
-`[x]` and `[ ]`, Enter installs, `q` quits. `a`/`n` check all/none, `d` resets to
-defaults. It writes the checked set to `--only`, so it needs a real TTY — the
-`bash -c "$(curl …)"` form above keeps one, so the picker works remotely too. Only the
-`curl | bash` **pipe** form breaks it, because there stdin *is* the download stream (and
-without a stdin TTY the "no flags" path degrades to the defaults instead). Running with
-**no flags at all** is the same picker — you only need `--menu` to force it when there
-are other flags around.
+The picker above is the normal path. For unattended runs, scripted section selection, constants
+like the DNS provider, and the complete flag reference, see [ADVANCED.md](ADVANCED.md).
 
 Everything is **idempotent** — re-running only does what's still missing, and a failed step (one bad
 repo, one missing package) is logged and skipped instead of aborting the whole run. Full log at
@@ -390,23 +341,17 @@ enough to break a Plasma session) and calls `sudo` itself, only for the package 
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/kde-gnomify.sh)"
 ```
 
-```
---no-packages        Skip the dnf phase (then it never calls sudo at all)
---no-panels          Leave the current panel layout untouched
---wallpaper-accent   Accent colour follows the wallpaper
---yes                Don't ask before rebuilding panels
---restore            Restore the newest config backup and exit
--h, --help           Show usage
-```
+Its optional switches (`--no-panels`, `--restore`, `--yes`, …) are listed in
+[ADVANCED.md](ADVANCED.md). None of them is needed for the usual run.
 
 Run it **inside the Plasma session you want to restyle**. From a TTY or over SSH the D-Bus calls fail
 while the config writes keep succeeding, which leaves you with a half-applied theme and no error — so
 the script checks that `plasmashell` answers and refuses to start otherwise.
 
 > **The panel phase is destructive.** It deletes every panel you have and builds two new ones, so it
-> asks before doing it (`--yes` skips the prompt, `--no-panels` skips the phase). Every config it
-> touches is backed up to `~/.local/state/kde-gnomify/backups/` first, and
-> `kde-gnomify.sh --restore` puts the newest backup back and restarts plasmashell in one command.
+> asks before doing it. Every config it touches is backed up to
+> `~/.local/state/kde-gnomify/backups/` first, and the restore option puts the newest backup back
+> and restarts plasmashell in one command (see [ADVANCED.md](ADVANCED.md)).
 
 Settings that could not be verified from a script — the Plasma panel API, the Overview shortcut
 format, the Cantarell package name — are written and then **read back**, so anything that did not

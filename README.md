@@ -367,7 +367,7 @@ managed `update-all` helper on existing installations.
 
 Discord is deliberately different: its official RPM is a small bootstrapper, and
 **Discord updates itself** from the user session, so `update-all` does not need a
-special Discord step. `limusic`, `ytdlgui`, `morrow` and Aurora come from local
+special Discord step. `limusic`, `ytdlgui`, `morrow`, AnvilDroid and Aurora come from local
 RPM files or AppImages without a repository, so `dnf upgrade` cannot refresh them.
 `update-all` therefore adds an explicit latest-release phase for each one: it
 resolves the GitHub release API, verifies the published SHA-256 and reinstalls the

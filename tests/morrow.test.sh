@@ -35,10 +35,12 @@ awk '/^section_morrow\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT"
 {
     printf '%s\n' '#!/usr/bin/env bash' 'set -u'
     cat <<'STUBS'
+UPDATE_NOTICE="update-all refreshes this app; re-running this script also works."
 header() { :; }
 warn()   { :; }
 err()    { printf 'ERR %s\n' "$*" >> "$ACTION_LOG"; }
 log()    { :; }
+ok()     { :; }
 step()   { printf 'STEP %s\n' "$*" >> "$ACTION_LOG"; }
 install_latest_github_appimage() { printf 'APPIMAGE %s\n' "$*" >> "$ACTION_LOG"; }
 STUBS

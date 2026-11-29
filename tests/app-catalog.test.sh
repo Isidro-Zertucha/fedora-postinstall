@@ -141,4 +141,15 @@ fi
 # The help table must not have a blank row for upscayl.
 assert_contains "$SCRIPT" '[upscayl]="Upscayl'
 
+# Every GitHub-backed section states how it gets updates. update-all already
+# refreshes all five, so the notice must say that instead of implying only a
+# full re-run can update them.
+assert_contains "$SCRIPT" 'UPDATE_NOTICE="update-all refreshes this app; re-running this script also works."'
+for name in limusic ytdlgui aurora anvildroid morrow; do
+    body=$(awk -v start="section_${name}() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+    [[ -n "$body" ]] || fail "could not extract section_${name}"
+    grep -Fq 'ok "$UPDATE_NOTICE"' <<<"$body" ||
+        fail "section_${name} must print the update notice"
+done
+
 echo 'PASS: requested applications are represented in installer and catalog'

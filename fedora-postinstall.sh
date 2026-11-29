@@ -110,6 +110,7 @@ set -uo pipefail
 # ---------------------------------------------------------------------------
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
+UPDATE_NOTICE="update-all refreshes this app; re-running this script also works."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
 OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow anvildroid tailscale protonvpn)
 
@@ -2739,6 +2740,7 @@ section_limusic() {
 
     step "limusic (latest release, SHA-256 verified)" \
         install_latest_github_rpm "SimoHypers/limusic" "-1.x86_64.rpm" "limusic.rpm"
+    ok "$UPDATE_NOTICE"
 }
 
 section_ytdlgui() {
@@ -2749,6 +2751,7 @@ section_ytdlgui() {
     # it. The default `media` section provides yt-dlp itself.
     step "Open Video Downloader (latest release, SHA-256 verified)" \
         install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"
+    ok "$UPDATE_NOTICE"
 }
 
 section_reading() {
@@ -2859,6 +2862,7 @@ section_aurora() {
     warn "Aurora is a BETA release candidate and follows the latest release — expect rough edges, do not rely on it daily."
     step "Aurora (BETA — latest release, SHA-256 verified)" \
         install_latest_github_rpm "mollie2999/Aurora" "-1.x86_64.rpm" "aurora.rpm"
+    ok "$UPDATE_NOTICE"
 }
 
 # AnvilDroid is the front-end for a Waydroid container. This section installs
@@ -2903,6 +2907,7 @@ section_anvildroid() {
     step "Waydroid container service" systemctl enable --now waydroid-container.service
     step "AnvilDroid controller (latest GitHub release, SHA-256 verified)" \
         install_latest_github_rpm "anvildroid/anvildroid" "-1-x86_64.rpm" "anvildroid.rpm"
+    ok "$UPDATE_NOTICE"
 }
 
 # Tailscale is packaged by Fedora itself, so this section adds no vendor repo.
@@ -3058,6 +3063,7 @@ section_morrow() {
         warn "Morrow AppImage did not expose its desktop assets; launch it from /usr/local/bin/morrow."
     fi
     rm -rf "$tmp"
+    ok "$UPDATE_NOTICE"
 }
 
 section_fullsteam() {

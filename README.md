@@ -110,13 +110,17 @@ sudo ./fedora-postinstall.sh --menu
 | `communication` | Vesktop (Discord, with working Wayland screenshare), Telegram, ZapZap (WhatsApp — the platform has no Linux client and no API, so every option wraps WhatsApp Web; ZapZap is the one with tray icon, native notifications and multi-account). All Flathub |
 | `music`      | Spotify (Flathub) |
 | `reading`    | Foliate e-book reader — EPUB/MOBI/FB2/CBZ, dark mode, notes. The one **native** entry among the app sections: Fedora packages it from the same upstream tags Flathub does, so the Flatpak buys no freshness and only adds a second WebKitGTK — and native reads books off any mounted drive without sandbox permissions |
-| `browser`    | Brave (Chromium-based, Flathub build from Brave itself). Fedora's default browser stays Firefox; this section only installs an alternative. **No vendor RPM repo, deliberately** — Brave ships one channel with no per-Fedora chroots, the same upgrade risk that keeps ONLYOFFICE/Collabora off their vendor repos |
+| `browser`    | Brave (Chromium-based, Flathub build from Brave itself). Fedora's default browser stays Firefox; this section only installs an alternative. **No vendor RPM repo, deliberately** — Brave ships one channel with no per-Fedora chroots, the same upgrade risk that keeps ONLYOFFICE off its vendor repo |
 | `filesharing`| LocalSend (AirDrop-style device-to-device transfer over the LAN, no account — Flathub), FreeFileSync + RealTimeSync (comparison-first sync, Flathub), and Syncthing (continuous, private sync across your own devices — from Fedora's own repos, enabled per-user at boot, web UI at `localhost:8384`) |
 | `photos`     | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
 | `upscayl`    | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
 | `aurora`     | **Aurora**, a Steam-style game launcher, installed from the pinned `1.0.0-rc4` Fedora RPM with SHA-256 verification. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or `gaming` |
-| `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: pick one](#office-suite-pick-one) |
-| `collabora`  | Collabora Office (Flathub). See [Office suite: pick one](#office-suite-pick-one) |
+| `mousam`     | **Mousam**, a weather desktop widget from verified Flathub (`io.github.amit9838.mousam`) |
+| `fastclient` | **FastClient**, a Minecraft launcher installed from the official Linux RPM at `https://files.fastclient.net/`. Upstream publishes no checksum, so this is the one install in the catalog that cannot be digest-verified |
+| `morrow`     | **Morrow**, a Minecraft launcher installed from the pinned `v2.3.0` AppImage with SHA-256 verification and a `/usr/local/bin/morrow` shortcut. FUSE 2 is installed when needed |
+| `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
+| `limusic`    | **limusic**, a music player installed from the pinned `v1.4.1` official RPM with SHA-256 verification. RPM Fusion (free) is enabled for its `mpv-libs` dependency |
+| `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
 
 ### Snapshots and rollback (default `snapper` section)
 
@@ -211,34 +215,26 @@ replacing it with the resolved stub symlink. It also generates
 profile with the **exact** values that profile had before the run, so reverting does not
 clobber a per-connection DNS setup you had configured by hand.
 
-### Office suite: pick one
+### Office suite: why ONLYOFFICE only
 
-Fedora Workstation already ships **LibreOffice**, so a second suite has to earn its ~1 GB. Both
-sections are optional and **mutually redundant** — install one, not both, or two apps end up
-fighting over the `.docx`/`.xlsx` associations. Each section warns you if the other one (or
-LibreOffice) is already present.
+Fedora Workstation already ships **LibreOffice**, so a second suite has to earn its disk space.
+ONLYOFFICE is the only extra suite offered here because it earns it on the one thing LibreOffice
+cannot do cleanly: OOXML is its **native** format. `.docx`, `.xlsx` and `.pptx` files are read and
+written directly instead of being converted to ODF on open and back out on save — the round-trip
+where tracked changes, form fields and pivot-table layout get mangled in files that came from
+Microsoft Office. Its ribbon UI is also the shortest retraining path off Office 365, and it edits
+PDFs and diagrams as well.
 
-| | `onlyoffice` | `collabora` |
-|---|---|---|
-| **Engine** | OOXML is the **native** format | LibreOffice core |
-| **Strong at** | `.docx` / `.xlsx` / `.pptx` round-trips | ODF and legacy formats |
-| **UI** | Ribbon — shortest path off Office 365 | LibreOffice-derived, Collabora's shell |
-| **Also does** | PDF and diagram editing | The full LibreOffice module set |
+The section stays opt-in and warns when Fedora's LibreOffice is already installed so you can set
+the default application per file type. A LibreOffice-derived second suite was considered and
+dropped: next to the LibreOffice Fedora already ships, it would mostly duplicate it while adding
+another set of file associations.
 
-**The deciding fact:** LibreOffice converts OOXML into ODF on open and back out on save, and that
-round-trip is where tracked changes, form fields and pivot-table layout get mangled in files that
-came from Microsoft Office. ONLYOFFICE never does the conversion — that is the one thing Fedora's
-preinstalled suite cannot give you. Collabora Office Desktop *is* LibreOffice core underneath, so
-next to the LibreOffice you already have it mostly buys you Collabora's shell, QA and backports.
-
-> If you do pick `collabora`: this is **Collabora Office Desktop**, launched November 2025.
-> Collabora still point corporate/LTS deployments at *Collabora Office Classic* instead.
-
-**Neither is installed from its vendor RPM repository, deliberately.** Both vendors publish a single
-channel with no per-Fedora chroots, so the repo keeps resolving after Fedora branches and then stops
-the next `dnf system-upgrade` dead — exactly the failure the *third-party repositories* summary at
-the end of the run exists to warn about. The Flathub builds come from the same upstreams and update
-with everything else via `update-all`.
+**It is installed from Flathub, not the vendor RPM repository, deliberately.** That repo is a
+single channel with no per-Fedora chroots, so it keeps resolving after Fedora branches and then
+stops the next `dnf system-upgrade` dead — exactly the failure the *third-party repositories*
+summary at the end of the run exists to warn about. The Flathub build comes from the same upstream
+and updates with everything else via `update-all`.
 
 ---
 

@@ -25,6 +25,11 @@ assert_contains "$SCRIPT" 'Review selection'
 assert_contains "$SCRIPT" 'ENTER install · b back'
 assert_contains "$SCRIPT" 'Menu categories cover'
 
+# Every catalog section must have a picker step, including the new apps.
+assert_contains "$SCRIPT" '"flatpak qol mycomputer mousam"'
+assert_contains "$SCRIPT" '"gaming wine lutris heroic faugus aurora fastclient morrow fullsteam"'
+assert_contains "$SCRIPT" '"media streaming creative music photos upscayl limusic"'
+
 # The remote curl command stays the only command a user needs; no new flag.
 if grep -Eq '^[[:space:]]*--category\)' "$SCRIPT"; then
     fail 'the category picker must not require a new CLI flag'

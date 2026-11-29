@@ -45,12 +45,16 @@
 #   filesharing   LocalSend + FreeFileSync (Flathub), Syncthing (Fedora native
 #                 + per-user systemd service)
 #   onlyoffice  ONLYOFFICE Desktop Editors — OOXML-native office suite (Flathub)
-#   collabora   Collabora Office — LibreOffice-derived office suite (Flathub)
-#               Pick ONE of the two: both sit next to Fedora's own LibreOffice.
+#               Fedora already ships LibreOffice, so this one stays opt-in.
 #   mycomputer  "My Computer" drives/volumes panel for GNOME Files (Nautilus
 #               extension, upstream COPR — needs Fedora 43+ and Nautilus)
 #   aurora      Aurora game launcher — BETA, pinned 1.0.0-rc4 Fedora RPM.
 #               Release candidate, NOT for daily use. Opt-in only.
+#   mousam      Mousam weather desktop widget — verified Flathub
+#   fastclient  FastClient Minecraft launcher — official Linux RPM (no upstream digest)
+#   morrow      Morrow Minecraft launcher — pinned v2.3.0 AppImage, SHA-256 verified
+#   fullsteam   Full Steam Ahead — import games into Steam (verified Flathub)
+#   limusic     limusic audio player — pinned v1.4.1 RPM, SHA-256 verified
 #
 # Runtime toggles (after gametweaks is installed):
 #   sudo ./fedora-postinstall.sh --scx on|off|status|boot-on|boot-off
@@ -95,7 +99,7 @@ set -uo pipefail
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice collabora mycomputer upscayl aurora)
+OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam fastclient morrow fullsteam limusic)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -447,10 +451,15 @@ declare -A SECTION_DESC=(
     [reading]="Foliate e-book reader (EPUB/MOBI/FB2/CBZ)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
     [filesharing]="LocalSend (LAN transfer), FreeFileSync + RealTimeSync, Syncthing"
-    [onlyoffice]="ONLYOFFICE — OOXML-native suite (pick one office suite)"
-    [collabora]="Collabora Office — LibreOffice-derived (pick one office suite)"
+    [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
     [mycomputer]="'My Computer' drives panel for GNOME Files (Nautilus)"
+    [upscayl]="Upscayl — AI image upscaler (Flathub)"
     [aurora]="Aurora game launcher — BETA (pinned 1.0.0-rc4), not for daily use"
+    [mousam]="Mousam — weather desktop widget (Flathub)"
+    [fastclient]="FastClient — Minecraft launcher (official Linux RPM)"
+    [morrow]="Morrow — Minecraft launcher (pinned v2.3.0 AppImage)"
+    [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
+    [limusic]="limusic — music player (pinned v1.4.1 RPM)"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -465,10 +474,10 @@ MENU_CATEGORY_NAMES=(
 )
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt battery legion asus peripherals gametweaks"
-    "flatpak qol mycomputer"
+    "flatpak qol mycomputer mousam"
     "dev distrobox"
-    "gaming wine lutris heroic faugus aurora"
-    "media streaming creative music photos upscayl"
+    "gaming wine lutris heroic faugus aurora fastclient morrow fullsteam"
+    "media streaming creative music photos upscayl limusic"
     "communication reading browser filesharing onlyoffice"
 )
 
@@ -2368,6 +2377,27 @@ section_music() {
         flatpak install -y --noninteractive flathub com.spotify.Client
 }
 
+section_limusic() {
+    header "LIMUSIC — music player (pinned official RPM)"
+
+    # limusic links against mpv-libs from RPM Fusion free. A standalone
+    # --only limusic run must enable it just like the default base section.
+    step "Enable RPM Fusion (free) for mpv-libs" dnf -y install \
+        "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm"
+
+    # Pinned to v1.4.1; the digest is the GitHub release API asset SHA-256.
+    step "limusic (v1.4.1, SHA-256 verified)" bash -c '
+        url="https://github.com/SimoHypers/limusic/releases/download/v1.4.1/limusic-1.4.1-1.x86_64.rpm"
+        sha="cc57850bea256b00a06b7845b28f706d897a47fd0ed3f96c2ac585ff8923a8f4"
+        tmp=$(mktemp -d) || exit
+        trap '\''rm -rf "$tmp"'\'' EXIT
+        rpm="$tmp/limusic.rpm"
+        curl -fsSL "$url" -o "$rpm" || exit
+        printf "%s  %s\n" "$sha" "$rpm" | sha256sum -c - || exit
+        dnf -y install "$rpm"
+    '
+}
+
 section_reading() {
     header "READING — e-book reader (native)"
 
@@ -2388,7 +2418,7 @@ section_browser() {
     # failure the THIRD-PARTY REPOSITORIES summary at the end warns about: one
     # channel with no per-Fedora chroots, so it stops resolving after a branch
     # and kills the next `dnf system-upgrade` — the same reasoning that keeps
-    # ONLYOFFICE/Collabora off their vendor repos. Flathub hosts Brave's own
+    # ONLYOFFICE off its vendor repo. Flathub hosts Brave's own
     # Electron build, and it updates with everything else via `update-all`.
     # Fedora's default browser stays Firefox; this only makes Brave available.
     step "Brave (Chromium-based browser)" \
@@ -2434,6 +2464,17 @@ section_photos() {
         flatpak install -y --noninteractive flathub io.ente.photos
 }
 
+section_mousam() {
+    header "MOUSAM — weather desktop widget (Flathub)"
+
+    # Mousam is verified on Flathub (io.github.amit9838.mousam) and updates
+    # with the rest of the Flatpak set via update-all. This section can run
+    # alone, so ensure Flathub exists instead of assuming 'flatpak' ran first.
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Mousam (weather desktop widget)" \
+        flatpak install -y --noninteractive flathub io.github.amit9838.mousam
+}
+
 section_upscayl() {
     header "UPSCAYL — AI image upscaling (Flathub)"
 
@@ -2467,38 +2508,65 @@ section_aurora() {
     '
 }
 
-# Both office sections exist because the choice is genuinely a fork, not a
-# preference — and both are OPTIONAL because Fedora Workstation already ships
-# LibreOffice. A third suite has to earn its disk space.
-#
-#   onlyoffice  OOXML is its NATIVE format. .docx/.xlsx/.pptx are read and
-#               written directly instead of being converted into ODF on open and
-#               back out on save, and that round-trip is where LibreOffice loses
-#               tracked changes, form fields and pivot-table layout in files that
-#               came from Microsoft Office. Ribbon UI, so it is also the shortest
-#               retraining path off Office 365.
-#
-#   collabora   Collabora Office Desktop is LibreOffice core with Collabora's
-#               shell, QA and backports on top. That makes it excellent at ODF
-#               and at legacy formats — and largely redundant next to the
-#               LibreOffice Fedora already installed, which is the honest reason
-#               it is not the default recommendation here.
-#
-# Neither is installed from its vendor RPM repository, and that is deliberate.
-# Both vendors publish one channel with no per-Fedora chroots, so the repo keeps
-# resolving after Fedora branches and then stops the next `dnf system-upgrade`
-# dead — exactly the failure the THIRD-PARTY REPOSITORIES summary at the end of
-# this script exists to warn about. The Flathub builds are published by the same
-# upstreams and update with everything else via `update-all`.
+section_fastclient() {
+    header "FASTCLIENT — Minecraft launcher (official Linux RPM)"
 
-# Two full office suites is ~2 GB and two competing sets of file associations,
-# which is a mess that shows up weeks later when the wrong app opens a .docx.
-warn_office_overlap() {
-    local other_id="$1" other_name="$2"
-    if flatpak info "$other_id" >/dev/null 2>&1; then
-        warn "$other_name is already installed — two full office suites means ~2 GB"
-        warn "and two apps fighting over the .docx/.xlsx file associations. Keep one."
-    fi
+    # FastClient upstream publishes no checksum for this RPM, so there is no
+    # digest to pin. Say that out loud instead of pretending it is verified.
+    warn "FastClient upstream publishes no checksum for the RPM; install only from https://fastclient.net/."
+    step "FastClient (official Linux RPM, latest)" bash -c '
+        url="https://files.fastclient.net/releases/latest/linux-x86_64/FastClient.rpm"
+        tmp=$(mktemp -d) || exit
+        trap '\''rm -rf "$tmp"'\'' EXIT
+        rpm="$tmp/FastClient.rpm"
+        curl -fsSL "$url" -o "$rpm" || exit
+        dnf -y install "$rpm"
+    '
+}
+
+section_morrow() {
+    header "MORROW — Minecraft launcher (pinned AppImage)"
+
+    # Type-2 AppImages need FUSE 2 on Fedora 43+, which is no longer guaranteed
+    # on a minimal install. Pinned to v2.3.0 and checked against the GitHub
+    # release API asset digest before it becomes executable.
+    step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
+    step "Morrow (v2.3.0 AppImage, SHA-256 verified)" bash -c '
+        url="https://github.com/Aarav2709/Morrow/releases/download/v2.3.0/Morrow_2.3.0_amd64.AppImage"
+        sha="4bbbe5d5eb2835ee377f8d92547a22538f5aa564e5424488387b49f1cec14468"
+        tmp=$(mktemp -d) || exit
+        trap '\''rm -rf "$tmp"'\'' EXIT
+        app="$tmp/Morrow.AppImage"
+        curl -fsSL "$url" -o "$app" || exit
+        printf "%s  %s\n" "$sha" "$app" | sha256sum -c - || exit
+        install -D -m 0755 "$app" /opt/morrow/Morrow.AppImage
+        ln -sfn /opt/morrow/Morrow.AppImage /usr/local/bin/morrow
+    '
+}
+
+section_fullsteam() {
+    header "FULL STEAM AHEAD — import games into Steam (Flathub)"
+
+    # Verified Flathub ID (dev.creeperkatze.full-steam-ahead). The Flatpak
+    # updates with the rest of the set via update-all; no vendor RPM repo.
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Full Steam Ahead (import games into Steam)" \
+        flatpak install -y --noninteractive flathub dev.creeperkatze.full-steam-ahead
+}
+
+# ONLYOFFICE is optional because Fedora Workstation already ships LibreOffice:
+# a second suite has to earn its disk space. It earns it on OOXML round-trips —
+# .docx/.xlsx/.pptx are read and written natively instead of being converted to
+# ODF on open and back out on save, which is where tracked changes, form fields
+# and pivot-table layout get mangled. Ribbon UI also shortens the jump off
+# Office 365.
+#
+# It is installed from Flathub, not the vendor RPM repo. That repo is one
+# channel with no per-Fedora chroots, so it keeps resolving after Fedora branches
+# and then stops the next `dnf system-upgrade` dead — exactly the failure the
+# THIRD-PARTY REPOSITORIES summary at the end of this script warns about.
+
+warn_libreoffice_overlap() {
     if rpm -q libreoffice-core >/dev/null 2>&1; then
         warn "Fedora's LibreOffice is installed too. Set the default per file type in"
         warn "Settings > Apps (GNOME) or System Settings > File Associations (KDE)."
@@ -2508,7 +2576,7 @@ warn_office_overlap() {
 section_onlyoffice() {
     header "ONLYOFFICE — OOXML-native office suite (Flathub)"
 
-    warn_office_overlap com.collaboraoffice.Office "Collabora Office"
+    warn_libreoffice_overlap
 
     step "Flatpak + Flathub" ensure_flatpak
     step "ONLYOFFICE Desktop Editors" \
@@ -2517,20 +2585,6 @@ section_onlyoffice() {
     ok "Native OOXML engine — the suite to reach for when a .docx has to come back"
     ok "out looking the way it went in. Also edits PDFs and diagrams."
     ok "Works fully offline; the cloud/collaboration side is opt-in, not required."
-}
-
-section_collabora() {
-    header "COLLABORA OFFICE — LibreOffice-derived office suite (Flathub)"
-
-    warn_office_overlap org.onlyoffice.desktopeditors "ONLYOFFICE"
-
-    step "Flatpak + Flathub" ensure_flatpak
-    step "Collabora Office" \
-        flatpak install -y --noninteractive flathub com.collaboraoffice.Office
-
-    ok "LibreOffice core, so ODF and the long tail of legacy formats are its strength"
-    warn "This is Collabora Office Desktop, the suite launched in Nov 2025. Collabora"
-    warn "still point corporate/LTS deployments at Collabora Office Classic instead."
 }
 
 section_mycomputer() {

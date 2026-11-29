@@ -15,7 +15,9 @@ trap 'rm -rf "$tmp"' EXIT
 {
     printf '%s\n' '#!/usr/bin/env bash' 'set -u'
     sed -n '/^DEFAULT_SECTIONS=/,/^)/p' "$SCRIPT"
+    sed -n '/^OPTIONAL_SECTIONS=/,/^)/p' "$SCRIPT"
     awk '/^declare -A SECTION_DESC=\(/ { p=1 } p { print } p && /^\)/ { exit }' "$SCRIPT"
+    awk '/^declare -A SECTION_NOTICE=\(/ { p=1 } p { print } p && /^\)/ { exit }' "$SCRIPT"
     awk '/^MENU_CATEGORY_NAMES=\(/ { p=1 } p { print } p && /^\)/ { exit }' "$SCRIPT"
     awk '/^MENU_CATEGORY_MEMBERS=\(/ { p=1 } p { print } p && /^\)/ { exit }' "$SCRIPT"
     cat <<'STUBS'
@@ -76,4 +78,12 @@ TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/nul
 grep -Fq 'step 3/6: Development' "$tmp/out" || fail 'right arrow did not advance category'
 [[ $(grep -Fc 'Cancelled.' "$tmp/out") -eq 1 ]] || fail 'ESC or arrows quit the picker early'
 
-echo 'PASS: picker keeps the cursor visible at 30/24/16 pty rows'
+# Selecting anvildroid surfaces its risk notice before the install is confirmed.
+printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B \e[C\e[C\nq' > "$tmp/in"
+TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
+    < "$tmp/in" > "$tmp/out" || fail 'pty review run failed'
+grep -Fq '==> Review selection' "$tmp/out" || fail 'review screen was not reached'
+grep -Fq '! anvildroid: experimental Waydroid/COD Mobile account risk' "$tmp/out" ||
+    fail 'anvildroid risk notice is missing from the review screen'
+
+echo 'PASS: picker keeps the cursor visible at 30/24/16 pty rows and shows risk notices'

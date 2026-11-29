@@ -105,7 +105,7 @@ That last command opens the same picker.
 | `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the `media` section already installs the `yt-dlp` CLI |
 | `morrow`     | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API and a `/usr/local/bin/morrow` shortcut; FUSE 2 is installed when needed |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
-| `anvildroid` | **AnvilDroid** + Waydroid for Android games, including **COD Mobile**. Opt-in only: the installer adds Waydroid from Fedora's repos, enables its container service and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification. AMD + Mesa is the default; NVIDIA requires `ANVILDROID_NVIDIA=1`. See [AnvilDroid / COD Mobile](#anvildroid--cod-mobile-optional-anvildroid-section) for the manual validation gates, GUI steps and account-risk warning |
+| `anvildroid` | **AnvilDroid** + Waydroid for Android games, including **COD Mobile**. Opt-in only: the installer adds Waydroid from Fedora's repos, enables its container service and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification. AMD + Mesa is the default; NVIDIA requires answering `s` to an interactive prompt. See [AnvilDroid / COD Mobile](#anvildroid--cod-mobile-optional-anvildroid-section) for the manual validation gates, GUI steps and account-risk warning |
 | `tailscale`  | **Tailscale** mesh VPN from Fedora's own repos (no vendor repo), with the official **systray** configured for your desktop user. Login stays a manual browser flow. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
 | `protonvpn`  | **Proton VPN** GUI + CLI from Proton's **official per-Fedora RPM repo**, with the signing-key fingerprint verified before import. Includes Stealth/Smart Protocol on Linux; adds a vendor repo that needs checking before a Fedora upgrade. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
 
@@ -113,13 +113,9 @@ That last command opens the same picker.
 
 This section sets up the **host** for AnvilDroid, a GUI front-end for Waydroid. It installs Waydroid from Fedora's own repos, enables `waydroid-container.service`, and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification from the release API. It does **not** touch GRUB, kernel arguments, SELinux, `/etc/fstab`, or an existing Waydroid image, and it never pipes a remote script into a shell.
 
-**AMD + Mesa is the supported default.** NVIDIA is experimental upstream (driver 535+, `nvidia-drm.modeset=1`, `/dev/udmabuf`, one GPU, matching Vulkan ICD). If an NVIDIA GPU is detected, the section stops before installing anything unless you explicitly opt in:
+**AMD + Mesa is the supported default.** NVIDIA is experimental upstream (driver 535+, `nvidia-drm.modeset=1`, `/dev/udmabuf`, one GPU, matching Vulkan ICD). If an NVIDIA GPU is detected, the section asks `Allow experimental NVIDIA support? [s/N]` before installing anything. Answering `s` acknowledges the experimental path; Enter or any other key declines it. Without a keyboard (cron, pipes, non-interactive SSH) the answer is automatically "no".
 
-```bash
-sudo ANVILDROID_NVIDIA=1 ./fedora-postinstall.sh --only anvildroid
-```
-
-No driver or kernel setting is changed by that flag — it only acknowledges the experimental path.
+No driver or kernel setting is changed by that confirmation — it only acknowledges the experimental path. The risk notice also appears on the picker's review screen before you confirm the selection.
 
 **Manual steps in AnvilDroid's GUI** (the CLI cannot create devices or keymaps): use a Plasma **Wayland** session; download an official **GAPPS** image; create a device; select AMD/Mesa graphics; install **libndk_translation** for ARM-only apps; set **Desktop windows** display mode; install COD Mobile from Google Play; then `F2` to edit a WASD + mouse-look FPS keymap and `F3` to toggle it.
 

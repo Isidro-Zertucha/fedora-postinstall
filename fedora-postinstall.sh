@@ -540,6 +540,12 @@ declare -A SECTION_DESC=(
     [protonvpn]="Proton VPN GUI + CLI from Proton's official Fedora repo (Stealth capable)"
 )
 
+# Risk notices shown on the review screen, before the user confirms. Sections
+# that need a decision keep their full warnings in the section itself too.
+declare -A SECTION_NOTICE=(
+    [anvildroid]="experimental Waydroid/COD Mobile account risk; NVIDIA needs an explicit 's'"
+)
+
 # Category order used only by the interactive picker. Execution order stays in
 # DEFAULT_SECTIONS/OPTIONAL_SECTIONS; every section must appear exactly once.
 MENU_CATEGORY_NAMES=(
@@ -792,6 +798,10 @@ run_menu() {
         if (( selected_total > vis )); then
             printf "  ... and %d more\n" "$(( selected_total - vis ))"
         fi
+        for s in "${sel[@]}"; do
+            [[ -n "${SECTION_NOTICE[$s]:-}" ]] &&
+                printf "  ! %s: %s\n" "$s" "${SECTION_NOTICE[$s]}"
+        done
         echo
 
         read_menu_key; key_rc=$?
@@ -2873,8 +2883,16 @@ section_anvildroid() {
     fi
     if grep -qi nvidia <<<"$gpu"; then
         warn "NVIDIA GPU detected: AnvilDroid marks NVIDIA support experimental (driver 535+, kernel modesetting, /dev/udmabuf, single GPU, matching Vulkan ICD). AMD + Mesa is the supported default."
-        if [[ "${ANVILDROID_NVIDIA:-}" != "1" ]]; then
-            err "NVIDIA needs an explicit opt-in: re-run with ANVILDROID_NVIDIA=1"
+        local answer=""
+        if [[ -t "$MENU_INPUT_FD" ]]; then
+            printf 'Allow experimental NVIDIA support? [s/N] '
+            IFS= read -r -n1 -s -u "$MENU_INPUT_FD" answer || answer=""
+            printf '\n'
+        else
+            warn "No keyboard available; the NVIDIA confirmation defaults to 'no'."
+        fi
+        if [[ "$answer" != "s" && "$answer" != "S" ]]; then
+            err "NVIDIA needs an explicit opt-in: answer 's' when asked"
             warn "No AnvilDroid or Waydroid changes were made."
             return 0
         fi

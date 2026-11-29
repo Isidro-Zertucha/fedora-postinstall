@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 SCRIPT="$ROOT/fedora-postinstall.sh"
+README="$ROOT/README.md"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 assert_contains() {
@@ -31,6 +32,8 @@ assert_contains "$SCRIPT" '"gaming wine lutris heroic faugus aurora fastclient m
 assert_contains "$SCRIPT" '"media streaming creative music photos upscayl limusic"'
 
 # The remote curl command stays the only command a user needs; no new flag.
+assert_contains "$SCRIPT" '[[ ${#ORIGINAL_ARGS[@]} -eq 0 ]] && [[ -t 0 ]]'
+assert_contains "$README" 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)"'
 if grep -Eq '^[[:space:]]*--category\)' "$SCRIPT"; then
     fail 'the category picker must not require a new CLI flag'
 fi

@@ -55,12 +55,24 @@ assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.github
 assert_contains "$README" 'io.github.amit9838.mousam'
 
 # Morrow replaces Obsidian as the notes/PKM app; latest AppImage with SHA-256.
-assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol morrow)'
+# It is opt-in: it inherits Obsidian's role, not its old default-section slot.
+assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)'
+if grep -Eq '^DEFAULT_SECTIONS=.*morrow' "$SCRIPT"; then
+    fail 'morrow must not be a default section'
+fi
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*morrow' "$SCRIPT"; then
+    fail 'morrow must be an optional section'
+fi
 assert_contains "$SCRIPT" 'section_morrow() {'
 assert_contains "$SCRIPT" 'install_latest_github_appimage "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"'
 assert_contains "$SCRIPT" '/usr/local/bin/morrow'
 assert_contains "$SCRIPT" 'local-first notes/PKM workspace'
-assert_contains "$README" 'Morrow'
+if awk '/^### Default sections/{p=1} /^### Optional sections/{p=0} p && /\| `morrow`/ {found=1} END {exit !found}' "$README"; then
+    fail 'README must not list morrow among the default sections'
+fi
+if ! awk '/^### Optional sections/{p=1} p && /\| `morrow`/ {found=1} END {exit !found}' "$README"; then
+    fail 'README must list morrow among the optional sections'
+fi
 if grep -Eq 'md\.obsidian\.Obsidian|\[obsidian\]|\| `obsidian`' "$SCRIPT" "$README"; then
     fail 'Obsidian must be replaced, not installed alongside Morrow'
 fi

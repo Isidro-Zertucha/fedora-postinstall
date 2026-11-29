@@ -101,8 +101,8 @@ set -uo pipefail
 # ---------------------------------------------------------------------------
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
-DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol morrow)
-OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam fastclient fullsteam limusic ytdlgui)
+DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
+OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam fastclient fullsteam limusic ytdlgui morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify

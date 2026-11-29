@@ -68,7 +68,6 @@ That last command opens the same picker.
 | `media`   | mpv + yt-dlp (the player and the downloader everyone appreciates), + **EasyEffects** (per-device EQ and mic noise reduction via RNNoise, a PipeWire effect chain) |
 | `virt`    | KVM/QEMU + virt-manager |
 | `qol`     | Archive formats, fonts, monitors (htop/btop/fastfetch + **Mission Center** for per-process GPU, VRAM and encoder load, which the terminal ones can't see), **Aura** live wallpapers (GNOME support experimental), tldr, desktop-matched extras |
-| `morrow`  | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API and a `/usr/local/bin/morrow` shortcut; FUSE 2 is installed when needed |
 
 ### Optional sections (choose them in the picker)
 
@@ -102,6 +101,7 @@ That last command opens the same picker.
 | `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
 | `limusic`    | **limusic**, a music player installed from the latest GitHub release with SHA-256 verification from the release API. RPM Fusion (free) is enabled for its `mpv-libs` dependency |
 | `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the `media` section already installs the `yt-dlp` CLI |
+| `morrow`     | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API and a `/usr/local/bin/morrow` shortcut; FUSE 2 is installed when needed |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
 
 ### Snapshots and rollback (default `snapper` section)

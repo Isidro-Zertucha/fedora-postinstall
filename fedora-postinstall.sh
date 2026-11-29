@@ -43,7 +43,7 @@
 #   creative    GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
 #   communication Discord (official RPM), Telegram, ZapZap (WhatsApp)
 #   music         Spotify — Flathub
-#   reading       Foliate e-book reader — native dnf
+#   reading       Foliate PDF/e-book reader + free offline voice — native dnf
 #   browser       Brave — Flathub (Brave's own build; their vendor RPM repo
 #                 would risk the next dnf system-upgrade)
 #   filesharing   LocalSend + FreeFileSync (Flathub), Syncthing (Fedora native
@@ -520,7 +520,7 @@ declare -A SECTION_DESC=(
     [creative]="GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io"
     [communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"
     [music]="Spotify"
-    [reading]="Foliate e-book reader (EPUB/MOBI/FB2/CBZ)"
+    [reading]="Foliate — PDF/EPUB/MOBI/FB2/CBZ reader with free offline voice (native)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
     [filesharing]="LocalSend (LAN transfer), FreeFileSync + RealTimeSync, Syncthing"
     [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
@@ -2700,14 +2700,24 @@ section_ytdlgui() {
 }
 
 section_reading() {
-    header "READING — e-book reader (native)"
+    header "READING — PDF/EPUB reader with free offline narration (native)"
 
-    # Fedora packages Foliate from the same upstream tags Flathub publishes, so
-    # the Flatpak buys no freshness here — it only adds a second WebKitGTK and a
-    # second runtime to keep patched. Native also lets it read books straight
-    # off any mounted drive, which is the whole job of an e-book reader and the
-    # first thing the sandbox gets in the way of.
-    step "Foliate (EPUB/MOBI/FB2/CBZ e-book reader)" dnf -y install foliate
+    # Fedora ships Foliate 3.3, which reads PDF as well as EPUB/MOBI/FB2/CBZ.
+    # Native avoids a second WebKitGTK and reads books straight off any mounted
+    # drive without sandbox permissions. Narration is Speech Dispatcher plus
+    # eSpeak NG: both come from Fedora repos, work fully offline, and need no
+    # account or paid voice API. Koodo Reader was only a comparison baseline;
+    # its natural voices are Pro/API, so it is not installed here.
+    step "Foliate + free offline voice (speech-dispatcher / eSpeak NG)" \
+        dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng
+
+    # Fedora ships the user socket but does not enable it by default. Native
+    # Foliate can spawn the daemon itself; the socket also covers sandboxed
+    # clients and keeps narration available after a restart. Soft failure: a
+    # headless/root-only run has no user bus, and Foliate still works there.
+    step_soft "Enable Speech Dispatcher for $REAL_USER" \
+        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$(id -u "$REAL_USER")" \
+        systemctl --user enable --now speech-dispatcher.socket
 }
 
 section_browser() {

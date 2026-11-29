@@ -49,6 +49,13 @@ if grep -Fq 'Safe Disk Cleaner' "$SCRIPT" "$README"; then
     fail 'Safe Disk Cleaner is still out of scope'
 fi
 
+# Reading: PDF + EPUB in Foliate, with free offline narration from Fedora repos.
+assert_contains "$SCRIPT" '[reading]="Foliate — PDF/EPUB/MOBI/FB2/CBZ reader with free offline voice (native)"'
+assert_contains "$SCRIPT" 'dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng'
+assert_contains "$SCRIPT" 'systemctl --user enable --now speech-dispatcher.socket'
+assert_contains "$README" 'speech-dispatcher'
+assert_contains "$README" 'PDF/EPUB'
+
 # Mousam: verified Flathub weather app.
 assert_contains "$SCRIPT" 'section_mousam() {'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.github.amit9838.mousam'

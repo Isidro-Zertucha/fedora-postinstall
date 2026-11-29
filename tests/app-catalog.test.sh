@@ -15,7 +15,7 @@ assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.ente.p
 assert_contains "$SCRIPT" 'Heronite'
 assert_contains "$SCRIPT" 'Aura'
 assert_contains "$SCRIPT" 'section_photos() {'
-assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora mousam fastclient fullsteam limusic'
+assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic'
 assert_contains "$README" 'Heronite'
 assert_contains "$README" 'Aura'
 assert_contains "$README" 'Ente Photos'
@@ -53,6 +53,19 @@ fi
 assert_contains "$SCRIPT" 'section_mousam() {'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.github.amit9838.mousam'
 assert_contains "$README" 'io.github.amit9838.mousam'
+
+# GSConnect: opt-in GNOME phone integration from Fedora's own signed repos.
+assert_contains "$SCRIPT" 'section_gsconnect() {'
+assert_contains "$SCRIPT" 'dnf -y install gnome-shell-extension-gsconnect nautilus-gsconnect'
+assert_contains "$SCRIPT" 'gsconnect@andyholmes.github.io'
+if grep -Eq '^DEFAULT_SECTIONS=.*gsconnect' "$SCRIPT"; then
+    fail 'gsconnect must not be a default section'
+fi
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*gsconnect' "$SCRIPT"; then
+    fail 'gsconnect must be an optional section'
+fi
+assert_contains "$README" '| `gsconnect`'
+assert_contains "$README" 'GSConnect'
 
 # Morrow replaces Obsidian as the notes/PKM app; latest AppImage with SHA-256.
 # It is opt-in: it inherits Obsidian's role, not its old default-section slot.
@@ -94,7 +107,7 @@ assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub dev.creep
 assert_contains "$README" 'dev.creeperkatze.full-steam-ahead'
 
 # Open Video Downloader (youtube-dl-gui): latest official RPM with API digest.
-assert_contains "$SCRIPT" 'mousam fastclient fullsteam limusic ytdlgui'
+assert_contains "$SCRIPT" 'mousam gsconnect fastclient fullsteam limusic ytdlgui'
 assert_contains "$SCRIPT" 'section_ytdlgui() {'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"'
 assert_contains "$README" 'Open Video Downloader'

@@ -102,7 +102,7 @@ set -uo pipefail
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam fastclient fullsteam limusic ytdlgui morrow)
+OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -519,6 +519,7 @@ declare -A SECTION_DESC=(
     [upscayl]="Upscayl — AI image upscaler (Flathub)"
     [aurora]="Aurora game launcher — BETA (latest release), not for daily use"
     [mousam]="Mousam — weather desktop widget (Flathub)"
+    [gsconnect]="GSConnect — KDE Connect for GNOME, phone integration (Fedora package)"
     [fastclient]="FastClient — Minecraft launcher (official Linux RPM)"
     [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (latest AppImage)"
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
@@ -538,7 +539,7 @@ MENU_CATEGORY_NAMES=(
 )
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt battery legion asus peripherals gametweaks"
-    "flatpak qol mycomputer mousam"
+    "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox"
     "gaming wine lutris heroic faugus aurora fastclient fullsteam"
     "media streaming creative music photos upscayl limusic ytdlgui"
@@ -1162,6 +1163,43 @@ section_flatpak() {
         # COSMIC Store reads the system remotes, so Flathub is enough here.
         ok "COSMIC detected — COSMIC Store picks up Flathub; Flatseal covers permissions"
     fi
+}
+
+section_gsconnect() {
+    header "GSCONNECT — KDE Connect phone integration for GNOME"
+
+    if ! has_gnome; then
+        # Plasma already ships KDE Connect. The GNOME extension and the Plasma
+        # daemon compete for the same ports, so installing both is a conflict.
+        ok "No GNOME Shell detected — Plasma already provides KDE Connect; skipping"
+        return 0
+    fi
+
+    # Fedora's package tracks gnome-shell releases and carries the SELinux
+    # context; nautilus-gsconnect adds the "share with phone" action to Files.
+    # The standalone kdeconnect daemon must NOT be installed alongside it.
+    step "GSConnect extension + Nautilus integration" \
+        dnf -y install gnome-shell-extension-gsconnect nautilus-gsconnect
+
+    # A system extension is discovered by the Shell at login, and gsettings
+    # needs the user's session bus. Failure is soft: Extension Manager can do
+    # this by hand after the next login.
+    local uid
+    uid=$(id -u "$REAL_USER")
+    if [[ -S "/run/user/$uid/bus" ]]; then
+        step_soft "Enable GSConnect for $REAL_USER" \
+            env XDG_RUNTIME_DIR="/run/user/$uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+            runuser -u "$REAL_USER" -- \
+            gnome-extensions enable gsconnect@andyholmes.github.io
+    else
+        warn "No user session bus yet — log in again and enable GSConnect in Extension Manager"
+    fi
+
+    # Deliberately not changing firewall rules here: the safe zone depends on
+    # the user's network. Give the exact command instead of opening a service
+    # on a zone the script cannot identify reliably.
+    warn "Pairing needs KDE Connect ports: sudo firewall-cmd --permanent --zone=home --add-service=kdeconnect && sudo firewall-cmd --reload (use your Wi-Fi zone)"
 }
 
 section_gaming() {

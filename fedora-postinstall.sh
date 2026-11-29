@@ -3039,6 +3039,25 @@ section_morrow() {
     step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
     step "Morrow notes workspace (latest AppImage, SHA-256 verified)" \
         install_latest_github_appimage "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"
+
+    # The AppImage ships its .desktop and icon but a bare symlink does not expose
+    # them to the application menu, so copy those assets out of the same verified
+    # archive instead of inventing a launcher with an unchecked icon.
+    local tmp
+    tmp=$(mktemp -d)
+    if step "Morrow desktop assets (from the AppImage)" \
+        bash -c "cd \"\$1\" && \"\$2\" --appimage-extract >/dev/null 2>&1" bash "$tmp" \
+        "/opt/morrow/Morrow.AppImage"; then
+        step "Morrow desktop entry" install -Dm644 \
+            "$tmp/squashfs-root/usr/share/applications/Morrow.desktop" \
+            /usr/share/applications/Morrow.desktop
+        step "Morrow icon" install -Dm644 \
+            "$tmp/squashfs-root/usr/share/icons/hicolor/128x128/apps/morrow.png" \
+            /usr/share/icons/hicolor/128x128/apps/morrow.png
+    else
+        warn "Morrow AppImage did not expose its desktop assets; launch it from /usr/local/bin/morrow."
+    fi
+    rm -rf "$tmp"
 }
 
 section_fullsteam() {

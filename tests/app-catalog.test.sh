@@ -32,15 +32,15 @@ assert_contains "$SCRIPT" 'section_upscayl() {'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub org.upscayl.Upscayl'
 assert_contains "$README" 'Upscayl'
 
-# Aurora is a pinned BETA opt-in: it must not appear in the default set, and
-# its Fedora RPM is installed only after verifying the release asset digest.
+# Aurora is a BETA opt-in: the user accepts latest-release risk, but the API
+# digest still verifies the downloaded RPM.
 assert_contains "$SCRIPT" 'mycomputer upscayl aurora'
 assert_contains "$SCRIPT" 'section_aurora() {'
-assert_contains "$SCRIPT" '[aurora]="Aurora game launcher — BETA (pinned 1.0.0-rc4), not for daily use"'
-assert_contains "$SCRIPT" 'aurora-1.0.0-rc4-1.x86_64.rpm'
-assert_contains "$SCRIPT" '1ea6d770947935ce1dcf74480144561bdcaba10fa036a8b89cfe5917e8a75890'
+assert_contains "$SCRIPT" '[aurora]="Aurora game launcher — BETA (latest release), not for daily use"'
+assert_contains "$SCRIPT" 'install_latest_github_rpm "mollie2999/Aurora" "-1.x86_64.rpm" "aurora.rpm"'
 assert_contains "$README" '| `aurora`'
 assert_contains "$README" 'BETA — release candidate, not for daily use'
+assert_contains "$README" 'latest GitHub release with SHA-256 verification'
 if grep -Eq '^DEFAULT_SECTIONS=.*aurora' "$SCRIPT"; then
     fail 'aurora is a beta and must not be a default section'
 fi
@@ -54,11 +54,10 @@ assert_contains "$SCRIPT" 'section_mousam() {'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.github.amit9838.mousam'
 assert_contains "$README" 'io.github.amit9838.mousam'
 
-# Morrow replaces Obsidian as the notes/PKM app; pinned AppImage with SHA-256.
+# Morrow replaces Obsidian as the notes/PKM app; latest AppImage with SHA-256.
 assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol morrow)'
 assert_contains "$SCRIPT" 'section_morrow() {'
-assert_contains "$SCRIPT" 'Morrow_2.3.0_amd64.AppImage'
-assert_contains "$SCRIPT" '4bbbe5d5eb2835ee377f8d92547a22538f5aa564e5424488387b49f1cec14468'
+assert_contains "$SCRIPT" 'install_latest_github_appimage "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"'
 assert_contains "$SCRIPT" '/usr/local/bin/morrow'
 assert_contains "$SCRIPT" 'local-first notes/PKM workspace'
 assert_contains "$README" 'Morrow'
@@ -66,10 +65,9 @@ if grep -Eq 'md\.obsidian\.Obsidian|\[obsidian\]|\| `obsidian`' "$SCRIPT" "$READ
     fail 'Obsidian must be replaced, not installed alongside Morrow'
 fi
 
-# limusic: pinned official RPM with SHA-256 verification.
+# limusic: latest official RPM with API SHA-256 verification.
 assert_contains "$SCRIPT" 'section_limusic() {'
-assert_contains "$SCRIPT" 'limusic-1.4.1-1.x86_64.rpm'
-assert_contains "$SCRIPT" 'cc57850bea256b00a06b7845b28f706d897a47fd0ed3f96c2ac585ff8923a8f4'
+assert_contains "$SCRIPT" 'install_latest_github_rpm "SimoHypers/limusic" "-1.x86_64.rpm" "limusic.rpm"'
 assert_contains "$README" 'limusic'
 
 # FastClient: official Linux RPM; upstream publishes no digest.
@@ -83,13 +81,21 @@ assert_contains "$SCRIPT" 'section_fullsteam() {'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub dev.creeperkatze.full-steam-ahead'
 assert_contains "$README" 'dev.creeperkatze.full-steam-ahead'
 
-# Open Video Downloader (youtube-dl-gui): pinned official Fedora RPM, SHA-256 verified.
+# Open Video Downloader (youtube-dl-gui): latest official RPM with API digest.
 assert_contains "$SCRIPT" 'mousam fastclient fullsteam limusic ytdlgui'
 assert_contains "$SCRIPT" 'section_ytdlgui() {'
-assert_contains "$SCRIPT" 'Open.Video.Downloader-3.2.1-1.x86_64.rpm'
-assert_contains "$SCRIPT" '556592184c6b6ed03869c3296be06b7dfbe025311aea56afd7e159a1e0a759d2'
+assert_contains "$SCRIPT" 'install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"'
 assert_contains "$README" 'Open Video Downloader'
 assert_contains "$README" 'ytdlgui'
+
+# One resolver serves install and refresh: latest asset URL plus API digest.
+assert_contains "$SCRIPT" 'latest_github_asset() {'
+assert_contains "$SCRIPT" 'https://api.github.com/repos/${repo}/releases/latest'
+assert_contains "$SCRIPT" '"browser_download_url"'
+assert_contains "$SCRIPT" '"digest":[[:space:]]*"sha256:'
+if grep -Eq 'limusic-1\.4\.1|Open\.Video\.Downloader-3\.2\.1|Morrow_2\.3\.0|aurora-1\.0\.0-rc4|cc57850b|55659218|4bbbe5d5|1ea6d770' "$SCRIPT" "$README"; then
+    fail 'GitHub-backed assets must follow latest, not a hardcoded version or digest'
+fi
 
 # Communication uses the official Discord RPM bootstrapper; Vesktop is gone.
 assert_contains "$SCRIPT" 'https://discord.com/api/download?platform=linux&format=rpm'

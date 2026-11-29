@@ -68,7 +68,7 @@ That last command opens the same picker.
 | `media`   | mpv + yt-dlp (the player and the downloader everyone appreciates), + **EasyEffects** (per-device EQ and mic noise reduction via RNNoise, a PipeWire effect chain) |
 | `virt`    | KVM/QEMU + virt-manager |
 | `qol`     | Archive formats, fonts, monitors (htop/btop/fastfetch + **Mission Center** for per-process GPU, VRAM and encoder load, which the terminal ones can't see), **Aura** live wallpapers (GNOME support experimental), tldr, desktop-matched extras |
-| `morrow`  | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Pinned `v2.3.0` AppImage with SHA-256 verification and a `/usr/local/bin/morrow` shortcut; FUSE 2 is installed when needed |
+| `morrow`  | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API and a `/usr/local/bin/morrow` shortcut; FUSE 2 is installed when needed |
 
 ### Optional sections (choose them in the picker)
 
@@ -96,12 +96,12 @@ That last command opens the same picker.
 | `filesharing`| LocalSend (AirDrop-style device-to-device transfer over the LAN, no account — Flathub), FreeFileSync + RealTimeSync (comparison-first sync, Flathub), and Syncthing (continuous, private sync across your own devices — from Fedora's own repos, enabled per-user at boot, web UI at `localhost:8384`) |
 | `photos`     | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
 | `upscayl`    | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
-| `aurora`     | **Aurora**, a Steam-style game launcher, installed from the pinned `1.0.0-rc4` Fedora RPM with SHA-256 verification. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or `gaming` |
+| `aurora`     | **Aurora**, a Steam-style game launcher, installed from the latest GitHub release with SHA-256 verification from the release API. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or `gaming`. You accept the risk of whatever the latest beta tag ships |
 | `mousam`     | **Mousam**, a weather desktop widget from verified Flathub (`io.github.amit9838.mousam`) |
 | `fastclient` | **FastClient**, a Minecraft launcher installed from the official Linux RPM at `https://files.fastclient.net/`. Upstream publishes no checksum, so this is the one install in the catalog that cannot be digest-verified |
 | `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
-| `limusic`    | **limusic**, a music player installed from the pinned `v1.4.1` official RPM with SHA-256 verification. RPM Fusion (free) is enabled for its `mpv-libs` dependency |
-| `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Pinned `v3.2.1` official Fedora RPM with SHA-256 verification; the `media` section already installs the `yt-dlp` CLI |
+| `limusic`    | **limusic**, a music player installed from the latest GitHub release with SHA-256 verification from the release API. RPM Fusion (free) is enabled for its `mpv-libs` dependency |
+| `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the `media` section already installs the `yt-dlp` CLI |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
 
 ### Snapshots and rollback (default `snapper` section)
@@ -321,7 +321,8 @@ update-all               # RPM + NVIDIA readiness + Flatpak + firmware
 
 The phases are deliberate: an RPM transaction failure stops the run; an NVIDIA
 readiness failure tells you not to reboot and stops before Flatpak/firmware;
-Flatpak and firmware failures are reported and produce a non-zero exit status.
+Flatpak, latest GitHub asset and firmware failures are reported and produce a
+non-zero exit status.
 The helper does not roll back RPM changes automatically. The currently running
 kernel remains active until reboot; if a reboot has already happened, choose the
 previous kernel from GRUB. Re-running the post-install script refreshes the
@@ -329,10 +330,12 @@ managed `update-all` helper on existing installations.
 
 Discord is deliberately different: its official RPM is a small bootstrapper, and
 **Discord updates itself** from the user session, so `update-all` does not need a
-special Discord step. The pinned third-party assets (`limusic`, `ytdlgui`,
-`morrow`, Aurora) keep their SHA-256 pins: `dnf upgrade` does not update local
-RPM files or AppImages that do not come from a repo, so those versions change
-only when the script's pin changes.
+special Discord step. `limusic`, `ytdlgui`, `morrow` and Aurora come from local
+RPM files or AppImages without a repository, so `dnf upgrade` cannot refresh them.
+`update-all` therefore adds an explicit latest-release phase for each one: it
+resolves the GitHub release API, verifies the published SHA-256 and reinstalls the
+asset. Aurora is included because it is explicitly opt-in and BETA; its latest-tag
+risk is accepted by the user.
 
 ---
 

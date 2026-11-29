@@ -158,6 +158,66 @@ step_soft() {
     if "$@" >>"$LOG_FILE" 2>&1; then ok "$desc"; else warn "skipped (optional): $desc"; fi
 }
 
+# Resolve a latest GitHub release asset and its API SHA-256. The digest proves
+# integrity against what upstream published; unlike a checked-in pin, it does
+# not preserve a human-reviewed version checkpoint.
+latest_github_asset() {
+    local repo="$1" suffix="$2" payload url sha
+
+    payload=$(curl -fsSL "https://api.github.com/repos/${repo}/releases/latest") || return 1
+    while IFS=$'\t' read -r url sha; do
+        [[ "$url" == *"$suffix" ]] || continue
+        printf '%s\t%s\n' "$url" "$sha"
+        return 0
+    done < <(
+        printf '%s\n' "$payload" |
+        grep -oE '"browser_download_url":[[:space:]]*"[^"]+"|"digest":[[:space:]]*"sha256:[a-f0-9]{64}"' |
+        sed -E 's/^"browser_download_url":[[:space:]]*"([^"]+)"$/URL\t\1/; s/^"digest":[[:space:]]*"sha256:([a-f0-9]{64})"$/SHA\t\1/' |
+        awk -F '\t' '
+            $1 == "URL" {
+                if (sha != "") { print $2 "\t" sha; sha = "" } else { url = $2 }
+                next
+            }
+            $1 == "SHA" {
+                if (url != "") { print url "\t" $2; url = "" } else { sha = $2 }
+                next
+            }
+        '
+    )
+    return 1
+}
+
+install_latest_github_rpm() (
+    set -euo pipefail
+    local repo="$1" suffix="$2" filename="$3"
+    local url sha tmp rpm
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
+    [[ -n "$url" && -n "$sha" ]]
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    rpm="$tmp/$filename"
+    curl -fsSL "$url" -o "$rpm"
+    printf '%s  %s\n' "$sha" "$rpm" | sha256sum -c -
+    dnf -y install "$rpm"
+)
+
+install_latest_github_appimage() (
+    set -euo pipefail
+    local repo="$1" suffix="$2" target="$3" link="$4"
+    local url sha tmp app
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
+    [[ -n "$url" && -n "$sha" ]]
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    app="$tmp/${url##*/}"
+    curl -fsSL "$url" -o "$app"
+    printf '%s  %s\n' "$sha" "$app" | sha256sum -c -
+    install -D -m 0755 "$app" "$target"
+    ln -sfn "$target" "$link"
+)
+
 # $0 is a usable path only when the script sits on disk. Run the documented
 # bash -c "$(curl …)" form and $0 is the '--' placeholder instead, so the hint
 # has to name the remote invocation rather than print "sudo --".
@@ -457,13 +517,13 @@ declare -A SECTION_DESC=(
     [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
     [mycomputer]="'My Computer' drives panel for GNOME Files (Nautilus)"
     [upscayl]="Upscayl — AI image upscaler (Flathub)"
-    [aurora]="Aurora game launcher — BETA (pinned 1.0.0-rc4), not for daily use"
+    [aurora]="Aurora game launcher — BETA (latest release), not for daily use"
     [mousam]="Mousam — weather desktop widget (Flathub)"
     [fastclient]="FastClient — Minecraft launcher (official Linux RPM)"
-    [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (pinned v2.3.0 AppImage)"
+    [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (latest AppImage)"
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
-    [limusic]="limusic — music player (pinned v1.4.1 RPM)"
-    [ytdlgui]="Open Video Downloader — GUI for yt-dlp (pinned v3.2.1 RPM)"
+    [limusic]="limusic — music player (latest official RPM)"
+    [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -775,6 +835,84 @@ fw_phase() {
     fi
 }
 
+# Resolve a latest GitHub release asset and its API SHA-256. The digest proves
+# integrity against what upstream published, but does not pin a reviewed version.
+latest_github_asset() {
+    local repo="$1" suffix="$2" payload url sha
+
+    payload=$(curl -fsSL "https://api.github.com/repos/${repo}/releases/latest") || return 1
+    while IFS=$'\t' read -r url sha; do
+        [[ "$url" == *"$suffix" ]] || continue
+        printf '%s\t%s\n' "$url" "$sha"
+        return 0
+    done < <(
+        printf '%s\n' "$payload" |
+        grep -oE '"browser_download_url":[[:space:]]*"[^"]+"|"digest":[[:space:]]*"sha256:[a-f0-9]{64}"' |
+        sed -E 's/^"browser_download_url":[[:space:]]*"([^"]+)"$/URL\t\1/; s/^"digest":[[:space:]]*"sha256:([a-f0-9]{64})"$/SHA\t\1/' |
+        awk -F '\t' '
+            $1 == "URL" {
+                if (sha != "") { print $2 "\t" sha; sha = "" } else { url = $2 }
+                next
+            }
+            $1 == "SHA" {
+                if (url != "") { print url "\t" $2; url = "" } else { sha = $2 }
+                next
+            }
+        '
+    )
+    return 1
+}
+
+refresh_latest_github_rpm() (
+    local label="$1" repo="$2" suffix="$3" installed_filter="$4"
+    local installed url sha tmp rpm
+
+    installed=$(rpm -qa --qf '%{NAME}\n') || return 1
+    if ! grep -Eiq "$installed_filter" <<< "$installed"; then
+        echo "$label is not installed; skipping latest-release refresh."
+        return 0
+    fi
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
+    [[ -n "$url" && -n "$sha" ]] || { echo "Could not resolve $label latest asset" >&2; return 1; }
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf "$tmp"' EXIT
+    rpm="$tmp/${url##*/}"
+    curl -fsSL "$url" -o "$rpm" || return 1
+    printf '%s  %s\n' "$sha" "$rpm" | sha256sum -c - || return 1
+    dnf -y install "$rpm"
+)
+
+refresh_latest_github_appimage() (
+    local label="$1" repo="$2" suffix="$3" target="$4" link="$5"
+    local url sha tmp app
+
+    [[ -f "$target" || -L "$link" ]] || {
+        echo "$label is not installed; skipping latest-release refresh."
+        return 0
+    }
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
+    [[ -n "$url" && -n "$sha" ]] || { echo "Could not resolve $label latest asset" >&2; return 1; }
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf "$tmp"' EXIT
+    app="$tmp/${url##*/}"
+    curl -fsSL "$url" -o "$app" || return 1
+    printf '%s  %s\n' "$sha" "$app" | sha256sum -c - || return 1
+    install -D -m 0755 "$app" "$target" || return 1
+    ln -sfn "$target" "$link"
+)
+
+external_phase() {
+    local label="$1"
+    shift
+    echo "==> $label (latest GitHub release)"
+    if "$@"; then
+        :
+    else
+        echo "$label latest asset FAILED" >&2
+        failed=1
+    fi
+}
+
 echo "==> dnf"
 sudo dnf upgrade --refresh -y || { echo "dnf upgrade FAILED" >&2; exit 1; }
 
@@ -831,6 +969,17 @@ fi
 
 echo "==> flatpak"
 flatpak update -y || { echo "flatpak update FAILED" >&2; failed=1; }
+
+echo "==> external latest GitHub assets"
+external_phase limusic \
+    refresh_latest_github_rpm "limusic" "SimoHypers/limusic" "-1.x86_64.rpm" "^limusic$"
+external_phase "Open Video Downloader" \
+    refresh_latest_github_rpm "Open Video Downloader" "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "^open[.-]video[.-]downloader$"
+external_phase Aurora \
+    refresh_latest_github_rpm "Aurora" "mollie2999/Aurora" "-1.x86_64.rpm" "^aurora$"
+external_phase Morrow \
+    refresh_latest_github_appimage "Morrow" "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"
+
 echo "==> firmware"
 fw_phase "firmware metadata refresh" refresh --force
 fw_phase "firmware update" update
@@ -2392,42 +2541,25 @@ section_music() {
 }
 
 section_limusic() {
-    header "LIMUSIC — music player (pinned official RPM)"
+    header "LIMUSIC — music player (latest official RPM)"
 
     # limusic links against mpv-libs from RPM Fusion free. A standalone
     # --only limusic run must enable it just like the default base section.
     step "Enable RPM Fusion (free) for mpv-libs" dnf -y install \
         "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm"
 
-    # Pinned to v1.4.1; the digest is the GitHub release API asset SHA-256.
-    step "limusic (v1.4.1, SHA-256 verified)" bash -c '
-        url="https://github.com/SimoHypers/limusic/releases/download/v1.4.1/limusic-1.4.1-1.x86_64.rpm"
-        sha="cc57850bea256b00a06b7845b28f706d897a47fd0ed3f96c2ac585ff8923a8f4"
-        tmp=$(mktemp -d) || exit
-        trap '\''rm -rf "$tmp"'\'' EXIT
-        rpm="$tmp/limusic.rpm"
-        curl -fsSL "$url" -o "$rpm" || exit
-        printf "%s  %s\n" "$sha" "$rpm" | sha256sum -c - || exit
-        dnf -y install "$rpm"
-    '
+    step "limusic (latest release, SHA-256 verified)" \
+        install_latest_github_rpm "SimoHypers/limusic" "-1.x86_64.rpm" "limusic.rpm"
 }
 
 section_ytdlgui() {
-    header "OPEN VIDEO DOWNLOADER — yt-dlp GUI (pinned official RPM)"
+    header "OPEN VIDEO DOWNLOADER — yt-dlp GUI (latest official RPM)"
 
     # jely2002/youtube-dl-gui publishes a Fedora x86_64 RPM with a release API
-    # SHA-256. Pin v3.2.1 and verify the file before dnf installs it. The
-    # default `media` section provides yt-dlp itself; this is its GUI front-end.
-    step "Open Video Downloader (v3.2.1, SHA-256 verified)" bash -c '
-        url="https://github.com/jely2002/youtube-dl-gui/releases/download/app-v3.2.1/Open.Video.Downloader-3.2.1-1.x86_64.rpm"
-        sha="556592184c6b6ed03869c3296be06b7dfbe025311aea56afd7e159a1e0a759d2"
-        tmp=$(mktemp -d) || exit
-        trap '\''rm -rf "$tmp"'\'' EXIT
-        rpm="$tmp/open-video-downloader.rpm"
-        curl -fsSL "$url" -o "$rpm" || exit
-        printf "%s  %s\n" "$sha" "$rpm" | sha256sum -c - || exit
-        dnf -y install "$rpm"
-    '
+    # SHA-256. Resolve the latest release and verify the file before dnf installs
+    # it. The default `media` section provides yt-dlp itself.
+    step "Open Video Downloader (latest release, SHA-256 verified)" \
+        install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"
 }
 
 section_reading() {
@@ -2521,23 +2653,13 @@ section_upscayl() {
 }
 
 section_aurora() {
-    header "AURORA — game launcher (BETA — 1.0.0-rc4, not a daily driver)"
+    header "AURORA — game launcher (BETA — latest release, not a daily driver)"
 
-    # Pinned on purpose: this is a release candidate, and a newer stable tag
-    # must not silently replace the version this section was written for.
-    # The release SHA256SUMS.txt only covers the Windows assets, so the digest
-    # below is the GitHub release API asset digest for the Fedora RPM.
-    warn "Aurora 1.0.0-rc4 is a release candidate — expect rough edges, do not rely on it daily."
-    step "Aurora (BETA — 1.0.0-rc4, Fedora RPM)" bash -c '
-        url="https://github.com/mollie2999/Aurora/releases/download/v1.0.0-rc4/aurora-1.0.0-rc4-1.x86_64.rpm"
-        sha="1ea6d770947935ce1dcf74480144561bdcaba10fa036a8b89cfe5917e8a75890"
-        tmp=$(mktemp -d) || exit
-        trap '\''rm -rf "$tmp"'\'' EXIT
-        rpm="$tmp/aurora.rpm"
-        curl -fsSL "$url" -o "$rpm" || exit
-        printf "%s  %s\n" "$sha" "$rpm" | sha256sum -c - || exit
-        dnf -y install "$rpm"
-    '
+    # Aurora is opt-in and explicitly unstable: the user accepts latest-release
+    # risk here. The GitHub API digest still verifies the downloaded RPM.
+    warn "Aurora is a BETA release candidate and follows the latest release — expect rough edges, do not rely on it daily."
+    step "Aurora (BETA — latest release, SHA-256 verified)" \
+        install_latest_github_rpm "mollie2999/Aurora" "-1.x86_64.rpm" "aurora.rpm"
 }
 
 section_fastclient() {
@@ -2557,25 +2679,16 @@ section_fastclient() {
 }
 
 section_morrow() {
-    header "MORROW — local-first notes/PKM workspace (pinned AppImage)"
+    header "MORROW — local-first notes/PKM workspace (latest AppImage)"
 
     # Morrow replaces Obsidian here: it opens existing Obsidian Markdown vaults
     # and keeps every page as a plain file in a folder of the user's choosing.
     # Type-2 AppImages need FUSE 2 on Fedora 43+, which is no longer guaranteed
-    # on a minimal install. Pinned to v2.3.0 and checked against the GitHub
-    # release API asset digest before it becomes executable.
+    # on a minimal install. Resolve the latest release and verify its API digest
+    # before the AppImage becomes executable.
     step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
-    step "Morrow notes workspace (v2.3.0 AppImage, SHA-256 verified)" bash -c '
-        url="https://github.com/Aarav2709/Morrow/releases/download/v2.3.0/Morrow_2.3.0_amd64.AppImage"
-        sha="4bbbe5d5eb2835ee377f8d92547a22538f5aa564e5424488387b49f1cec14468"
-        tmp=$(mktemp -d) || exit
-        trap '\''rm -rf "$tmp"'\'' EXIT
-        app="$tmp/Morrow.AppImage"
-        curl -fsSL "$url" -o "$app" || exit
-        printf "%s  %s\n" "$sha" "$app" | sha256sum -c - || exit
-        install -D -m 0755 "$app" /opt/morrow/Morrow.AppImage
-        ln -sfn /opt/morrow/Morrow.AppImage /usr/local/bin/morrow
-    '
+    step "Morrow notes workspace (latest AppImage, SHA-256 verified)" \
+        install_latest_github_appimage "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"
 }
 
 section_fullsteam() {

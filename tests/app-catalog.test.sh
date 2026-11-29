@@ -15,7 +15,7 @@ assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.ente.p
 assert_contains "$SCRIPT" 'Heronite'
 assert_contains "$SCRIPT" 'Aura'
 assert_contains "$SCRIPT" 'section_photos() {'
-assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora mousam fastclient morrow fullsteam limusic'
+assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora mousam fastclient fullsteam limusic'
 assert_contains "$README" 'Heronite'
 assert_contains "$README" 'Aura'
 assert_contains "$README" 'Ente Photos'
@@ -54,12 +54,17 @@ assert_contains "$SCRIPT" 'section_mousam() {'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.github.amit9838.mousam'
 assert_contains "$README" 'io.github.amit9838.mousam'
 
-# Morrow: pinned Minecraft launcher AppImage with SHA-256 verification.
+# Morrow replaces Obsidian as the notes/PKM app; pinned AppImage with SHA-256.
+assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol morrow)'
 assert_contains "$SCRIPT" 'section_morrow() {'
 assert_contains "$SCRIPT" 'Morrow_2.3.0_amd64.AppImage'
 assert_contains "$SCRIPT" '4bbbe5d5eb2835ee377f8d92547a22538f5aa564e5424488387b49f1cec14468'
 assert_contains "$SCRIPT" '/usr/local/bin/morrow'
+assert_contains "$SCRIPT" 'local-first notes/PKM workspace'
 assert_contains "$README" 'Morrow'
+if grep -Eq 'md\.obsidian\.Obsidian|\[obsidian\]|\| `obsidian`' "$SCRIPT" "$README"; then
+    fail 'Obsidian must be replaced, not installed alongside Morrow'
+fi
 
 # limusic: pinned official RPM with SHA-256 verification.
 assert_contains "$SCRIPT" 'section_limusic() {'

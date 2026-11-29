@@ -13,7 +13,9 @@
 #   media    mpv (lightweight player), yt-dlp, EasyEffects (EQ + mic de-noising)
 #   virt     KVM/QEMU + virt-manager
 #   qol      archives, fonts (incl. MS core fonts), monitors (htop/btop/Mission
-#            Center), Obsidian, Aura live wallpapers, tldr, desktop extras
+#            Center), Aura live wallpapers, tldr, desktop extras
+#   morrow   Morrow — local-first notes/PKM workspace replacing Obsidian. Reads
+#            existing Obsidian Markdown vaults; pinned v2.3.0 AppImage, SHA-256 verified
 #
 # Optional sections (only with --with):
 #   legion      Lenovo Legion power modes (verifies native kernel support first)
@@ -52,7 +54,6 @@
 #               Release candidate, NOT for daily use. Opt-in only.
 #   mousam      Mousam weather desktop widget — verified Flathub
 #   fastclient  FastClient Minecraft launcher — official Linux RPM (no upstream digest)
-#   morrow      Morrow Minecraft launcher — pinned v2.3.0 AppImage, SHA-256 verified
 #   fullsteam   Full Steam Ahead — import games into Steam (verified Flathub)
 #   limusic     limusic audio player — pinned v1.4.1 RPM, SHA-256 verified
 #
@@ -98,8 +99,8 @@ set -uo pipefail
 # ---------------------------------------------------------------------------
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
-DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam fastclient morrow fullsteam limusic)
+DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol morrow)
+OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam fastclient fullsteam limusic)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -433,7 +434,7 @@ declare -A SECTION_DESC=(
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
     [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, VS Code, DBeaver, Orca, OpenCode"
     [virt]="KVM/QEMU + virt-manager"
-    [qol]="fonts, archives, monitors (+ Mission Center), Obsidian, Aura wallpapers, desktop extras"
+    [qol]="fonts, archives, monitors (+ Mission Center), Aura wallpapers, desktop extras"
     [legion]="Lenovo Legion power modes (native kernel check)"
     [asus]="asusctl + supergfxctl (ASUS laptops)"
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
@@ -457,7 +458,7 @@ declare -A SECTION_DESC=(
     [aurora]="Aurora game launcher — BETA (pinned 1.0.0-rc4), not for daily use"
     [mousam]="Mousam — weather desktop widget (Flathub)"
     [fastclient]="FastClient — Minecraft launcher (official Linux RPM)"
-    [morrow]="Morrow — Minecraft launcher (pinned v2.3.0 AppImage)"
+    [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (pinned v2.3.0 AppImage)"
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [limusic]="limusic — music player (pinned v1.4.1 RPM)"
 )
@@ -476,9 +477,9 @@ MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt battery legion asus peripherals gametweaks"
     "flatpak qol mycomputer mousam"
     "dev distrobox"
-    "gaming wine lutris heroic faugus aurora fastclient morrow fullsteam"
+    "gaming wine lutris heroic faugus aurora fastclient fullsteam"
     "media streaming creative music photos upscayl limusic"
-    "communication reading browser filesharing onlyoffice"
+    "communication reading browser filesharing onlyoffice morrow"
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
@@ -1498,9 +1499,8 @@ section_qol() {
     step "Mission Center (graphical system monitor, per-process GPU)" \
         flatpak install -y --noninteractive flathub io.missioncenter.MissionCenter
 
-    step "Obsidian (notes/PKM)" \
-        flatpak install -y --noninteractive flathub md.obsidian.Obsidian
-
+    # Notes/PKM lives in the dedicated `morrow` section below: Morrow reads
+    # existing Obsidian vaults, so installing both would be redundant.
     # Aura's upstream installer verifies the published release checksum and
     # installs into the user's local application paths.
     step_soft "Aura (live wallpapers; GNOME support is experimental)" \
@@ -2525,13 +2525,15 @@ section_fastclient() {
 }
 
 section_morrow() {
-    header "MORROW — Minecraft launcher (pinned AppImage)"
+    header "MORROW — local-first notes/PKM workspace (pinned AppImage)"
 
+    # Morrow replaces Obsidian here: it opens existing Obsidian Markdown vaults
+    # and keeps every page as a plain file in a folder of the user's choosing.
     # Type-2 AppImages need FUSE 2 on Fedora 43+, which is no longer guaranteed
     # on a minimal install. Pinned to v2.3.0 and checked against the GitHub
     # release API asset digest before it becomes executable.
     step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
-    step "Morrow (v2.3.0 AppImage, SHA-256 verified)" bash -c '
+    step "Morrow notes workspace (v2.3.0 AppImage, SHA-256 verified)" bash -c '
         url="https://github.com/Aarav2709/Morrow/releases/download/v2.3.0/Morrow_2.3.0_amd64.AppImage"
         sha="4bbbe5d5eb2835ee377f8d92547a22538f5aa564e5424488387b49f1cec14468"
         tmp=$(mktemp -d) || exit

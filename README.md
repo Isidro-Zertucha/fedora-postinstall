@@ -67,7 +67,8 @@ That last command opens the same picker.
 | `snapper` | Btrfs snapshots **around every dnf transaction** (dnf5 actions hook, verified at install time), **Btrfs Assistant** GUI, and a **GRUB snapshot submenu** (`grub-btrfs`) so a broken system can boot back into an older snapshot. Skipped if root isn't Btrfs. See [Snapshots and rollback](#snapshots-and-rollback-default-snapper-section) |
 | `media`   | mpv + yt-dlp (the player and the downloader everyone appreciates), + **EasyEffects** (per-device EQ and mic noise reduction via RNNoise, a PipeWire effect chain) |
 | `virt`    | KVM/QEMU + virt-manager |
-| `qol`     | Archive formats, fonts, monitors (htop/btop/fastfetch + **Mission Center** for per-process GPU, VRAM and encoder load, which the terminal ones can't see), **Obsidian** (notes/PKM, via Flathub), **Aura** live wallpapers (GNOME support experimental), tldr, desktop-matched extras |
+| `qol`     | Archive formats, fonts, monitors (htop/btop/fastfetch + **Mission Center** for per-process GPU, VRAM and encoder load, which the terminal ones can't see), **Aura** live wallpapers (GNOME support experimental), tldr, desktop-matched extras |
+| `morrow`  | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Pinned `v2.3.0` AppImage with SHA-256 verification and a `/usr/local/bin/morrow` shortcut; FUSE 2 is installed when needed |
 
 ### Optional sections (choose them in the picker)
 
@@ -98,7 +99,6 @@ That last command opens the same picker.
 | `aurora`     | **Aurora**, a Steam-style game launcher, installed from the pinned `1.0.0-rc4` Fedora RPM with SHA-256 verification. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or `gaming` |
 | `mousam`     | **Mousam**, a weather desktop widget from verified Flathub (`io.github.amit9838.mousam`) |
 | `fastclient` | **FastClient**, a Minecraft launcher installed from the official Linux RPM at `https://files.fastclient.net/`. Upstream publishes no checksum, so this is the one install in the catalog that cannot be digest-verified |
-| `morrow`     | **Morrow**, a Minecraft launcher installed from the pinned `v2.3.0` AppImage with SHA-256 verification and a `/usr/local/bin/morrow` shortcut. FUSE 2 is installed when needed |
 | `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
 | `limusic`    | **limusic**, a music player installed from the pinned `v1.4.1` official RPM with SHA-256 verification. RPM Fusion (free) is enabled for its `mpv-libs` dependency |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |

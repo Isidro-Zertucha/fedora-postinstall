@@ -56,6 +56,8 @@
 #   fastclient  FastClient Minecraft launcher — official Linux RPM (no upstream digest)
 #   fullsteam   Full Steam Ahead — import games into Steam (verified Flathub)
 #   limusic     limusic audio player — pinned v1.4.1 RPM, SHA-256 verified
+#   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, pinned
+#               v3.2.1 official Fedora RPM, SHA-256 verified
 #
 # Runtime toggles (after gametweaks is installed):
 #   sudo ./fedora-postinstall.sh --scx on|off|status|boot-on|boot-off
@@ -100,7 +102,7 @@ set -uo pipefail
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol morrow)
-OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam fastclient fullsteam limusic)
+OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam fastclient fullsteam limusic ytdlgui)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -461,6 +463,7 @@ declare -A SECTION_DESC=(
     [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (pinned v2.3.0 AppImage)"
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [limusic]="limusic — music player (pinned v1.4.1 RPM)"
+    [ytdlgui]="Open Video Downloader — GUI for yt-dlp (pinned v3.2.1 RPM)"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -478,7 +481,7 @@ MENU_CATEGORY_MEMBERS=(
     "flatpak qol mycomputer mousam"
     "dev distrobox"
     "gaming wine lutris heroic faugus aurora fastclient fullsteam"
-    "media streaming creative music photos upscayl limusic"
+    "media streaming creative music photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow"
 )
 
@@ -2392,6 +2395,24 @@ section_limusic() {
         tmp=$(mktemp -d) || exit
         trap '\''rm -rf "$tmp"'\'' EXIT
         rpm="$tmp/limusic.rpm"
+        curl -fsSL "$url" -o "$rpm" || exit
+        printf "%s  %s\n" "$sha" "$rpm" | sha256sum -c - || exit
+        dnf -y install "$rpm"
+    '
+}
+
+section_ytdlgui() {
+    header "OPEN VIDEO DOWNLOADER — yt-dlp GUI (pinned official RPM)"
+
+    # jely2002/youtube-dl-gui publishes a Fedora x86_64 RPM with a release API
+    # SHA-256. Pin v3.2.1 and verify the file before dnf installs it. The
+    # default `media` section provides yt-dlp itself; this is its GUI front-end.
+    step "Open Video Downloader (v3.2.1, SHA-256 verified)" bash -c '
+        url="https://github.com/jely2002/youtube-dl-gui/releases/download/app-v3.2.1/Open.Video.Downloader-3.2.1-1.x86_64.rpm"
+        sha="556592184c6b6ed03869c3296be06b7dfbe025311aea56afd7e159a1e0a759d2"
+        tmp=$(mktemp -d) || exit
+        trap '\''rm -rf "$tmp"'\'' EXIT
+        rpm="$tmp/open-video-downloader.rpm"
         curl -fsSL "$url" -o "$rpm" || exit
         printf "%s  %s\n" "$sha" "$rpm" | sha256sum -c - || exit
         dnf -y install "$rpm"

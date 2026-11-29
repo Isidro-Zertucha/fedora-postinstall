@@ -83,6 +83,14 @@ assert_contains "$SCRIPT" 'section_fullsteam() {'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub dev.creeperkatze.full-steam-ahead'
 assert_contains "$README" 'dev.creeperkatze.full-steam-ahead'
 
+# Open Video Downloader (youtube-dl-gui): pinned official Fedora RPM, SHA-256 verified.
+assert_contains "$SCRIPT" 'mousam fastclient fullsteam limusic ytdlgui'
+assert_contains "$SCRIPT" 'section_ytdlgui() {'
+assert_contains "$SCRIPT" 'Open.Video.Downloader-3.2.1-1.x86_64.rpm'
+assert_contains "$SCRIPT" '556592184c6b6ed03869c3296be06b7dfbe025311aea56afd7e159a1e0a759d2'
+assert_contains "$README" 'Open Video Downloader'
+assert_contains "$README" 'ytdlgui'
+
 # The help table must not have a blank row for upscayl.
 assert_contains "$SCRIPT" '[upscayl]="Upscayl'
 

@@ -29,7 +29,7 @@ assert_contains "$SCRIPT" 'Menu categories cover'
 # Every catalog section must have a picker step, including the new apps.
 assert_contains "$SCRIPT" '"flatpak qol mycomputer mousam"'
 assert_contains "$SCRIPT" '"gaming wine lutris heroic faugus aurora fastclient fullsteam"'
-assert_contains "$SCRIPT" '"media streaming creative music photos upscayl limusic"'
+assert_contains "$SCRIPT" '"media streaming creative music photos upscayl limusic ytdlgui"'
 assert_contains "$SCRIPT" '"communication reading browser filesharing onlyoffice morrow"'
 
 # The remote curl command stays the only command a user needs; no new flag.

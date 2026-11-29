@@ -101,6 +101,7 @@ That last command opens the same picker.
 | `fastclient` | **FastClient**, a Minecraft launcher installed from the official Linux RPM at `https://files.fastclient.net/`. Upstream publishes no checksum, so this is the one install in the catalog that cannot be digest-verified |
 | `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
 | `limusic`    | **limusic**, a music player installed from the pinned `v1.4.1` official RPM with SHA-256 verification. RPM Fusion (free) is enabled for its `mpv-libs` dependency |
+| `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Pinned `v3.2.1` official Fedora RPM with SHA-256 verification; the `media` section already installs the `yt-dlp` CLI |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
 
 ### Snapshots and rollback (default `snapper` section)

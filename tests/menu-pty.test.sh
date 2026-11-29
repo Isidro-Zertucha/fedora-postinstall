@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+SCRIPT="$ROOT/fedora-postinstall.sh"
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# Build a harness with the real picker and the real section metadata, stubbing
+# only what a standalone function needs. `script` gives it a genuine pty whose
+# row count tput reads, so the viewport check uses real terminal geometry.
+{
+    printf '%s\n' '#!/usr/bin/env bash' 'set -u'
+    sed -n '/^DEFAULT_SECTIONS=/,/^)/p' "$SCRIPT"
+    awk '/^declare -A SECTION_DESC=\(/ { p=1 } p { print } p && /^\)/ { exit }' "$SCRIPT"
+    awk '/^MENU_CATEGORY_NAMES=\(/ { p=1 } p { print } p && /^\)/ { exit }' "$SCRIPT"
+    awk '/^MENU_CATEGORY_MEMBERS=\(/ { p=1 } p { print } p && /^\)/ { exit }' "$SCRIPT"
+    cat <<'STUBS'
+BOLD=''
+NC=''
+validate_menu_categories() { :; }
+clear() { :; }
+err() { printf 'ERR %s\n' "$*"; }
+log() { :; }
+STUBS
+    awk '/^read_menu_key\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT"
+    awk '/^run_menu\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT"
+    printf '%s\n' 'run_menu'
+} > "$tmp/harness.sh"
+
+# Twelve downs put the cursor on tailscale (index 12 of 14 members). The extra
+# keys are the ones a terminal driver can emit: none may change the selection.
+KEYS='\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e\e[5~\e[6~\e[H\e[F\e[1;5A\e[1;5Bq'
+
+for rows in 30 24 16; do
+    printf '%b' "$KEYS" > "$tmp/in"
+    TERM=xterm script -q -c "stty rows $rows cols 100; bash '$tmp/harness.sh'" /dev/null \
+        < "$tmp/in" > "$tmp/out" || fail "pty run failed at $rows rows"
+
+    # Last rendered frame only, after stripping SGR/reverse-video escapes.
+    sed -E $'s/\x1b\[[0-9;]*[A-Za-z]//g' "$tmp/out" |
+        awk '/==> Select sections/{ n=NR } /^ERR /{ end=NR-2 } { line[NR]=$0 } END { end = end ? end : NR; for (i=n; i<=end; i++) print line[i] }' \
+        > "$tmp/frame"
+    [[ -s "$tmp/frame" ]] || fail "no picker frame at $rows rows"
+
+    rows_drawn=$(grep -Ec '^[[:space:]]*[0-9]+\) \[[ x]\]' "$tmp/frame" || true)
+    case "$rows" in
+        30|24) expected_rows=14 ;;
+        16)    expected_rows=8 ;;
+    esac
+    [[ "$rows_drawn" == "$expected_rows" ]] ||
+        fail "at $rows rows expected $expected_rows member rows, got $rows_drawn"
+
+    total_lines=$(wc -l < "$tmp/frame")
+    (( total_lines <= rows )) || fail "frame overflows $rows rows: $total_lines lines"
+
+    grep -Fq '13) [ ] tailscale' "$tmp/frame" ||
+        fail "at $rows rows the cursor row (tailscale) is not visible"
+
+    # Reverse video must be on that row, not on a row scrolled out of view.
+    grep -Fq $'\e[7m  13) [ ] tailscale' "$tmp/out" ||
+        fail "at $rows rows the highlighted row is not tailscale"
+
+    if (( rows == 16 )); then
+        grep -Fq 'more above' "$tmp/frame" || fail 'missing above indicator at 16 rows'
+    fi
+done
+
+# Arrow right still changes category; an ESC-only press must not quit.
+printf '%b' '\e[C\e[Cq' > "$tmp/in"
+TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
+    < "$tmp/in" > "$tmp/out" || fail 'pty category run failed'
+grep -Fq 'step 3/6: Development' "$tmp/out" || fail 'right arrow did not advance category'
+[[ $(grep -Fc 'Cancelled.' "$tmp/out") -eq 1 ]] || fail 'ESC or arrows quit the picker early'
+
+echo 'PASS: picker keeps the cursor visible at 30/24/16 pty rows'

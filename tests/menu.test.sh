@@ -26,6 +26,10 @@ assert_contains "$SCRIPT" 'Review selection'
 assert_contains "$SCRIPT" 'ENTER install · b back'
 assert_contains "$SCRIPT" 'Menu categories cover'
 
+# The viewport follows the cursor; indicators plus rows must fit the terminal.
+assert_contains "$SCRIPT" '(( top + vis > ${#members[@]} )) && top=$(( ${#members[@]} - vis ))'
+assert_contains "$SCRIPT" 'vis=$(( vis - 8 ))'
+
 # Every catalog section must have a picker step, including the new apps.
 assert_contains "$SCRIPT" '"flatpak qol mycomputer mousam gsconnect"'
 assert_contains "$SCRIPT" '"privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"'

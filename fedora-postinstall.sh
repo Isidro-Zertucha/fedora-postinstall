@@ -636,7 +636,8 @@ validate_menu_categories() {
 # Read one key from the menu input fd. ESC sequences are consumed whole so a
 # Ctrl+arrow cannot leave its final letter for the next prompt; only plain
 # arrows are navigation and every other sequence is discarded. A bare ESC is
-# still returned as ESC.
+# still returned as ESC. Status 1 means EOF; status 2 means "consumed, ignore":
+# callers must not treat an ignored sequence as Enter.
 MENU_INPUT_FD=0
 KEY=""
 read_menu_key() {
@@ -651,8 +652,8 @@ read_menu_key() {
         KEY=$'\e'
         return 0
     fi
-    [[ "$c2" == '[' || "$c2" == 'O' ]] || return 0
-    IFS= read -r -s -n1 -t 0.05 -u "$fd" c3 || return 0
+    [[ "$c2" == '[' || "$c2" == 'O' ]] || return 2
+    IFS= read -r -s -n1 -t 0.05 -u "$fd" c3 || return 2
     if [[ "$c3" =~ [0-9] ]]; then
         modified=1
         while IFS= read -r -s -n1 -t 0.05 -u "$fd" last; do
@@ -660,12 +661,13 @@ read_menu_key() {
             [[ "$c3" =~ [A-Za-z~] ]] && break
         done
     fi
-    (( modified == 0 )) || return 0
+    (( modified == 0 )) || return 2
     case "$c2$c3" in
         '[A'|'OA') KEY=$'\e[A' ;;
         '[B'|'OB') KEY=$'\e[B' ;;
         '[C'|'OC') KEY=$'\e[C' ;;
         '[D'|'OD') KEY=$'\e[D' ;;
+        *) return 2 ;;
     esac
     return 0
 }
@@ -686,7 +688,7 @@ run_menu() {
     for s in "${DEFAULT_SECTIONS[@]}";  do checked[$s]=1; done
     for s in "${OPTIONAL_SECTIONS[@]}"; do checked[$s]=0; done
 
-    local cat=0 cur=0 key reviewing=0
+    local cat=0 cur=0 key key_rc reviewing=0
     local total_categories=${#MENU_CATEGORY_NAMES[@]}
     local vis top i mark selected_here selected_total nw=0 l
     local -a members sel=()
@@ -700,7 +702,9 @@ run_menu() {
             # Fit the window to the terminal: header, help, footer and paging
             # indicators stay visible; never show more rows than this step has.
             vis=$(tput lines 2>/dev/null || echo 24)
-            vis=$(( vis - 7 ))
+            # Reserve 8 rows: header, help + blank, both paging indicators,
+            # selected line and its surrounding blanks.
+            vis=$(( vis - 8 ))
             (( vis < 5 )) && vis=5
             (( vis > ${#members[@]} )) && vis=${#members[@]}
 
@@ -720,7 +724,7 @@ run_menu() {
             if (( ${#members[@]} > vis )); then
                 top=$(( cur - vis / 2 ))
                 (( top < 0 )) && top=0
-                (( top + ${#members[@]} > vis )) && top=$(( ${#members[@]} - vis ))
+                (( top + vis > ${#members[@]} )) && top=$(( ${#members[@]} - vis ))
             else
                 top=0
             fi
@@ -745,7 +749,9 @@ run_menu() {
             printf "\n    Selected here: %d/%d · total: %d\n\n" \
                 "$selected_here" "${#members[@]}" "$selected_total"
 
-            read_menu_key || { echo; err "Menu input closed."; exit 0; }
+            read_menu_key; key_rc=$?
+            (( key_rc == 2 )) && continue
+            (( key_rc == 1 )) && { echo; err "Menu input closed."; exit 0; }
             key="$KEY"
             case "$key" in
                 $'\e[A') (( cur > 0 )) && cur=$(( cur - 1 )) ;;
@@ -788,7 +794,9 @@ run_menu() {
         fi
         echo
 
-        read_menu_key || { echo; err "Menu input closed."; exit 0; }
+        read_menu_key; key_rc=$?
+        (( key_rc == 2 )) && continue
+        (( key_rc == 1 )) && { echo; err "Menu input closed."; exit 0; }
         key="$KEY"
         case "$key" in
             ''|$'\n'|$'\r') break ;;

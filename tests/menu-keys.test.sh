@@ -49,4 +49,10 @@ assert_eq "Ctrl+Up leaves no ghost A" "$(run_keys '\e[1;5Aq' "$two")" "|71"
 assert_eq "SS3 arrow leaves no ghost byte" "$(run_keys '\eOAx' "$two")" "1b5b41|78"
 assert_eq "plain key still reads normally" "$(run_keys 'a' "$one")" "61"
 
+# An ignored sequence must be distinguishable from Enter (which also leaves
+# KEY empty), or the picker silently advances a category.
+status='read_menu_key; printf "%s|" "$?"; emit_key;'
+assert_eq "discarded sequence reports status 2" "$(run_keys '\e[1;5A' "$status")" "2|"
+assert_eq "plain key reports status 0" "$(run_keys 'a' "$status")" "0|61"
+
 echo 'PASS: menu key reader consumes ESC sequences whole'

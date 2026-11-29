@@ -89,7 +89,7 @@ That last command opens the same picker.
 | `gaming`     | Steam, `steam-devices`, gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, **Bottles** (GUI Wine-prefix manager, via Flathub), **Heronite** (multi-store game library and launcher, latest Fedora RPM with SHA-256 verification), `vm.max_map_count` tweak |
 | `streaming` | OBS Studio + virtual camera (`v4l2loopback`) — screen capture and streaming. Split out of `media` on purpose: OBS is a niche tool and drags a kernel module with it, so it belongs behind an opt-in, while mpv/yt-dlp stay in the defaults |
 | `creative`   | GIMP, Inkscape, Kdenlive, **Drift**, Audacity, Blender, draw.io. All Flatpaks: every one is published on Flathub by its own upstream and tracks releases immediately, while Fedora's builds trail (Blender and Kdenlive worst of all), and none of them needs host integration. Drift is the quick-export counterpart to Kdenlive (Qt6/FFmpeg, Reels/Shorts, no subscription); draw.io Desktop is the web editor with the network side cut out — no account, no upload, files stay local as diffable `.drawio` XML |
-| `communication` | Vesktop (Discord, with working Wayland screenshare), Telegram, ZapZap (WhatsApp — the platform has no Linux client and no API, so every option wraps WhatsApp Web; ZapZap is the one with tray icon, native notifications and multi-account). All Flathub |
+| `communication` | **Discord** from the official stable RPM, Telegram and ZapZap (WhatsApp — the platform has no Linux client and no API, so every option wraps WhatsApp Web; ZapZap is the one with tray icon, native notifications and multi-account). Telegram and ZapZap come from Flathub |
 | `music`      | Spotify (Flathub) |
 | `reading`    | Foliate e-book reader — EPUB/MOBI/FB2/CBZ, dark mode, notes. The one **native** entry among the app sections: Fedora packages it from the same upstream tags Flathub does, so the Flatpak buys no freshness and only adds a second WebKitGTK — and native reads books off any mounted drive without sandbox permissions |
 | `browser`    | Brave (Chromium-based, Flathub build from Brave itself). Fedora's default browser stays Firefox; this section only installs an alternative. **No vendor RPM repo, deliberately** — Brave ships one channel with no per-Fedora chroots, the same upgrade risk that keeps ONLYOFFICE off its vendor repo |
@@ -326,6 +326,13 @@ The helper does not roll back RPM changes automatically. The currently running
 kernel remains active until reboot; if a reboot has already happened, choose the
 previous kernel from GRUB. Re-running the post-install script refreshes the
 managed `update-all` helper on existing installations.
+
+Discord is deliberately different: its official RPM is a small bootstrapper, and
+**Discord updates itself** from the user session, so `update-all` does not need a
+special Discord step. The pinned third-party assets (`limusic`, `ytdlgui`,
+`morrow`, Aurora) keep their SHA-256 pins: `dnf upgrade` does not update local
+RPM files or AppImages that do not come from a repo, so those versions change
+only when the script's pin changes.
 
 ---
 

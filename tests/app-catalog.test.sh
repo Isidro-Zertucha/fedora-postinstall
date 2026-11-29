@@ -91,6 +91,15 @@ assert_contains "$SCRIPT" '556592184c6b6ed03869c3296be06b7dfbe025311aea56afd7e15
 assert_contains "$README" 'Open Video Downloader'
 assert_contains "$README" 'ytdlgui'
 
+# Communication uses the official Discord RPM bootstrapper; Vesktop is gone.
+assert_contains "$SCRIPT" 'https://discord.com/api/download?platform=linux&format=rpm'
+assert_contains "$SCRIPT" '[communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"'
+assert_contains "$README" '| `communication` | **Discord**'
+assert_contains "$README" 'Discord updates itself'
+if grep -Eqi 'vesktop|vencord' "$SCRIPT" "$README"; then
+    fail 'Vesktop must be fully removed from the installer and README'
+fi
+
 # The help table must not have a blank row for upscayl.
 assert_contains "$SCRIPT" '[upscayl]="Upscayl'
 

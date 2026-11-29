@@ -39,7 +39,7 @@
 #               protontricks, ProtonPlus, Bottles, vm.max_map_count tweak
 #   streaming   OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming
 #   creative    GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
-#   communication Vesktop (Discord), Telegram, ZapZap (WhatsApp) — Flathub
+#   communication Discord (official RPM), Telegram, ZapZap (WhatsApp)
 #   music         Spotify — Flathub
 #   reading       Foliate e-book reader — native dnf
 #   browser       Brave — Flathub (Brave's own build; their vendor RPM repo
@@ -449,7 +449,7 @@ declare -A SECTION_DESC=(
     [faugus]="minimal UMU/Proton launcher for Windows games"
     [gametweaks]="scx_lavd game-mode toggle, split-lock off"
     [creative]="GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io"
-    [communication]="Vesktop (Discord), Telegram, ZapZap (WhatsApp)"
+    [communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"
     [music]="Spotify"
     [reading]="Foliate e-book reader (EPUB/MOBI/FB2/CBZ)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
@@ -2354,11 +2354,22 @@ section_creative() {
 }
 
 section_communication() {
-    header "COMMUNICATION — Discord, Telegram & WhatsApp (Flathub)"
+    header "COMMUNICATION — Discord (official RPM), Telegram & WhatsApp"
+
+    # Discord's official RPM is a small bootstrapper: it installs the client
+    # into the user's home directory and Discord updates itself without sudo.
+    # Track the stable `latest` endpoint instead of pinning a package that is
+    # designed to be replaced; upstream does not publish an RPM checksum.
+    step "Discord (official RPM, self-updating)" bash -c '
+        url="https://discord.com/api/download?platform=linux&format=rpm"
+        tmp=$(mktemp -d) || exit
+        trap '\''rm -rf "$tmp"'\'' EXIT
+        rpm="$tmp/Discord.rpm"
+        curl -fsSL "$url" -o "$rpm" || exit
+        dnf -y install "$rpm"
+    '
 
     step "Flatpak + Flathub" ensure_flatpak
-    step "Vesktop (Discord with proper Wayland screenshare)" \
-        flatpak install -y --noninteractive flathub dev.vencord.Vesktop
     step "Telegram" \
         flatpak install -y --noninteractive flathub org.telegram.desktop
 

@@ -63,6 +63,10 @@
 #   anvildroid  AnvilDroid + Waydroid for Android games (COD Mobile). Opt-in:
 #               AMD/Mesa default, NVIDIA needs explicit opt-in, no spoofing
 #               automation, no anti-cheat claims
+#   tailscale   Tailscale mesh VPN from Fedora's own repos + official systray
+#               configured for the desktop user. Login stays manual
+#   protonvpn   Proton VPN GUI + CLI from Proton's official per-Fedora repo,
+#               key fingerprint verified before import. Opt-in vendor repo
 
 # Runtime toggles (after gametweaks is installed):
 #   sudo ./fedora-postinstall.sh --scx on|off|status|boot-on|boot-off
@@ -107,7 +111,7 @@ set -uo pipefail
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol automount)
-OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow anvildroid)
+OPTIONAL_SECTIONS=(privacy legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -532,6 +536,8 @@ declare -A SECTION_DESC=(
     [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
     [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
     [anvildroid]="AnvilDroid + Waydroid for Android games (COD Mobile) — AMD/Mesa default, NVIDIA opt-in"
+    [tailscale]="Tailscale mesh VPN from Fedora repos + official systray for your user"
+    [protonvpn]="Proton VPN GUI + CLI from Proton's official Fedora repo (Stealth capable)"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -545,7 +551,7 @@ MENU_CATEGORY_NAMES=(
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
-    "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks"
+    "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox"
     "gaming wine lutris heroic faugus aurora fastclient fullsteam anvildroid"
@@ -2829,6 +2835,113 @@ section_anvildroid() {
         install_latest_github_rpm "anvildroid/anvildroid" "-1.x86_64.rpm" "anvildroid.rpm"
 }
 
+# Tailscale is packaged by Fedora itself, so this section adds no vendor repo.
+# The systray is beta upstream and must never run as root: it is configured for
+# the real desktop user only. Authentication is a browser flow and stays manual.
+section_tailscale() {
+    header "TAILSCALE — mesh VPN from Fedora repos + official systray (opt-in)"
+
+    warn "This installs the client only. Sign in yourself with 'sudo tailscale up'; it opens a browser and this script cannot do it for you."
+    warn "Tailscale's Linux systray is beta. It works natively on KDE Plasma through StatusNotifierItem; GNOME needs the AppIndicator extension."
+
+    step "Tailscale (Fedora package)" dnf -y install tailscale
+    step "Tailscale daemon" systemctl enable --now tailscaled.service
+
+    local uid
+    uid=$(id -u "$REAL_USER" 2>/dev/null || echo 0)
+    if [[ "$REAL_USER" == "root" || ! -d "/run/user/$uid" ]]; then
+        warn "No desktop user session for $REAL_USER — systray was not configured."
+        warn "After logging in as your desktop user, run: tailscale set --operator=\$USER && tailscale configure systray --enable-startup=systemd && systemctl --user daemon-reload && systemctl --user enable --now tailscale-systray"
+        return 0
+    fi
+
+    # tailscaled runs as root; the operator flag lets the tray manage it without
+    # sudo. Serve/Funnel still require root upstream, which we do not change.
+    step "Allow $REAL_USER to manage Tailscale without sudo" \
+        tailscale set --operator="$REAL_USER"
+
+    step "Tailscale systray autostart for $REAL_USER" \
+        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$uid" \
+        tailscale configure systray --enable-startup=systemd
+
+    step "Reload user units for $REAL_USER" \
+        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$uid" \
+        systemctl --user daemon-reload
+
+    step "Start Tailscale systray for $REAL_USER" \
+        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$uid" \
+        systemctl --user enable --now tailscale-systray.service
+}
+
+# Proton has no Fedora package, so the GUI and CLI come from Proton's own
+# per-release repo. The signing key is downloaded over HTTPS and its full
+# fingerprint is checked against a per-release allowlist before rpm --import.
+# $releasever stays literal in the repo file so a future Fedora upgrade does
+# not silently keep pointing at the old release tree.
+write_protonvpn_repo() {
+    cat > /etc/yum.repos.d/protonvpn-stable.repo <<'REPO'
+# ProtonVPN stable release — official Proton repo, managed by fedora-postinstall.
+[protonvpn-fedora-stable]
+name=ProtonVPN Fedora Stable repository
+baseurl=https://repo.protonvpn.com/fedora-$releasever-stable
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://repo.protonvpn.com/fedora-$releasever-stable/public_key.asc
+skip_if_unavailable=1
+REPO
+}
+
+section_protonvpn() {
+    header "PROTON VPN — official GUI + CLI from Proton's Fedora repo (opt-in)"
+
+    local release="${FEDORA_VER:-}" expected="" actual="" base_url=""
+    local tmp=""
+    case "$release" in
+        43) expected="7BB2808996C47DC9EECDA475F7EB64B08C03490D" ;;
+        44) expected="6929133BDE1CE1CFA9EDB286D84176F6844830D4" ;;
+        45) expected="D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0" ;;
+        *)
+            err "Proton VPN repo is only configured here for Fedora 43-45 (detected Fedora ${release:-unknown})."
+            warn "No changes were made. Install it manually from https://protonvpn.com/support/official-linux-vpn-fedora"
+            return 0
+            ;;
+    esac
+    base_url="https://repo.protonvpn.com/fedora-${release}-stable"
+
+    warn "This adds a VENDOR repo. Before 'dnf system-upgrade', check that Proton has published a tree for the new Fedora release; skip_if_unavailable is set so a missing tree warns instead of aborting."
+    warn "The GUI and CLI cannot run at the same time. Sign in through the GUI; this installer does not connect or change kill-switch settings."
+    warn "Stealth and Smart Protocol need Proton Protocols on Linux. They help on networks that block VPN traffic, not on a normal home connection."
+
+    step "GnuPG key tools (fingerprint check)" dnf -y install gnupg2
+
+    tmp=$(mktemp -d) || return 1
+    if ! curl -fsSL "$base_url/public_key.asc" -o "$tmp/public_key.asc"; then
+        err "Could not download the Proton signing key from $base_url"
+        rm -rf "$tmp"
+        return 1
+    fi
+    actual=$(gpg --show-keys --with-colons "$tmp/public_key.asc" |
+        awk -F: '$1 == "fpr" { print $10; exit }' | tr -d '[:space:]')
+    if [[ "$actual" != "$expected" ]]; then
+        err "Proton signing key fingerprint mismatch: expected $expected, got ${actual:-none}"
+        warn "No key was imported and no repo was written."
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    step "Import verified Proton signing key (Fedora $release)" \
+        rpm --import "$tmp/public_key.asc"
+    step "Write official Proton repo config (skip_if_unavailable)" \
+        write_protonvpn_repo
+    rm -rf "$tmp"
+
+    step "Proton VPN GUI + CLI (official repo)" \
+        dnf -y install proton-vpn-gnome-desktop
+
+    warn "Tray icon: on KDE Plasma it appears natively; on GNOME install libappindicator-gtk3 gnome-shell-extension-appindicator gnome-extensions-app and enable AppIndicator Support."
+}
+
 section_fastclient() {
     header "FASTCLIENT — Minecraft launcher (official Linux RPM)"
 
@@ -3088,6 +3201,7 @@ if [[ ${#EXTRA_REPOS[@]} -gt 0 ]]; then
     for r in "${EXTRA_REPOS[@]}"; do
         case "$r" in
             rpmfusion*) label="RPM Fusion" ;;
+            protonvpn-fedora-stable) label="Proton VPN (per-release)" ;;
             copr:*)     label="COPR" ;;
             *)          label="Vendor" ;;
         esac

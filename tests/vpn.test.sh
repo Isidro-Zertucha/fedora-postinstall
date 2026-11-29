@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+SCRIPT="$ROOT/fedora-postinstall.sh"
+README="$ROOT/README.md"
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+assert_contains() {
+    grep -Fq -- "$2" "$1" || fail "expected '$2' in $1"
+}
+assert_not_contains() {
+    ! grep -Fq -- "$2" "$1" || fail "did not expect '$2' in $1"
+}
+assert_in() {
+    grep -Fq -- "$2" <<<"$1" || fail "expected '$2' in text"
+}
+
+# Both VPN clients are opt-in catalog sections in the System & hardware step.
+assert_contains "$SCRIPT" 'section_tailscale() {'
+assert_contains "$SCRIPT" 'section_protonvpn() {'
+assert_contains "$SCRIPT" '[tailscale]="'
+assert_contains "$SCRIPT" '[protonvpn]="'
+assert_contains "$SCRIPT" '"privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"'
+if grep -Eq '^DEFAULT_SECTIONS=.*(tailscale|protonvpn)' "$SCRIPT"; then
+    fail 'VPN sections must not be defaults'
+fi
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*tailscale.*protonvpn' "$SCRIPT"; then
+    fail 'VPN sections must be optional'
+fi
+assert_contains "$README" '| `tailscale`'
+assert_contains "$README" '| `protonvpn`'
+assert_contains "$README" 'Tailscale'
+assert_contains "$README" 'Stealth'
+assert_contains "$README" 'protonvpn-fedora-stable'
+
+# Tailscale stays on Fedora's own package: no vendor repo, no curl-to-shell,
+# no firewall changes, no root systray, and no automatic login.
+ts_section=$(awk '/^section_tailscale\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+[[ -n "$ts_section" ]] || fail 'could not extract section_tailscale'
+for forbidden in 'pkgs.tailscale.com' 'curl -fsSL' 'sudo tailscale systray' 'firewall-cmd'; do
+    if grep -Fq -- "$forbidden" <<<"$ts_section"; then
+        fail "section_tailscale must not use '$forbidden'"
+    fi
+done
+assert_in "$ts_section" 'dnf -y install tailscale'
+assert_in "$ts_section" 'systemctl enable --now tailscaled.service'
+assert_in "$ts_section" 'tailscale set --operator='
+assert_in "$ts_section" 'tailscale configure systray --enable-startup=systemd'
+assert_in "$ts_section" 'systemctl --user enable --now tailscale-systray.service'
+assert_in "$ts_section" 'KDE Plasma'
+
+# Proton uses its official per-release repo, not the Flatpak, and verifies the
+# signing key before importing it. No pinned release RPM version or F45 URL.
+pv_section=$(awk '/^section_protonvpn\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+[[ -n "$pv_section" ]] || fail 'could not extract section_protonvpn'
+for forbidden in 'flatpak install' 'protonvpn-stable-release-1.0.5' 'curl -fsSL https://repo.protonvpn.com/fedora-45-stable/protonvpn-stable-release' '| bash'; do
+    if grep -Fq -- "$forbidden" <<<"$pv_section"; then
+        fail "section_protonvpn must not use '$forbidden'"
+    fi
+done
+assert_in "$pv_section" 'fedora-${release}-stable'
+assert_contains "$SCRIPT" 'write_protonvpn_repo() {'
+assert_contains "$SCRIPT" 'skip_if_unavailable=1'
+assert_in "$pv_section" '7BB2808996C47DC9EECDA475F7EB64B08C03490D'
+assert_in "$pv_section" '6929133BDE1CE1CFA9EDB286D84176F6844830D4'
+assert_in "$pv_section" 'D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0'
+assert_in "$pv_section" 'gpg --show-keys --with-colons'
+assert_in "$pv_section" 'rpm --import'
+assert_in "$pv_section" 'proton-vpn-gnome-desktop'
+assert_in "$pv_section" 'Stealth'
+assert_contains "$SCRIPT" 'protonvpn-fedora-stable) label="Proton VPN (per-release)"'
+
+# Functional checks with stubbed commands.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+awk '/^section_tailscale\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/tailscale.sh"
+awk '/^section_protonvpn\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/protonvpn.sh"
+[[ -s "$tmp/tailscale.sh" && -s "$tmp/protonvpn.sh" ]] || fail 'could not extract VPN sections'
+
+OUT_LOG="$tmp/out.log"
+ACTION_LOG="$tmp/actions.log"
+header() { printf '%s\n' "$*" >> "$OUT_LOG"; }
+warn()   { printf 'WARN %s\n' "$*" >> "$OUT_LOG"; }
+err()    { printf 'ERR %s\n' "$*" >> "$OUT_LOG"; }
+log()    { printf 'LOG %s\n' "$*" >> "$OUT_LOG"; }
+ok()     { printf 'OK %s\n' "$*" >> "$OUT_LOG"; }
+step()   { printf 'STEP %s\n' "$*" >> "$ACTION_LOG"; }
+id()     { printf '%s\n' "${FAKE_UID:-1000}"; }
+
+run_tailscale() {
+    : > "$OUT_LOG"
+    : > "$ACTION_LOG"
+    (
+        source "$tmp/tailscale.sh"
+        REAL_USER="${FAKE_REAL_USER:-tester}" REAL_HOME="${FAKE_REAL_HOME:-/home/tester}" \
+            section_tailscale
+    )
+}
+
+# Normal desktop user: daemon, operator, systray autostart and start.
+run_tailscale
+assert_contains "$ACTION_LOG" 'dnf -y install tailscale'
+assert_contains "$ACTION_LOG" 'systemctl enable --now tailscaled.service'
+assert_contains "$ACTION_LOG" 'tailscale set --operator=tester'
+assert_contains "$ACTION_LOG" 'tailscale configure systray --enable-startup=systemd'
+assert_contains "$ACTION_LOG" 'systemctl --user daemon-reload'
+assert_contains "$ACTION_LOG" 'systemctl --user enable --now tailscale-systray.service'
+assert_not_contains "$ACTION_LOG" 'tailscale up'
+assert_not_contains "$OUT_LOG" 'ERR'
+
+# Running as root must never configure a systray for root.
+FAKE_REAL_USER=root run_tailscale
+assert_not_contains "$ACTION_LOG" 'tailscale configure systray'
+
+curl() {
+    printf '%s\n' "$FAKE_KEY" > "${@: -1}"
+    printf 'CURL %s\n' "$*" >> "$ACTION_LOG"
+}
+gpg() { printf 'fpr:::::::::%s:\n' "$FAKE_FPR"; }
+write_protonvpn_repo() { printf 'WRITE %s\n' "$*" >> "$ACTION_LOG"; }
+
+run_protonvpn() {
+    : > "$OUT_LOG"
+    : > "$ACTION_LOG"
+    (
+        source "$tmp/protonvpn.sh"
+        FEDORA_VER="$1" section_protonvpn || true
+    )
+}
+
+# Supported release with the published key: import, write repo, install GUI.
+FAKE_KEY='-----BEGIN PGP PUBLIC KEY BLOCK-----'
+FAKE_FPR='D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0'
+run_protonvpn 45
+assert_contains "$ACTION_LOG" 'rpm --import'
+assert_contains "$ACTION_LOG" 'write_protonvpn_repo'
+assert_contains "$ACTION_LOG" 'dnf -y install proton-vpn-gnome-desktop'
+assert_not_contains "$OUT_LOG" 'ERR'
+
+# Unsupported release must stop before any change.
+run_protonvpn 46
+assert_contains "$OUT_LOG" 'Fedora 46'
+if [[ -s "$ACTION_LOG" ]]; then
+    fail "unsupported Fedora release must not run actions: $(cat "$ACTION_LOG")"
+fi
+
+# Wrong key must stop before import or package installation.
+FAKE_FPR='0000000000000000000000000000000000000000'
+run_protonvpn 45
+assert_contains "$OUT_LOG" 'fingerprint mismatch'
+assert_not_contains "$ACTION_LOG" 'rpm --import'
+assert_not_contains "$ACTION_LOG" 'write_protonvpn_repo'
+assert_not_contains "$ACTION_LOG" 'dnf -y install proton-vpn-gnome-desktop'
+
+echo 'PASS: VPN sections use native Tailscale and digest-trusted Proton repo'

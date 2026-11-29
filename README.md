@@ -106,6 +106,8 @@ That last command opens the same picker.
 | `morrow`     | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API and a `/usr/local/bin/morrow` shortcut; FUSE 2 is installed when needed |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
 | `anvildroid` | **AnvilDroid** + Waydroid for Android games, including **COD Mobile**. Opt-in only: the installer adds Waydroid from Fedora's repos, enables its container service and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification. AMD + Mesa is the default; NVIDIA requires `ANVILDROID_NVIDIA=1`. See [AnvilDroid / COD Mobile](#anvildroid--cod-mobile-optional-anvildroid-section) for the manual validation gates, GUI steps and account-risk warning |
+| `tailscale`  | **Tailscale** mesh VPN from Fedora's own repos (no vendor repo), with the official **systray** configured for your desktop user. Login stays a manual browser flow. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
+| `protonvpn`  | **Proton VPN** GUI + CLI from Proton's **official per-Fedora RPM repo**, with the signing-key fingerprint verified before import. Includes Stealth/Smart Protocol on Linux; adds a vendor repo that needs checking before a Fedora upgrade. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
 
 ### AnvilDroid / COD Mobile (optional `anvildroid` section)
 
@@ -126,6 +128,22 @@ No driver or kernel setting is changed by that flag — it only acknowledges the
 Validate before relying on it: (1) COD passes the Activision splash and reaches the lobby, (2) mouse aim works well enough to aim, (3) no spoofing or root-hiding is needed just to launch. If the second gate fails, keep AnvilDroid for Waydroid/ARM and add Phantom. If the third fails, document the block instead of automating evasion.
 
 To revert: `sudo systemctl disable --now waydroid-container.service && sudo dnf remove waydroid anvildroid-controller`. AnvilDroid device data under `~/.local/share/anvildroid` is left untouched.
+
+### VPNs (optional `tailscale` and `protonvpn` sections)
+
+Both sections are **opt-in** and install clients only. Neither logs in, connects, changes firewall zones, or touches DNS.
+
+**`tailscale`** uses Fedora's own `tailscale` package — no vendor repo — and enables `tailscaled.service`. It sets your desktop user as the Tailscale operator so the tray can manage the daemon without `sudo`, then installs the official **systray** as a systemd user service. The systray is beta upstream and must not run as root. KDE Plasma supports it natively through StatusNotifierItem; on GNOME you need `gnome-shell-extension-appindicator`. Authentication is a browser flow: run `sudo tailscale up` yourself after installation. To revert: `sudo systemctl disable --now tailscaled.service && sudo dnf remove tailscale`; as your desktop user, run `systemctl --user disable --now tailscale-systray` first.
+
+**`protonvpn`** uses Proton's **official per-Fedora RPM repo**, not the community Flatpak. The section downloads `public_key.asc` over HTTPS, checks its full fingerprint against a per-release allowlist, and only then imports it and writes `/etc/yum.repos.d/protonvpn-stable.repo` with repo id `protonvpn-fedora-stable`, `baseurl=https://repo.protonvpn.com/fedora-$releasever-stable` and `skip_if_unavailable=1`. Supported fingerprints: Fedora 43 `7BB2808996C47DC9EECDA475F7EB64B08C03490D`, Fedora 44 `6929133BDE1CE1CFA9EDB286D84176F6844830D4`, Fedora 45 `D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0`. An unsupported Fedora release stops before any change; silently accepting a rotated key is not allowed.
+
+This is a **vendor repo**, so it adds upgrade surface. Before `dnf system-upgrade`, confirm Proton has published the target release tree, for example:
+
+```bash
+curl -fsSI "https://repo.protonvpn.com/fedora-$(( $(rpm -E %fedora) + 1 ))-stable/repodata/repomd.xml"
+```
+
+A 404 does not abort the upgrade because `skip_if_unavailable=1` is set, but the Proton app stays on its previous build until the repo catches up. The script's third-party repository summary also labels this repo explicitly. The GUI and CLI cannot run at the same time; sign in through the GUI. Stealth wraps traffic in an obfuscated TLS tunnel over TCP so it resembles HTTPS, which helps on networks that block VPNs; Smart Protocol cycles through protocols automatically. On Linux both require Proton Protocols, which is being rolled out in the official app. They are anti-censorship features, not stronger anonymity against Proton. The Flathub build is maintained by third parties and lacks Proton Protocols, split tunneling, and Proton's support. To revert: `sudo dnf remove proton-vpn-gnome-desktop && sudo rm -f /etc/yum.repos.d/protonvpn-stable.repo`. The imported signing key remains in the RPM database.
 
 ### Snapshots and rollback (default `snapper` section)
 

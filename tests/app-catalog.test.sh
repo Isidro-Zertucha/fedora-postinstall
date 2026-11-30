@@ -131,6 +131,28 @@ assert_contains "$SCRIPT" 'install_latest_github_rpm "jely2002/youtube-dl-gui" "
 assert_contains "$README" 'Open Video Downloader'
 assert_contains "$README" 'ytdlgui'
 
+# Quoth: offline private voice dictation from the signed upstream Flatpak ref.
+if grep -Eq '^DEFAULT_SECTIONS=.*quoth' "$SCRIPT"; then
+    fail 'quoth must not be a default section'
+fi
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*quoth' "$SCRIPT"; then
+    fail 'quoth must be an optional section'
+fi
+assert_contains "$SCRIPT" 'section_quoth() {'
+assert_contains "$SCRIPT" '[quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"'
+assert_contains "$SCRIPT" 'flatpak install -y --noninteractive https://packages.quoth.dev/quoth.flatpakref'
+assert_contains "$README" '| `quoth`'
+assert_contains "$README" 'X11 is not supported'
+if ! awk '/^### Optional sections/{p=1} p && /\| `quoth`/ && /Wayland/ {found=1} END {exit !found}' "$README"; then
+    fail 'README quoth row must state the Wayland requirement'
+fi
+quoth_body=$(awk -v start="section_quoth() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'ensure_flatpak' <<<"$quoth_body" ||
+    fail 'quoth section must reuse ensure_flatpak'
+if grep -Fq 'update-all does not refresh this app' <<<"$quoth_body"; then
+    fail 'quoth is a Flatpak and must update through update-all, not the GitHub notice'
+fi
+
 # One resolver serves install and refresh: latest asset URL plus API digest.
 assert_contains "$SCRIPT" 'latest_github_asset() {'
 assert_contains "$SCRIPT" 'https://api.github.com/repos/${repo}/releases/latest'

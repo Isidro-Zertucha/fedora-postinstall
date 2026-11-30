@@ -60,6 +60,8 @@
 #   limusic     limusic audio player — self-updating latest-release AppImage.
 #   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest
 #               release official Fedora RPM, SHA-256 verified
+#   quoth       Quoth — offline private voice dictation (signed upstream Flatpak,
+#               Wayland x86_64 only; X11 is not supported)
 #   anvildroid  AnvilDroid + Waydroid for Android games (COD Mobile). Opt-in:
 #               AMD/Mesa default, NVIDIA needs explicit opt-in, no spoofing
 #               automation, no anti-cheat claims
@@ -112,7 +114,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -569,6 +571,7 @@ declare -A SECTION_DESC=(
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [limusic]="limusic — music player (latest official RPM)"
     [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
+    [quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"
     [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
     [anvildroid]="AnvilDroid + Waydroid for Android games (COD Mobile) — AMD/Mesa default, NVIDIA opt-in"
     [tailscale]="Tailscale mesh VPN from Fedora repos + official systray for your user"
@@ -597,7 +600,7 @@ MENU_CATEGORY_MEMBERS=(
     "dev distrobox"
     "gaming wine lutris heroic faugus aurora fastclient fullsteam anvildroid"
     "media streaming creative music photos upscayl limusic ytdlgui"
-    "communication reading browser filesharing onlyoffice morrow"
+    "communication reading browser filesharing onlyoffice morrow quoth"
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
@@ -3104,6 +3107,18 @@ section_morrow() {
     fi
     rm -rf "$tmp"
     ok "$UPDATE_NOTICE"
+}
+
+section_quoth() {
+    header "QUOTH — offline private voice dictation (signed Flatpak)"
+
+    # Quoth needs x86_64 + Wayland; X11 is not supported. The signed flatpakref
+    # adds Quoth's own update remote and pulls the GNOME runtime from Flathub.
+    # The loose .flatpak on the release page installs the same app but gets no
+    # updates, so this section deliberately uses the ref instead.
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Quoth (signed upstream Flatpak ref)" \
+        flatpak install -y --noninteractive https://packages.quoth.dev/quoth.flatpakref
 }
 
 section_fullsteam() {

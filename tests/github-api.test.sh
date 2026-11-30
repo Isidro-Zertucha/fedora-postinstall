@@ -90,14 +90,16 @@ for n in 1 2; do
         fail "resolver $n must fail on HTTP 403"
     fi
     assert_contains "$TMP/err-$n-403" 'GitHub API rate limit reached (HTTP 403)'
-    assert_contains "$TMP/err-$n-403" 'GITHUB_TOKEN'
+    assert_contains "$TMP/err-$n-403" 'Retry in an hour'
+    assert_not_contains "$TMP/err-$n-403" 'GITHUB_TOKEN'
 
     HTTP_CODE=429
     if out=$(run_resolver "$n" 2>"$TMP/err-$n-429"); then
         fail "resolver $n must fail on HTTP 429"
     fi
     assert_contains "$TMP/err-$n-429" 'GitHub API rate limit reached (HTTP 429)'
-    assert_contains "$TMP/err-$n-429" 'GITHUB_TOKEN'
+    assert_contains "$TMP/err-$n-429" 'Retry in an hour'
+    assert_not_contains "$TMP/err-$n-429" 'GITHUB_TOKEN'
 
     HTTP_CODE=404
     if out=$(run_resolver "$n" 2>"$TMP/err-$n-404"); then

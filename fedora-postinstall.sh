@@ -184,7 +184,7 @@ latest_github_asset() {
     payload=${payload%$'\n'*}
     if [[ "$code" != 200 ]]; then
         if [[ "$code" == 403 || "$code" == 429 ]]; then
-            echo "GitHub API rate limit reached (HTTP $code). Set GITHUB_TOKEN and retry." >&2
+            echo "GitHub API rate limit reached (HTTP $code). Retry in an hour." >&2
         else
             echo "Could not read the latest GitHub release for $repo (HTTP $code)." >&2
         fi
@@ -954,7 +954,7 @@ latest_github_asset() {
     payload=${payload%$'\n'*}
     if [[ "$code" != 200 ]]; then
         if [[ "$code" == 403 || "$code" == 429 ]]; then
-            echo "GitHub API rate limit reached (HTTP $code). Set GITHUB_TOKEN and retry." >&2
+            echo "GitHub API rate limit reached (HTTP $code). Retry in an hour." >&2
         else
             echo "Could not read the latest GitHub release for $repo (HTTP $code)." >&2
         fi

@@ -1099,7 +1099,7 @@ external_phase Aurora \
 external_phase Morrow \
     refresh_latest_github_appimage "Morrow" "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"
 external_phase AnvilDroid \
-    refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1-x86_64.rpm" "^anvildroid-controller$"
+    refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1.x86_64.rpm" "^anvildroid-controller$"
 
 echo "==> firmware"
 fw_phase "firmware metadata refresh" refresh --force
@@ -2958,7 +2958,7 @@ section_anvildroid() {
     step "Waydroid (Fedora package)" dnf -y install waydroid
     step "Waydroid container service" systemctl enable --now waydroid-container.service
     step "AnvilDroid controller (latest GitHub release, SHA-256 verified)" \
-        install_latest_github_rpm "anvildroid/anvildroid" "-1-x86_64.rpm" "anvildroid.rpm"
+        install_latest_github_rpm "anvildroid/anvildroid" "-1.x86_64.rpm" "anvildroid.rpm"
     ok "$UPDATE_NOTICE"
 }
 

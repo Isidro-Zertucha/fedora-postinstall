@@ -26,6 +26,8 @@ awk '
 assert_contains "$TMP/update-all" 'refresh_latest_github_rpm "limusic" "SimoHypers/limusic" "-1.x86_64.rpm" "^limusic$"'
 assert_contains "$TMP/update-all" 'refresh_latest_github_rpm "Open Video Downloader" "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "^open[.-]video[.-]downloader$"'
 assert_contains "$TMP/update-all" 'refresh_latest_github_rpm "Aurora" "mollie2999/Aurora" "-1.x86_64.rpm" "^aurora$"'
+assert_contains "$TMP/update-all" 'refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1.x86_64.rpm" "^anvildroid-controller$"'
+assert_not_contains "$TMP/update-all" 'anvildroid/anvildroid" "-1-x86_64.rpm"'
 assert_contains "$TMP/update-all" 'refresh_latest_github_appimage "Morrow" "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"'
 # WSL lacks this read-only sysfs directory. Point the extracted helper at a
 # temporary stand-in so Secure Boot checks can still be exercised end to end.
@@ -258,5 +260,10 @@ FAKE_OVD_JSON='{"assets":[{"digest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 run_update external-case env NVIDIA_PACKAGE=0 RPM_PACKAGES='Open.Video.Downloader' FAKE_RELEASE_JSON="$FAKE_OVD_JSON"
 [[ $(cat "$TMP/external-case.status") -eq 0 ]] || fail "case-insensitive installed-package matching should refresh Open Video Downloader"
 assert_contains "$TMP/external-case.log" 'curl https://api.github.com/repos/jely2002/youtube-dl-gui/releases/latest'
+
+FAKE_ANVILDROID_JSON='{"assets":[{"digest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","browser_download_url":"https://assets.invalid/anvildroid-controller-0.1.15-1.x86_64.rpm"}]}'
+run_update external-anvildroid env NVIDIA_PACKAGE=0 RPM_PACKAGES=anvildroid-controller FAKE_RELEASE_JSON="$FAKE_ANVILDROID_JSON"
+[[ $(cat "$TMP/external-anvildroid.status") -eq 0 ]] || fail "AnvilDroid dotted RPM suffix must resolve and refresh"
+assert_contains "$TMP/external-anvildroid.log" 'curl https://assets.invalid/anvildroid-controller-0.1.15-1.x86_64.rpm'
 
 echo 'PASS: update-all phase ordering, NVIDIA readiness, external latest assets, and failure propagation'

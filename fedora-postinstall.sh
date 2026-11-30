@@ -57,7 +57,7 @@
 #   mousam      Mousam weather desktop widget — verified Flathub
 #   fastclient  FastClient Minecraft launcher — official Linux RPM (no upstream digest)
 #   fullsteam   Full Steam Ahead — import games into Steam (verified Flathub)
-#   limusic     limusic audio player — latest release RPM, SHA-256 verified
+#   limusic     limusic audio player — self-updating latest-release AppImage.
 #   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest
 #               release official Fedora RPM, SHA-256 verified
 #   anvildroid  AnvilDroid + Waydroid for Android games (COD Mobile). Opt-in:
@@ -241,6 +241,25 @@ install_latest_github_appimage() (
     printf '%s  %s\n' "$sha" "$app" | sha256sum -c -
     install -D -m 0755 "$app" "$target"
     ln -sfn "$target" "$link"
+)
+
+# A self-updating AppImage must live in a user-writable directory: Tauri
+# replaces the executable in place, and a root-owned /opt copy would make that
+# update fail. Keep the final file owned by the real user for that reason.
+install_latest_github_appimage_user() (
+    set -euo pipefail
+    local repo="$1" suffix="$2" target="$3"
+    local url sha tmp app group
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
+    [[ -n "$url" && -n "$sha" ]]
+    group=$(id -gn "$REAL_USER")
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    app="$tmp/${url##*/}"
+    curl -fsSL "$url" -o "$app"
+    printf '%s  %s\n' "$sha" "$app" | sha256sum -c -
+    install -D -o "$REAL_USER" -g "$group" -m 0755 "$app" "$target"
 )
 
 # $0 is a usable path only when the script sits on disk. Run the documented
@@ -2721,16 +2740,46 @@ section_music() {
 }
 
 section_limusic() {
-    header "LIMUSIC — music player (latest official RPM)"
+    header "LIMUSIC — music player (latest self-updating AppImage)"
 
-    # limusic links against mpv-libs from RPM Fusion free. A standalone
-    # --only limusic run must enable it just like the default base section.
-    step "Enable RPM Fusion (free) for mpv-libs" dnf -y install \
-        "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm"
+    # limusic bundles libmpv in its AppImage, so no RPM Fusion or mpv-libs are
+    # needed here. Tauri replaces the AppImage in place, so it has to live in
+    # the user's own app folder instead of a root-owned /opt path.
+    step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
+    step "limusic (latest AppImage, SHA-256 verified)" \
+        install_latest_github_appimage_user "SimoHypers/limusic" "_amd64.AppImage" \
+        "$REAL_HOME/AppImages/limusic.AppImage"
 
-    step "limusic (latest release, SHA-256 verified)" \
-        install_latest_github_rpm "SimoHypers/limusic" "-1.x86_64.rpm" "limusic.rpm"
-    ok "$UPDATE_NOTICE"
+    # The desktop entry shipped inside the AppImage points at its own runtime,
+    # not at the installed file. Copy it and its icon into the user's app menu
+    # and rewrite Exec so the launcher keeps working after an in-place update.
+    local tmp desktop icon group
+    group=$(id -gn "$REAL_USER")
+    tmp=$(mktemp -d)
+    if step "limusic desktop assets (from the verified AppImage)" \
+        bash -c "cd \"\$1\" && \"\$2\" --appimage-extract >/dev/null 2>&1" bash "$tmp" \
+        "$REAL_HOME/AppImages/limusic.AppImage"; then
+        desktop=$(find "$tmp/squashfs-root/usr/share/applications" -maxdepth 1 -name '*.desktop' | head -n1)
+        icon=$(find "$tmp/squashfs-root/usr/share/icons" -type f -path '*/apps/*' | head -n1)
+        if [[ -n "$desktop" ]]; then
+            awk -v exe="$REAL_HOME/AppImages/limusic.AppImage %F" \
+                '$0 ~ /^Exec=/ { print "Exec=" exe; next } { print }' \
+                "$desktop" > "$tmp/limusic.desktop"
+            step "limusic desktop entry" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                "$tmp/limusic.desktop" \
+                "$REAL_HOME/.local/share/applications/limusic.desktop"
+        else
+            warn "limusic AppImage did not expose a desktop entry; launch it from $REAL_HOME/AppImages/limusic.AppImage."
+        fi
+        if [[ -n "$icon" ]]; then
+            step "limusic icon" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                "$icon" "$REAL_HOME/.local/share/icons/hicolor/128x128/apps/limusic.png"
+        fi
+    else
+        warn "limusic AppImage did not expose its desktop assets; launch it from $REAL_HOME/AppImages/limusic.AppImage."
+    fi
+    rm -rf "$tmp"
+    ok "limusic updates itself from its AppImage; update-all does not refresh it."
 }
 
 section_ytdlgui() {

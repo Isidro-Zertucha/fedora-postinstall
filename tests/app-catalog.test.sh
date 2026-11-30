@@ -97,10 +97,21 @@ if grep -Eq 'md\.obsidian\.Obsidian|\[obsidian\]|\| `obsidian`' "$SCRIPT" "$READ
     fail 'Obsidian must be replaced, not installed alongside Morrow'
 fi
 
-# limusic: latest official RPM with API SHA-256 verification.
+# limusic: self-updating AppImage installed into the user's writable app folder.
 assert_contains "$SCRIPT" 'section_limusic() {'
-assert_contains "$SCRIPT" 'install_latest_github_rpm "SimoHypers/limusic" "-1.x86_64.rpm" "limusic.rpm"'
-assert_contains "$README" 'limusic'
+assert_contains "$SCRIPT" 'install_latest_github_appimage_user "SimoHypers/limusic" "_amd64.AppImage"'
+assert_contains "$SCRIPT" '"$REAL_HOME/AppImages/limusic.AppImage"'
+assert_contains "$SCRIPT" 'limusic updates itself from its AppImage; update-all does not refresh it.'
+limusic_body=$(awk -v start="section_limusic() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'dnf -y install fuse fuse-libs' <<<"$limusic_body" ||
+    fail 'limusic section must install FUSE 2 for AppImages'
+grep -Fq -- '--appimage-extract' <<<"$limusic_body" ||
+    fail 'limusic section must take desktop assets from the verified AppImage'
+if grep -Eq 'install_latest_github_rpm|rpmfusion-free-release|^[[:space:]]*step .*mpv-libs' <<<"$limusic_body"; then
+    fail 'limusic AppImage must not install the RPM or enable RPM Fusion'
+fi
+assert_contains "$README" 'self-updating AppImage'
+assert_contains "$README" 'limusic.AppImage'
 
 # FastClient: official Linux RPM; upstream publishes no digest.
 assert_contains "$SCRIPT" 'section_fastclient() {'
@@ -148,13 +159,13 @@ if grep -Eqi 'pinned v?[0-9]' <<<"$header"; then
 fi
 assert_contains "$SCRIPT" '#            existing Obsidian Markdown vaults; latest release AppImage, SHA-256 verified'
 assert_contains "$SCRIPT" '#   aurora      Aurora game launcher — BETA, latest release Fedora RPM.'
-assert_contains "$SCRIPT" '#   limusic     limusic audio player — latest release RPM, SHA-256 verified'
+assert_contains "$SCRIPT" '#   limusic     limusic audio player — self-updating latest-release AppImage.'
 assert_contains "$SCRIPT" '#   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest'
 
 # Every GitHub-backed section states how it gets updates. update-all deliberately
 # does not refresh these assets, so the notice points to the project release page.
 assert_contains "$SCRIPT" 'UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."'
-for name in limusic ytdlgui aurora anvildroid morrow; do
+for name in ytdlgui aurora anvildroid morrow; do
     body=$(awk -v start="section_${name}() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
     [[ -n "$body" ]] || fail "could not extract section_${name}"
     grep -Fq 'ok "$UPDATE_NOTICE"' <<<"$body" ||

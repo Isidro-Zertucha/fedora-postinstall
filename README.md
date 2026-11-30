@@ -101,7 +101,7 @@ That last command opens the same picker.
 | `gsconnect`  | **GSConnect**, the KDE Connect implementation for GNOME — notifications, clipboard, file transfer, media and volume control with your phone. Installed from Fedora's own package (`gnome-shell-extension-gsconnect` + `nautilus-gsconnect`) and enabled for your user. GNOME only: Plasma already ships KDE Connect, and the two must not run together. Pairing needs the KDE Connect service allowed in your Wi-Fi firewall zone, for example `sudo firewall-cmd --permanent --zone=home --add-service=kdeconnect && sudo firewall-cmd --reload` |
 | `fastclient` | **FastClient**, a Minecraft launcher installed from the official Linux RPM at `https://files.fastclient.net/`. Upstream publishes no checksum, so this is the one install in the catalog that cannot be digest-verified |
 | `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
-| `limusic`    | **limusic**, a music player installed from the latest GitHub release with SHA-256 verification from the release API. RPM Fusion (free) is enabled for its `mpv-libs` dependency |
+| `limusic`    | **limusic**, a music player installed as `~/AppImages/limusic.AppImage` from the latest GitHub release AppImage with SHA-256 verification from the release API. Its desktop entry and icon are taken from the verified AppImage and installed in the user's app menu; the AppImage updates itself in place, so no RPM Fusion or `mpv-libs` is needed. FUSE 2 is installed when needed |
 | `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the `media` section already installs the `yt-dlp` CLI |
 | `morrow`     | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API, a `/usr/local/bin/morrow` shortcut and its own desktop entry/icon copied from the verified AppImage; FUSE 2 is installed when needed |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
@@ -366,14 +366,14 @@ managed `update-all` helper on existing installations.
 
 Discord is deliberately different: its official RPM is a small bootstrapper, and
 **Discord updates itself** from the user session, so `update-all` does not need a
-special Discord step. `limusic`, `ytdlgui`, `morrow`, AnvilDroid and Aurora come from local
-RPM files or AppImages without a repository, so `dnf upgrade` cannot refresh them.
-`update-all` deliberately does not refresh them either: install the latest release
-from each project's GitHub releases page in the browser. Open Video Downloader
-updates itself; Morrow checks for updates when enabled in Settings → About; and
-AnvilDroid checks them in Settings → Updates. The RPM builds of `limusic` and
-Aurora do not self-update. Aurora is explicitly opt-in and BETA; its latest-tag
-risk is accepted by the user when installed.
+special Discord step. `limusic` is installed as a self-updating AppImage in the
+user's app folder, and Open Video Downloader updates itself too. `ytdlgui`,
+`morrow`, AnvilDroid and Aurora come from local RPM files or AppImages without a
+repository, so `dnf upgrade` cannot refresh them. `update-all` deliberately does
+not refresh them either: install the latest release from each project's GitHub
+releases page in the browser. Morrow checks for updates when enabled in Settings
+→ About; AnvilDroid checks them in Settings → Updates. Aurora is explicitly opt-in
+and BETA; its latest-tag risk is accepted by the user when installed.
 
 The installer's release lookup uses GitHub's unauthenticated API by default. A
 403/429 response reports the rate limit and asks you to retry in an hour instead

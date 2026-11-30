@@ -26,6 +26,7 @@ fi
 assert_contains "$README" '| `anvildroid`'
 assert_contains "$README" 'COD Mobile'
 assert_contains "$README" 'Allow experimental NVIDIA support? [s/N]'
+assert_contains "$README" 'Answering `s` or `y` acknowledges the experimental path'
 
 # The RPM must be resolved from the release API and digest-verified like the
 # other GitHub-backed installs; no checked-in version or digest is acceptable.
@@ -113,6 +114,15 @@ run_section tty "$NVIDIA_GPU" 's\n'
 assert_contains "$OUT_LOG" 'NVIDIA opt-in accepted'
 assert_contains "$ACTION_LOG" 'dnf -y install waydroid'
 assert_contains "$ACTION_LOG" 'systemctl enable --now waydroid-container.service'
+assert_contains "$ACTION_LOG" 'install_latest_github_rpm anvildroid/anvildroid -1.x86_64.rpm anvildroid.rpm'
+
+# 'y' is also accepted in the English UI; 's' remains the documented answer.
+run_section tty "$NVIDIA_GPU" 'y\n'
+assert_contains "$OUT_LOG" 'NVIDIA opt-in accepted'
+assert_contains "$ACTION_LOG" 'install_latest_github_rpm anvildroid/anvildroid -1.x86_64.rpm anvildroid.rpm'
+
+run_section tty "$NVIDIA_GPU" 'Y\n'
+assert_contains "$OUT_LOG" 'NVIDIA opt-in accepted'
 assert_contains "$ACTION_LOG" 'install_latest_github_rpm anvildroid/anvildroid -1.x86_64.rpm anvildroid.rpm'
 
 # AMD (the default target) needs no prompt.

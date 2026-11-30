@@ -2947,8 +2947,9 @@ section_anvildroid() {
         else
             warn "No keyboard available; the NVIDIA confirmation defaults to 'no'."
         fi
-        if [[ "$answer" != "s" && "$answer" != "S" ]]; then
-            err "NVIDIA needs an explicit opt-in: answer 's' when asked"
+        # Both 's' and 'y' are explicit opt-ins; every other answer declines.
+        if [[ "$answer" != "s" && "$answer" != "S" && "$answer" != "y" && "$answer" != "Y" ]]; then
+            err "NVIDIA needs an explicit opt-in: answer 's' or 'y' when asked"
             warn "No AnvilDroid or Waydroid changes were made."
             return 0
         fi

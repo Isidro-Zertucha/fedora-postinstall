@@ -113,7 +113,7 @@ That last command opens the same picker.
 
 This section sets up the **host** for AnvilDroid, a GUI front-end for Waydroid. It installs Waydroid from Fedora's own repos, enables `waydroid-container.service`, and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification from the release API. It does **not** touch GRUB, kernel arguments, SELinux, `/etc/fstab`, or an existing Waydroid image, and it never pipes a remote script into a shell.
 
-**AMD + Mesa is the supported default.** NVIDIA is experimental upstream (driver 535+, `nvidia-drm.modeset=1`, `/dev/udmabuf`, one GPU, matching Vulkan ICD). If an NVIDIA GPU is detected, the section asks `Allow experimental NVIDIA support? [s/N]` before installing anything. Answering `s` acknowledges the experimental path; Enter or any other key declines it. Without a keyboard (cron, pipes, non-interactive SSH) the answer is automatically "no".
+**AMD + Mesa is the supported default.** NVIDIA is experimental upstream (driver 535+, `nvidia-drm.modeset=1`, `/dev/udmabuf`, one GPU, matching Vulkan ICD). If an NVIDIA GPU is detected, the section asks `Allow experimental NVIDIA support? [s/N]` before installing anything. Answering `s` or `y` acknowledges the experimental path; Enter or any other key declines it. Without a keyboard (cron, pipes, non-interactive SSH) the answer is automatically "no".
 
 No driver or kernel setting is changed by that confirmation — it only acknowledges the experimental path. The risk notice also appears on the picker's review screen before you confirm the selection.
 

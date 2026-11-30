@@ -23,12 +23,11 @@ awk '
     capture { sub(/^        /, ""); print }
 ' "$ROOT/fedora-postinstall.sh" > "$TMP/update-all"
 [[ -s "$TMP/update-all" ]] || fail "could not extract generated update-all helper"
-assert_contains "$TMP/update-all" 'refresh_latest_github_rpm "limusic" "SimoHypers/limusic" "-1.x86_64.rpm" "^limusic$"'
-assert_contains "$TMP/update-all" 'refresh_latest_github_rpm "Open Video Downloader" "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "^open[.-]video[.-]downloader$"'
-assert_contains "$TMP/update-all" 'refresh_latest_github_rpm "Aurora" "mollie2999/Aurora" "-1.x86_64.rpm" "^aurora$"'
-assert_contains "$TMP/update-all" 'refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1.x86_64.rpm" "^anvildroid-controller$"'
-assert_not_contains "$TMP/update-all" 'anvildroid/anvildroid" "-1-x86_64.rpm"'
-assert_contains "$TMP/update-all" 'refresh_latest_github_appimage "Morrow" "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"'
+# GitHub-backed apps are updated manually from their release pages; update-all
+# must not contain a refresh phase for any of them.
+assert_not_contains "$TMP/update-all" 'refresh_latest_github_rpm'
+assert_not_contains "$TMP/update-all" 'refresh_latest_github_appimage'
+assert_not_contains "$TMP/update-all" 'external_phase'
 # WSL lacks this read-only sysfs directory. Point the extracted helper at a
 # temporary stand-in so Secure Boot checks can still be exercised end to end.
 mkdir -p "$TMP/efi-sysfs"
@@ -244,26 +243,13 @@ run_update firmware-refresh-failed env FWUPD_STATUS=1
 [[ $(cat "$TMP/firmware-refresh-failed.status") -ne 0 ]] || fail "firmware metadata failure must fail update-all"
 assert_contains "$TMP/firmware-refresh-failed.out" 'firmware metadata refresh FAILED'
 
+# Even with installed GitHub-backed packages and a fake release payload,
+# update-all must not call the API or download any external asset.
 FAKE_JSON='{"assets":[{"digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","browser_download_url":"https://assets.invalid/limusic-9.9.9-1.x86_64.rpm"}]}'
-run_update external-refresh env NVIDIA_PACKAGE=0 RPM_PACKAGES=limusic FAKE_RELEASE_JSON="$FAKE_JSON"
-[[ $(cat "$TMP/external-refresh.status") -eq 0 ]] || fail "latest GitHub asset refresh should succeed"
-assert_contains "$TMP/external-refresh.log" 'curl https://api.github.com/repos/SimoHypers/limusic/releases/latest'
-assert_contains "$TMP/external-refresh.log" 'curl https://assets.invalid/limusic-9.9.9-1.x86_64.rpm'
-assert_contains "$TMP/external-refresh.log" 'sha256sum -c -'
-assert_contains "$TMP/external-refresh.out" '==> limusic (latest GitHub release)'
+run_update external-not-refreshed env NVIDIA_PACKAGE=0 RPM_PACKAGES='limusic anvildroid-controller Open.Video.Downloader' FAKE_RELEASE_JSON="$FAKE_JSON"
+[[ $(cat "$TMP/external-not-refreshed.status") -eq 0 ]] || fail "update-all must not depend on GitHub release lookups"
+assert_not_contains "$TMP/external-not-refreshed.log" 'curl https://api.github.com'
+assert_not_contains "$TMP/external-not-refreshed.log" 'assets.invalid'
+assert_not_contains "$TMP/external-not-refreshed.out" 'latest GitHub release'
 
-run_update external-failed env NVIDIA_PACKAGE=0 RPM_PACKAGES=limusic FAKE_RELEASE_JSON="$FAKE_JSON" SHA256SUM_STATUS=1
-[[ $(cat "$TMP/external-failed.status") -ne 0 ]] || fail "digest failure in a refreshed asset must fail update-all"
-assert_contains "$TMP/external-failed.out" 'limusic latest asset FAILED'
-
-FAKE_OVD_JSON='{"assets":[{"digest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","browser_download_url":"https://assets.invalid/Open.Video.Downloader-9.9.9-1.x86_64.rpm"}]}'
-run_update external-case env NVIDIA_PACKAGE=0 RPM_PACKAGES='Open.Video.Downloader' FAKE_RELEASE_JSON="$FAKE_OVD_JSON"
-[[ $(cat "$TMP/external-case.status") -eq 0 ]] || fail "case-insensitive installed-package matching should refresh Open Video Downloader"
-assert_contains "$TMP/external-case.log" 'curl https://api.github.com/repos/jely2002/youtube-dl-gui/releases/latest'
-
-FAKE_ANVILDROID_JSON='{"assets":[{"digest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","browser_download_url":"https://assets.invalid/anvildroid-controller-0.1.15-1.x86_64.rpm"}]}'
-run_update external-anvildroid env NVIDIA_PACKAGE=0 RPM_PACKAGES=anvildroid-controller FAKE_RELEASE_JSON="$FAKE_ANVILDROID_JSON"
-[[ $(cat "$TMP/external-anvildroid.status") -eq 0 ]] || fail "AnvilDroid dotted RPM suffix must resolve and refresh"
-assert_contains "$TMP/external-anvildroid.log" 'curl https://assets.invalid/anvildroid-controller-0.1.15-1.x86_64.rpm'
-
-echo 'PASS: update-all phase ordering, NVIDIA readiness, external latest assets, and failure propagation'
+echo 'PASS: update-all phase ordering, NVIDIA readiness, manual external updates, and failure propagation'

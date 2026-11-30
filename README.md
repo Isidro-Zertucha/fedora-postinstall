@@ -358,8 +358,7 @@ update-all               # RPM + NVIDIA readiness + Flatpak + firmware
 
 The phases are deliberate: an RPM transaction failure stops the run; an NVIDIA
 readiness failure tells you not to reboot and stops before Flatpak/firmware;
-Flatpak, latest GitHub asset and firmware failures are reported and produce a
-non-zero exit status.
+Flatpak and firmware failures are reported and produce a non-zero exit status.
 The helper does not roll back RPM changes automatically. The currently running
 kernel remains active until reboot; if a reboot has already happened, choose the
 previous kernel from GRUB. Re-running the post-install script refreshes the
@@ -369,16 +368,18 @@ Discord is deliberately different: its official RPM is a small bootstrapper, and
 **Discord updates itself** from the user session, so `update-all` does not need a
 special Discord step. `limusic`, `ytdlgui`, `morrow`, AnvilDroid and Aurora come from local
 RPM files or AppImages without a repository, so `dnf upgrade` cannot refresh them.
-`update-all` therefore adds an explicit latest-release phase for each one: it
-resolves the GitHub release API, verifies the published SHA-256 and reinstalls the
-asset. Aurora is included because it is explicitly opt-in and BETA; its latest-tag
-risk is accepted by the user.
+`update-all` deliberately does not refresh them either: install the latest release
+from each project's GitHub releases page in the browser. Open Video Downloader
+updates itself; Morrow checks for updates when enabled in Settings → About; and
+AnvilDroid checks them in Settings → Updates. The RPM builds of `limusic` and
+Aurora do not self-update. Aurora is explicitly opt-in and BETA; its latest-tag
+risk is accepted by the user when installed.
 
-The release lookup uses GitHub's unauthenticated API by default. A 403/429 response
-reports the rate limit and asks you to retry in an hour instead of failing with a
-generic download error. If you already have a GitHub personal access token, you can
-pass it as `GITHUB_TOKEN`, for example `sudo GITHUB_TOKEN=<token> ./fedora-postinstall.sh`
-(or the same prefix for `/usr/local/bin/update-all`). The token is sent only to
+The installer's release lookup uses GitHub's unauthenticated API by default. A
+403/429 response reports the rate limit and asks you to retry in an hour instead
+of failing with a generic download error. If you already have a GitHub personal
+access token, you can pass it as `GITHUB_TOKEN`, for example
+`sudo GITHUB_TOKEN=<token> ./fedora-postinstall.sh`. The token is sent only to
 `api.github.com`, never to asset URLs.
 
 ---

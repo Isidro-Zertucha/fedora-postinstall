@@ -110,7 +110,7 @@ set -uo pipefail
 # ---------------------------------------------------------------------------
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
-UPDATE_NOTICE="update-all refreshes this app; re-running this script also works."
+UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
 OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow anvildroid tailscale protonvpn)
 
@@ -982,56 +982,6 @@ latest_github_asset() {
     return 1
 }
 
-refresh_latest_github_rpm() (
-    local label="$1" repo="$2" suffix="$3" installed_filter="$4"
-    local installed url sha tmp rpm
-
-    installed=$(rpm -qa --qf '%{NAME}\n') || return 1
-    if ! grep -Eiq "$installed_filter" <<< "$installed"; then
-        echo "$label is not installed; skipping latest-release refresh."
-        return 0
-    fi
-    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
-    [[ -n "$url" && -n "$sha" ]] || { echo "Could not resolve $label latest asset" >&2; return 1; }
-    tmp=$(mktemp -d) || return 1
-    trap 'rm -rf "$tmp"' EXIT
-    rpm="$tmp/${url##*/}"
-    curl -fsSL "$url" -o "$rpm" || return 1
-    printf '%s  %s\n' "$sha" "$rpm" | sha256sum -c - || return 1
-    dnf -y install "$rpm"
-)
-
-refresh_latest_github_appimage() (
-    local label="$1" repo="$2" suffix="$3" target="$4" link="$5"
-    local url sha tmp app
-
-    [[ -f "$target" || -L "$link" ]] || {
-        echo "$label is not installed; skipping latest-release refresh."
-        return 0
-    }
-    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
-    [[ -n "$url" && -n "$sha" ]] || { echo "Could not resolve $label latest asset" >&2; return 1; }
-    tmp=$(mktemp -d) || return 1
-    trap 'rm -rf "$tmp"' EXIT
-    app="$tmp/${url##*/}"
-    curl -fsSL "$url" -o "$app" || return 1
-    printf '%s  %s\n' "$sha" "$app" | sha256sum -c - || return 1
-    install -D -m 0755 "$app" "$target" || return 1
-    ln -sfn "$target" "$link"
-)
-
-external_phase() {
-    local label="$1"
-    shift
-    echo "==> $label (latest GitHub release)"
-    if "$@"; then
-        :
-    else
-        echo "$label latest asset FAILED" >&2
-        failed=1
-    fi
-}
-
 echo "==> dnf"
 sudo dnf upgrade --refresh -y || { echo "dnf upgrade FAILED" >&2; exit 1; }
 
@@ -1088,18 +1038,6 @@ fi
 
 echo "==> flatpak"
 flatpak update -y || { echo "flatpak update FAILED" >&2; failed=1; }
-
-echo "==> external latest GitHub assets"
-external_phase limusic \
-    refresh_latest_github_rpm "limusic" "SimoHypers/limusic" "-1.x86_64.rpm" "^limusic$"
-external_phase "Open Video Downloader" \
-    refresh_latest_github_rpm "Open Video Downloader" "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "^open[.-]video[.-]downloader$"
-external_phase Aurora \
-    refresh_latest_github_rpm "Aurora" "mollie2999/Aurora" "-1.x86_64.rpm" "^aurora$"
-external_phase Morrow \
-    refresh_latest_github_appimage "Morrow" "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"
-external_phase AnvilDroid \
-    refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1.x86_64.rpm" "^anvildroid-controller$"
 
 echo "==> firmware"
 fw_phase "firmware metadata refresh" refresh --force

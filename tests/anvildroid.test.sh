@@ -31,7 +31,7 @@ assert_contains "$README" 'Answering `s` or `y` acknowledges the experimental pa
 # The RPM must be resolved from the release API and digest-verified like the
 # other GitHub-backed installs; no checked-in version or digest is acceptable.
 assert_contains "$SCRIPT" 'install_latest_github_rpm "anvildroid/anvildroid" "-1.x86_64.rpm" "anvildroid.rpm"'
-assert_contains "$SCRIPT" 'refresh_latest_github_rpm "AnvilDroid" "anvildroid/anvildroid" "-1.x86_64.rpm" "^anvildroid-controller$"'
+assert_not_contains "$SCRIPT" 'refresh_latest_github_rpm "AnvilDroid"'
 assert_not_contains "$SCRIPT" 'anvildroid/anvildroid" "-1-x86_64.rpm"'
 
 # Safety invariants: the section never touches boot, SELinux, kernel args, an

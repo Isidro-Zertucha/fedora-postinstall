@@ -151,10 +151,9 @@ assert_contains "$SCRIPT" '#   aurora      Aurora game launcher — BETA, latest
 assert_contains "$SCRIPT" '#   limusic     limusic audio player — latest release RPM, SHA-256 verified'
 assert_contains "$SCRIPT" '#   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest'
 
-# Every GitHub-backed section states how it gets updates. update-all already
-# refreshes all five, so the notice must say that instead of implying only a
-# full re-run can update them.
-assert_contains "$SCRIPT" 'UPDATE_NOTICE="update-all refreshes this app; re-running this script also works."'
+# Every GitHub-backed section states how it gets updates. update-all deliberately
+# does not refresh these assets, so the notice points to the project release page.
+assert_contains "$SCRIPT" 'UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."'
 for name in limusic ytdlgui aurora anvildroid morrow; do
     body=$(awk -v start="section_${name}() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
     [[ -n "$body" ]] || fail "could not extract section_${name}"

@@ -35,7 +35,7 @@ awk '/^section_morrow\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT"
 {
     printf '%s\n' '#!/usr/bin/env bash' 'set -u'
     cat <<'STUBS'
-UPDATE_NOTICE="update-all refreshes this app; re-running this script also works."
+UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 header() { :; }
 warn()   { :; }
 err()    { printf 'ERR %s\n' "$*" >> "$ACTION_LOG"; }

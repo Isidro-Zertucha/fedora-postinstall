@@ -18,6 +18,18 @@ gaming_body=$(awk -v start="section_gaming() {" '$0 == start { p=1 } p { print }
 if grep -Fq 'Heronite' <<<"$gaming_body"; then
     fail 'Heronite must be extracted out of section_gaming'
 fi
+heronite_body=$(awk -v start="section_heronite() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'install_latest_heronite_rpm' <<<"$heronite_body" ||
+    fail 'section_heronite must call the readable installer helper'
+if grep -Fq 'bash -c' <<<"$heronite_body"; then
+    fail 'section_heronite must not use the old bash -c one-liner'
+fi
+assert_contains "$SCRIPT" 'install_latest_heronite_rpm() {'
+heronite_helper=$(awk -v start="install_latest_heronite_rpm() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+for pin in 'RafaelGoulartB/Heronite/releases/latest' '\.x86_64\.rpm' 'SHA256SUMS' 'sha256sum -c -' 'dnf -y install "$rpm"'; do
+    grep -Fq -- "$pin" <<<"$heronite_helper" ||
+        fail "Heronite helper is missing: $pin"
+done
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*heronite' "$SCRIPT"; then
     fail 'heronite must be an optional section'
 fi

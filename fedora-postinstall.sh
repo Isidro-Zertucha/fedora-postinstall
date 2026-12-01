@@ -1411,14 +1411,38 @@ section_gaming() {
     ok "Tip: configure MangoHud graphically with GOverlay"
 }
 
+# Upstream publishes a Fedora RPM on each GitHub release. Install that file
+# from a private temporary directory, checking it against the SHA256SUMS of
+# the same release before handing it to dnf.
+install_latest_heronite_rpm() {
+    local release url tmp rpm rc
+
+    release=$(curl -fsSL "https://api.github.com/repos/RafaelGoulartB/Heronite/releases/latest") || return 1
+    url=$(printf '%s' "$release" | grep -oE 'https://[^"]+\.x86_64\.rpm' | head -n1)
+    [[ -n "$url" ]] || {
+        err "no x86_64 Fedora RPM in the latest Heronite release"
+        return 1
+    }
+
+    tmp=$(mktemp -d)
+    rpm="$tmp/${url##*/}"
+    if ! curl -fsSL "$url" -o "$rpm" ||
+       ! curl -fsSL "${url%/*}/SHA256SUMS" -o "$tmp/SHA256SUMS" ||
+       ! (cd "$tmp" && grep -E "  ${rpm##*/}$" SHA256SUMS | sha256sum -c -); then
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    dnf -y install "$rpm"
+    rc=$?
+    rm -rf "$tmp"
+    return "$rc"
+}
+
 section_heronite() {
     header "HERONITE — unified game library and launcher"
 
-    # Upstream publishes a Fedora RPM on each GitHub release. DNF installs the
-    # RPM directly from GitHub, so dependencies and subsequent updates remain
-    # package-managed rather than relying on an AppImage.
-    step "Heronite (unified game library and launcher)" bash -c \
-        'release=$(curl -fsSL "https://api.github.com/repos/RafaelGoulartB/Heronite/releases/latest") || exit; url=$(printf "%s" "$release" | grep -oE "https://[^\"]+\.x86_64\.rpm" | head -n1); [[ -n "$url" ]] || { echo "no x86_64 Fedora RPM in the latest Heronite release"; exit 1; }; tmp=$(mktemp -d); trap '\''rm -rf "$tmp"'\'' EXIT; rpm="$tmp/${url##*/}"; curl -fsSL "$url" -o "$rpm" && curl -fsSL "${url%/*}/SHA256SUMS" -o "$tmp/SHA256SUMS" || exit; (cd "$tmp" && grep -E "  ${rpm##*/}$" SHA256SUMS | sha256sum -c -) || exit; dnf -y install "$rpm"'
+    step "Heronite (unified game library and launcher)" install_latest_heronite_rpm
 }
 
 section_snapper() {

@@ -18,9 +18,19 @@ gaming_body=$(awk -v start="section_gaming() {" '$0 == start { p=1 } p { print }
 if grep -Fq 'Heronite' <<<"$gaming_body"; then
     fail 'Heronite must be extracted out of section_gaming'
 fi
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*heronite' "$SCRIPT"; then
+    fail 'heronite must be an optional section'
+fi
+if grep -Fq '[gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Bottles, Heronite"' "$SCRIPT"; then
+    fail 'gaming description must not mention Heronite'
+fi
+assert_contains "$README" '| `heronite`'
+if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Heronite'; then
+    fail 'README gaming row must not mention Heronite'
+fi
 assert_contains "$SCRIPT" 'Aura'
 assert_contains "$SCRIPT" 'section_photos() {'
-assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic'
+assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic'
 assert_contains "$README" 'Heronite'
 assert_contains "$README" 'Aura'
 assert_contains "$README" 'Ente Photos'

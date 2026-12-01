@@ -114,7 +114,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -539,7 +539,8 @@ declare -A SECTION_DESC=(
     [codecs]="full ffmpeg, GStreamer, hardware video acceleration"
     [nvidia]="proprietary driver + CUDA/NVENC (auto-skips if no NVIDIA)"
     [flatpak]="Flathub + Flatseal + Warehouse + Gear Lever (+ Ext Manager on GNOME)"
-    [gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Bottles, Heronite"
+    [gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Bottles"
+    [heronite]="Heronite game library and launcher (latest Fedora RPM, SHA-256 verified)"
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
     [media]="mpv video player, yt-dlp downloads, EasyEffects per-device EQ + RNNoise"
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
@@ -601,7 +602,7 @@ MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox"
-    "gaming wine lutris heroic faugus aurora fastclient fullsteam anvildroid"
+    "gaming wine lutris heroic faugus aurora heronite fastclient fullsteam anvildroid"
     "media streaming creative music photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
 )

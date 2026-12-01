@@ -80,7 +80,7 @@ grep -Fq 'step 3/6: Development' "$tmp/out" || fail 'right arrow did not advance
 [[ $(grep -Fc 'Cancelled.' "$tmp/out") -eq 1 ]] || fail 'ESC or arrows quit the picker early'
 
 # Selecting anvildroid surfaces its risk notice before the install is confirmed.
-printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B \e[C\e[C\nq' > "$tmp/in"
+printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B \e[C\e[C\nq' > "$tmp/in"
 TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
     < "$tmp/in" > "$tmp/out" || fail 'pty review run failed'
 grep -Fq '==> Review selection' "$tmp/out" || fail 'review screen was not reached'

@@ -1442,7 +1442,9 @@ install_latest_heronite_rpm() {
 section_heronite() {
     header "HERONITE — unified game library and launcher"
 
+    # A file-based RPM install does not leave dnf managing future updates.
     step "Heronite (unified game library and launcher)" install_latest_heronite_rpm
+    ok "$UPDATE_NOTICE"
 }
 
 section_snapper() {

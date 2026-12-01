@@ -214,7 +214,8 @@ assert_contains "$SCRIPT" '#   ytdlgui     Open Video Downloader (youtube-dl-gui
 # Every GitHub-backed section states how it gets updates. update-all deliberately
 # does not refresh these assets, so the notice points to the project release page.
 assert_contains "$SCRIPT" 'UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."'
-for name in ytdlgui aurora anvildroid morrow; do
+assert_contains "$SCRIPT" '# A file-based RPM install does not leave dnf managing future updates.'
+for name in ytdlgui aurora anvildroid morrow heronite; do
     body=$(awk -v start="section_${name}() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
     [[ -n "$body" ]] || fail "could not extract section_${name}"
     grep -Fq 'ok "$UPDATE_NOTICE"' <<<"$body" ||

@@ -20,7 +20,7 @@ behave like GNOME. Separate script, separate command — it is not part of the p
 ### Run it straight from GitHub (no download)
 
 ```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)"
+curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh | sudo bash
 ```
 
 That is all. With **no arguments**, the script opens a step-by-step picker: it walks through six
@@ -29,28 +29,9 @@ Productivity — one screen at a time. Defaults come pre-checked, optionals star
 Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip), `←`/`→` to change category,
 `a`/`n` to select or clear the current category, and `ENTER` to advance. The last screen shows the
 full selection before installing; `q` cancels at any point. You do not need to learn any options:
-everything is chosen on screen. Without a real terminal (an unattended script, for example) the
-defaults run by themselves, so nothing ever hangs waiting for a prompt.
-
-> **Why `bash -c "$(curl …)"` and not `curl … | sudo bash`?**
-> With a pipe, the script's **stdin becomes the download stream**. The section picker now falls
-> back to `/dev/tty` when a controlling terminal exists, but other interactive prompts can still
-> break — in particular the **Secure Boot MOK password** prompt (`mokutil --import`) in the NVIDIA
-> section. The command-substitution form keeps stdin attached to your terminal.
-
-### Review first, then run (recommended for any root script)
-
-You're downloading code that runs as **root** and touches repos, kernel args, and sudoers. Reading
-it first is the responsible move:
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh
-less fedora-postinstall.sh
-chmod +x fedora-postinstall.sh
-sudo ./fedora-postinstall.sh
-```
-
-That last command opens the same picker.
+everything is chosen on screen. The picker reads the controlling terminal, so it still works when the
+script arrives on stdin. Without a real terminal (an unattended script, for example) the defaults run
+by themselves, so nothing ever hangs waiting for a prompt.
 
 ---
 

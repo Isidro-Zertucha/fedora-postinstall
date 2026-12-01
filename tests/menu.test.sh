@@ -40,7 +40,7 @@ assert_contains "$SCRIPT" '"communication reading browser filesharing onlyoffice
 # The remote curl command stays the only command a user needs; no new flag.
 assert_contains "$SCRIPT" '[[ "$MENU_MODE" == "yes" ]] || [[ ${#ORIGINAL_ARGS[@]} -eq 0 ]]'
 assert_contains "$SCRIPT" 'if open_menu_input; then'
-assert_contains "$README" 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)"'
+assert_contains "$README" 'curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh | sudo bash'
 if grep -Eq '^[[:space:]]*--category\)' "$SCRIPT"; then
     fail 'the category picker must not require a new CLI flag'
 fi

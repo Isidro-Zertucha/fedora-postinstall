@@ -265,15 +265,18 @@ install_latest_github_appimage_user() (
 )
 
 # $0 is a usable path only when the script sits on disk. Run the documented
-# bash -c "$(curl …)" form and $0 is the '--' placeholder instead, so the hint
+# curl -fsSL $REPO_RAW | sudo bash form and $0 is 'bash' instead, so the hint
 # has to name the remote invocation rather than print "sudo --".
 require_root() {
     [[ $EUID -eq 0 ]] && return
     if [[ -f "$0" ]]; then
         err "Run with sudo: sudo $0 $*"
+    elif [[ -n "$*" ]]; then
+        err "Run with sudo — prefix the whole command:"
+        err "  curl -fsSL $REPO_RAW | sudo bash -s -- $*"
     else
         err "Run with sudo — prefix the whole command:"
-        err "  sudo bash -c \"\$(curl -fsSL $REPO_RAW)\" -- $*"
+        err "  curl -fsSL $REPO_RAW | sudo bash"
     fi
     exit 1
 }
@@ -604,7 +607,7 @@ MENU_CATEGORY_MEMBERS=(
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
-# as bash -c "$(curl …)" and $0 is the '--' placeholder, not a path — the old
+# as curl -fsSL $REPO_RAW | sudo bash and $0 is 'bash', not a path — the old
 # self-parse read stdin instead and hung on a terminal. The section tables are
 # printed from SECTION_DESC so they cannot drift from what actually runs.
 usage() {
@@ -614,7 +617,8 @@ fedora-postinstall.sh (v3) — opinionated, idempotent Fedora post-install.
 
 Usage:
   sudo ./fedora-postinstall.sh [flags]
-  sudo bash -c "\$(curl -fsSL $REPO_RAW)" -- [flags]
+  curl -fsSL $REPO_RAW | sudo bash
+  curl -fsSL $REPO_RAW | sudo bash -s -- [flags]
 
 Flags:
   --menu                 Force the category picker (a TTY with no flags opens it anyway)

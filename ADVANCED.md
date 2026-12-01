@@ -9,9 +9,9 @@ few settings that are easier to express as flags than on screen.
 - A terminal with **no arguments** opens the category picker. Defaults start checked, optional
   sections start unchecked, and the final screen reviews the selection before anything is installed.
 - Adding any flag skips the picker. `--menu` forces it when you want the picker alongside other flags.
-- The picker needs a real TTY. Use `bash -c "$(curl …)"`, not `curl … | bash`: with a pipe, stdin is
-  the download stream, so the picker and the Secure Boot MOK prompt cannot read your input.
-- Without a TTY (cron, a pipe, an unattended script), the default sections run without prompting.
+- The picker reads the controlling TTY, so `curl … | sudo bash` works interactively; no flags opens
+  the picker.
+- Without a controlling TTY (cron or an unattended script), the default sections run without prompting.
 
 ## `fedora-postinstall.sh` flags
 
@@ -37,9 +37,9 @@ Run section names with `--list` first if you need the exact identifiers. With th
 everything after `--` goes to the script:
 
 ```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)" -- --only codecs,gaming
+curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh | sudo bash -s -- --only codecs,gaming
 
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh)" -- --with privacy --dns cloudflare
+curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh | sudo bash -s -- --with privacy --dns cloudflare
 ```
 
 Locally, the same flags go straight after the file name:

@@ -44,6 +44,15 @@ if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Heronite'; then
     fail 'README gaming row must not mention Heronite'
 fi
 assert_contains "$SCRIPT" 'Aura'
+
+# Wine is the console CLI, not a prerequisite for Bottles or Steam prefixes.
+assert_contains "$SCRIPT" '[wine]="Wine + winetricks CLI (not needed for Bottles, Steam, etc.)"'
+assert_contains "$SCRIPT" 'header "WINE — Wine + winetricks CLI (not needed for Bottles or Steam)"'
+wine_body=$(awk -v start="section_wine() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'This section is only for running Windows software from the console' <<<"$wine_body" ||
+    fail 'wine section must state that it is the console CLI'
+assert_contains "$README" 'Wine + winetricks **CLI**'
+assert_contains "$README" 'Not needed for Bottles, Steam, etc.'
 assert_contains "$SCRIPT" 'section_photos() {'
 assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic'
 assert_contains "$README" 'Heronite'

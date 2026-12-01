@@ -31,7 +31,7 @@
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
 #   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go, VS Code,
 #               DBeaver Community, Orca (Agent Development Environment), OpenCode
-#   wine        Wine + winetricks (non-Steam Windows software)
+#   wine        Wine + winetricks CLI (not needed for Bottles, Steam, etc.)
 #   lutris      Lutris game launcher (Epic/GOG/emulators/install scripts)
 #   heroic      Heroic Games Launcher — GOG/Epic/Amazon libraries (Flatpak)
 #   photos      Ente Photos — end-to-end encrypted photo backup (verified Flathub)
@@ -551,7 +551,7 @@ declare -A SECTION_DESC=(
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI"
-    [wine]="Wine + winetricks (non-Steam Windows software)"
+    [wine]="Wine + winetricks CLI (not needed for Bottles, Steam, etc.)"
     [lutris]="launcher for Epic/GOG/emulators/install scripts"
     [heroic]="GOG/Epic/Amazon library launcher (Flathub)"
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
@@ -2552,7 +2552,7 @@ section_peripherals() {
 }
 
 section_wine() {
-    header "WINE — non-Steam Windows software"
+    header "WINE — Wine + winetricks CLI (not needed for Bottles or Steam)"
 
     step "Install Wine + winetricks" dnf -y install wine winetricks
 
@@ -2563,7 +2563,7 @@ section_wine() {
     step_soft "ntsync-autoload (loads the ntsync module at boot)" \
         dnf -y install ntsync-autoload
 
-    ok "For GUI management of Wine prefixes, consider Bottles (Flathub)"
+    ok "This section is only for running Windows software from the console; Bottles and Steam manage their own prefixes."
 }
 
 section_gametweaks() {

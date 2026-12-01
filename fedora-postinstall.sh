@@ -309,6 +309,21 @@ REAL_HOME=$(getent passwd "$REAL_USER" | cut -d: -f6)
 
 as_user() { sudo -u "$REAL_USER" bash -c "$1"; }
 
+# Major version of the OpenCode installed for the real user, or nothing when it
+# is absent. V1 and V2 both write ~/.opencode/bin/opencode, so presence alone
+# cannot tell them apart. Prefer that path over PATH: it is the one the
+# installer owns.
+opencode_major_version() {
+    local bin=""
+    if [[ -n "$REAL_HOME" && -x "$REAL_HOME/.opencode/bin/opencode" ]]; then
+        bin="$REAL_HOME/.opencode/bin/opencode"
+    elif command -v opencode >/dev/null 2>&1; then
+        bin=$(command -v opencode)
+    fi
+    [[ -n "$bin" ]] || return 0
+    as_user "$bin --version" 2>/dev/null | grep -oE '[0-9]+' | head -n1 || true
+}
+
 # Rootless Podman API socket for the real user. This is what makes Docker-
 # protocol clients (devcontainers, Portainer, compose tooling) work over
 # DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock with no root daemon
@@ -1758,19 +1773,30 @@ REPO
         ok "Orca already present"
     fi
 
-    # --- OpenCode (AI coding agent CLI) --------------------------------------
-    # Installer from opencode.ai drops a static binary in ~/.opencode/bin and
-    # wires it into the shell rc of the real user — config and API keys belong
-    # in their home, and composer discovers it via the same PATH. Like nvm,
-    # skip quietly when there is no usable home.
+    # --- OpenCode 2 (AI coding agent CLI) ------------------------------------
+    # The V2 installer from opencode.ai drops a static binary in ~/.opencode/bin
+    # and wires it into the shell rc of the real user — config and API keys
+    # belong in their home, and composer discovers it via the same PATH. V1 and
+    # V2 share that path, so the upgrade decision reads the installed major
+    # version instead of testing for the binary. Like nvm, skip quietly when
+    # there is no usable home.
+    local opencode_major=""
     if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
         warn "No home directory for $REAL_USER — skipping OpenCode"
         FAILED_STEPS+=("opencode (no home directory for $REAL_USER)")
-    elif ! command -v opencode >/dev/null 2>&1 && [[ ! -x "$REAL_HOME/.opencode/bin/opencode" ]]; then
-        step "Install OpenCode ($REAL_USER)" as_user \
-            "curl -fsSL https://opencode.ai/install | bash"
     else
-        ok "OpenCode already present"
+        opencode_major=$(opencode_major_version)
+        if [[ -n "$opencode_major" ]] && (( opencode_major >= 2 )); then
+            ok "OpenCode $opencode_major already present"
+        else
+            step "Install OpenCode 2 ($REAL_USER)" as_user \
+                "curl -fsSL https://opencode.ai/v2/install | bash"
+            opencode_major=$(opencode_major_version)
+            if [[ -n "$opencode_major" ]] && (( opencode_major < 2 )); then
+                err "OpenCode $opencode_major is still V1 — the V2 installer did not take effect"
+                FAILED_STEPS+=("OpenCode 2 (installer produced $opencode_major)")
+            fi
+        fi
     fi
 
     # --- DBeaver Community (database IDE, Flathub) --------------------------

@@ -335,6 +335,30 @@ newest_kernel() {
     printf '%s\n' "$k"
 }
 
+# Automatic NVIDIA readiness check before the summary. The module has to exist
+# for the newest installed kernel: that is the kernel the next boot runs, and
+# booting it without a working nvidia module leaves a black screen. Print the
+# observed version instead of a command for the user to retype.
+verify_nvidia_module() {
+    local kernel="$1" branch="$2" version major
+    version=$(modinfo -k "$kernel" -F version nvidia 2>/dev/null | head -n1)
+    if [[ -z "$version" ]]; then
+        err "No NVIDIA module built for $kernel. Do not reboot."
+        REBOOT_BLOCKED=1
+        return 1
+    fi
+    ok "NVIDIA module for $kernel: version $version"
+    if [[ -n "$branch" ]]; then
+        major="${branch%xx}"
+        if [[ "${version%%.*}" != "$major" ]]; then
+            err "NVIDIA module $version is not the ${major}.x branch this GPU needs. Do not reboot."
+            REBOOT_BLOCKED=1
+            return 1
+        fi
+    fi
+    return 0
+}
+
 has_nvidia_gpu() { lspci -nn | grep -Ei 'vga|3d' | grep -qi nvidia; }
 has_amd_gpu()    { lspci -nn | grep -Ei 'vga|3d' | grep -qEi 'amd|radeon'; }
 has_intel_gpu()  { lspci -nn | grep -Ei 'vga|3d' | grep -qi intel; }
@@ -3352,19 +3376,15 @@ else
     ok "All steps completed successfully."
 fi
 
-if has_nvidia_gpu && [[ "$FORCE_NVIDIA" != "no" ]]; then
+if has_nvidia_gpu && [[ "$FORCE_NVIDIA" != "no" ]] &&
+   rpm -qa --qf '%{NAME}\n' 2>/dev/null | grep -Eq '^akmod-nvidia(-|$)'; then
     NVIDIA_BRANCH=$(nvidia_branch)
     if ! NVIDIA_KERNEL=$(newest_kernel); then
         warn "Could not identify the newest installed kernel — do not reboot until verified manually."
         REBOOT_BLOCKED=1
     else
-        warn "NVIDIA checklist before reboot:"
-        warn "  1. modinfo -k $NVIDIA_KERNEL -F version nvidia   → must print a version"
-        if [[ -n "$NVIDIA_BRANCH" ]]; then
-            warn "     This GPU needs the ${NVIDIA_BRANCH%xx}.x branch — a version from any"
-            warn "     other branch means the module will not drive the card."
-        fi
-        warn "  2. If Secure Boot: expect the MOK Manager screen on reboot"
+        verify_nvidia_module "$NVIDIA_KERNEL" "$NVIDIA_BRANCH"
+        warn "If Secure Boot: expect the MOK Manager screen on reboot"
     fi
 fi
 # Third-party repos are the usual reason `dnf system-upgrade` fails: a COPR or

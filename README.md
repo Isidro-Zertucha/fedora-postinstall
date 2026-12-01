@@ -307,9 +307,9 @@ full`, charge to 100%, then set the cap back.
 
 ## After it finishes
 
-If you have an NVIDIA GPU, the updater checks the driver for the newest
-installed kernel before it proceeds to Flatpak or firmware. You can also check
-it manually before rebooting:
+If you have an NVIDIA GPU with the proprietary driver installed, the installer
+runs the readiness check before it prints the final summary, and `update-all`
+repeats it before Flatpak or firmware. You can also run it manually:
 
 ```bash
 kernel=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | sort -V | tail -n1)

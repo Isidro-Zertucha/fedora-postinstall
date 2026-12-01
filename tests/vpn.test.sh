@@ -67,7 +67,9 @@ assert_in "$pv_section" '6929133BDE1CE1CFA9EDB286D84176F6844830D4'
 assert_in "$pv_section" 'D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0'
 assert_in "$pv_section" 'gpg --show-keys --with-colons'
 assert_in "$pv_section" 'rpm --import'
-assert_in "$pv_section" 'proton-vpn-gnome-desktop'
+assert_contains "$SCRIPT" 'dnf -y install proton-vpn-gnome-desktop'
+assert_contains "$SCRIPT" 'install_protonvpn_packages() {'
+assert_in "$pv_section" 'install_protonvpn_packages'
 assert_in "$pv_section" 'Stealth'
 assert_contains "$SCRIPT" 'protonvpn-fedora-stable) label="Proton VPN (per-release)"'
 
@@ -135,7 +137,7 @@ FAKE_FPR='D3AA11B3B1BFB96DF3CA26A2D59CE240EB3EE0B0'
 run_protonvpn 45
 assert_contains "$ACTION_LOG" 'rpm --import'
 assert_contains "$ACTION_LOG" 'write_protonvpn_repo'
-assert_contains "$ACTION_LOG" 'dnf -y install proton-vpn-gnome-desktop'
+assert_contains "$ACTION_LOG" 'install_protonvpn_packages'
 assert_not_contains "$OUT_LOG" 'ERR'
 
 # Unsupported release must stop before any change.
@@ -151,6 +153,40 @@ run_protonvpn 45
 assert_contains "$OUT_LOG" 'fingerprint mismatch'
 assert_not_contains "$ACTION_LOG" 'rpm --import'
 assert_not_contains "$ACTION_LOG" 'write_protonvpn_repo'
-assert_not_contains "$ACTION_LOG" 'dnf -y install proton-vpn-gnome-desktop'
+assert_not_contains "$ACTION_LOG" 'install_protonvpn_packages'
+
+# The dnf transaction can fail after every package was installed: the
+# proton-vpn-daemon %posttrans scriptlet starts the split-tunneling unit, which
+# exits 1 when the running kernel has no matching headers right after a kernel
+# update. Packages being present is the real success signal.
+awk '/^install_protonvpn_packages\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/proton-install.sh"
+[[ -s "$tmp/proton-install.sh" ]] || fail 'could not extract install_protonvpn_packages'
+
+run_proton_install() {
+    : > "$OUT_LOG"
+    : > "$ACTION_LOG"
+    (
+        source "$tmp/proton-install.sh"
+        dnf() { printf 'dnf %s\n' "$*" >> "$ACTION_LOG"; return "${FAKE_DNF_RC:-0}"; }
+        rpm() { printf 'rpm %s\n' "$*" >> "$ACTION_LOG"; return "${FAKE_RPM_RC:-0}"; }
+        install_protonvpn_packages
+    )
+}
+
+# Clean transaction: success, no warning.
+FAKE_DNF_RC=0 FAKE_RPM_RC=0 run_proton_install || fail 'a clean install must succeed'
+assert_contains "$ACTION_LOG" 'dnf -y install proton-vpn-gnome-desktop'
+assert_not_contains "$OUT_LOG" 'WARN'
+
+# Packages present despite the posttrans failure: success with guidance.
+FAKE_DNF_RC=1 FAKE_RPM_RC=0 run_proton_install ||
+    fail 'packages already installed must not fail the section'
+assert_contains "$ACTION_LOG" 'rpm -q proton-vpn-gnome-desktop proton-vpn-cli proton-vpn-gtk-app'
+assert_contains "$OUT_LOG" 'split_tunneling'
+
+# Packages missing: the real failure must propagate.
+if FAKE_DNF_RC=1 FAKE_RPM_RC=1 run_proton_install; then
+    fail 'a transaction that installed nothing must fail'
+fi
 
 echo 'PASS: VPN sections use native Tailscale and digest-trusted Proton repo'

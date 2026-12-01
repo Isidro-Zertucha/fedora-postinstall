@@ -3058,6 +3058,26 @@ skip_if_unavailable=1
 REPO
 }
 
+# proton-vpn-daemon's %posttrans scriptlet starts the split-tunneling service,
+# which compiles a BPF program against the RUNNING kernel. Right after a kernel
+# update the running kernel has no matching kernel-devel, so the unit exits 1 and
+# dnf reports "Transaction failed" even though every package was already
+# installed. The unit is enabled and starts on the next boot, so presence of the
+# packages is the real success signal.
+install_protonvpn_packages() {
+    local rc=0
+    dnf -y install proton-vpn-gnome-desktop || rc=$?
+    if rpm -q proton-vpn-gnome-desktop proton-vpn-cli proton-vpn-gtk-app >/dev/null 2>&1; then
+        if (( rc != 0 )); then
+            warn "Proton VPN packages are installed, but RPM reported a post-install"
+            warn "scriptlet error. Split tunneling starts on the next boot:"
+            warn "  systemctl status me.proton.vpn.split_tunneling.service"
+        fi
+        return 0
+    fi
+    return "$rc"
+}
+
 section_protonvpn() {
     header "PROTON VPN — official GUI + CLI from Proton's Fedora repo (opt-in)"
 
@@ -3102,8 +3122,7 @@ section_protonvpn() {
         write_protonvpn_repo
     rm -rf "$tmp"
 
-    step "Proton VPN GUI + CLI (official repo)" \
-        dnf -y install proton-vpn-gnome-desktop
+    step "Proton VPN GUI + CLI (official repo)" install_protonvpn_packages
 
     warn "Tray icon: on KDE Plasma it appears natively; on GNOME install libappindicator-gtk3 gnome-shell-extension-appindicator gnome-extensions-app and enable AppIndicator Support."
 }

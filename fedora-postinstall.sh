@@ -3336,7 +3336,7 @@ for s in "${DEFAULT_SECTIONS[@]}" "${OPTIONAL_SECTIONS[@]}"; do
     if section_enabled "$s"; then
         "section_$s"
     else
-        log "Skipping section: $s"
+        log "Skipping section: $s - ${SECTION_DESC[$s]:-optional section}"
     fi
 done
 

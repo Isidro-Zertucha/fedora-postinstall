@@ -1391,12 +1391,6 @@ section_gaming() {
     step "Bottles (GUI Wine-prefix manager)" \
         flatpak install -y --noninteractive flathub com.usebottles.bottles
 
-    # Upstream publishes a Fedora RPM on each GitHub release. DNF installs the
-    # RPM directly from GitHub, so dependencies and subsequent updates remain
-    # package-managed rather than relying on an AppImage.
-    step "Heronite (unified game library and launcher)" bash -c \
-        'release=$(curl -fsSL "https://api.github.com/repos/RafaelGoulartB/Heronite/releases/latest") || exit; url=$(printf "%s" "$release" | grep -oE "https://[^\"]+\.x86_64\.rpm" | head -n1); [[ -n "$url" ]] || { echo "no x86_64 Fedora RPM in the latest Heronite release"; exit 1; }; tmp=$(mktemp -d); trap '\''rm -rf "$tmp"'\'' EXIT; rpm="$tmp/${url##*/}"; curl -fsSL "$url" -o "$rpm" && curl -fsSL "${url%/*}/SHA256SUMS" -o "$tmp/SHA256SUMS" || exit; (cd "$tmp" && grep -E "  ${rpm##*/}$" SHA256SUMS | sha256sum -c -) || exit; dnf -y install "$rpm"'
-
     # SteamOS/Nobara-style: some titles exhaust the default mmap count.
     # Idempotent AND self-healing: fix the value even if the file already
     # exists with a wrong number, while preserving any other user tuning in it.
@@ -1414,6 +1408,16 @@ section_gaming() {
 
     ok "Tip: launch options →  gamescope -f -- mangohud %command%"
     ok "Tip: configure MangoHud graphically with GOverlay"
+}
+
+section_heronite() {
+    header "HERONITE — unified game library and launcher"
+
+    # Upstream publishes a Fedora RPM on each GitHub release. DNF installs the
+    # RPM directly from GitHub, so dependencies and subsequent updates remain
+    # package-managed rather than relying on an AppImage.
+    step "Heronite (unified game library and launcher)" bash -c \
+        'release=$(curl -fsSL "https://api.github.com/repos/RafaelGoulartB/Heronite/releases/latest") || exit; url=$(printf "%s" "$release" | grep -oE "https://[^\"]+\.x86_64\.rpm" | head -n1); [[ -n "$url" ]] || { echo "no x86_64 Fedora RPM in the latest Heronite release"; exit 1; }; tmp=$(mktemp -d); trap '\''rm -rf "$tmp"'\'' EXIT; rpm="$tmp/${url##*/}"; curl -fsSL "$url" -o "$rpm" && curl -fsSL "${url%/*}/SHA256SUMS" -o "$tmp/SHA256SUMS" || exit; (cd "$tmp" && grep -E "  ${rpm##*/}$" SHA256SUMS | sha256sum -c -) || exit; dnf -y install "$rpm"'
 }
 
 section_snapper() {

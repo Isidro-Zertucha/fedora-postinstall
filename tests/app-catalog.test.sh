@@ -13,6 +13,11 @@ assert_contains() {
 # Apps confirmed in scope must be installed and documented in their sections.
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.ente.photos'
 assert_contains "$SCRIPT" 'Heronite'
+assert_contains "$SCRIPT" 'section_heronite() {'
+gaming_body=$(awk -v start="section_gaming() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+if grep -Fq 'Heronite' <<<"$gaming_body"; then
+    fail 'Heronite must be extracted out of section_gaming'
+fi
 assert_contains "$SCRIPT" 'Aura'
 assert_contains "$SCRIPT" 'section_photos() {'
 assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora mousam gsconnect fastclient fullsteam limusic'

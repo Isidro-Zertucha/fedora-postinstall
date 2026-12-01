@@ -42,7 +42,6 @@
 #   streaming   OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming
 #   creative    GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
 #   communication Discord (official RPM), Telegram, ZapZap (WhatsApp)
-#   music         Spotify — Flathub
 #   reading       Foliate PDF/e-book reader + free offline voice — native dnf
 #   browser       Brave — Flathub (Brave's own build; their vendor RPM repo
 #                 would risk the next dnf system-upgrade)
@@ -114,7 +113,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication music reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -560,7 +559,6 @@ declare -A SECTION_DESC=(
     [gametweaks]="scx_lavd game-mode toggle, split-lock off"
     [creative]="GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io"
     [communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"
-    [music]="Spotify"
     [reading]="Foliate — PDF/EPUB/MOBI/FB2/CBZ reader with free offline voice (native)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
     [filesharing]="LocalSend (LAN transfer), FreeFileSync + RealTimeSync, Syncthing"
@@ -573,7 +571,7 @@ declare -A SECTION_DESC=(
     [fastclient]="FastClient — Minecraft launcher (official Linux RPM)"
     [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (latest AppImage)"
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
-    [limusic]="limusic — music player (latest official RPM)"
+    [limusic]="limusic — music player (latest self-updating AppImage)"
     [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
     [quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"
     [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
@@ -603,7 +601,7 @@ MENU_CATEGORY_MEMBERS=(
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox"
     "gaming wine lutris heroic faugus aurora heronite fastclient fullsteam anvildroid"
-    "media streaming creative music photos upscayl limusic ytdlgui"
+    "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
 )
 
@@ -2768,15 +2766,6 @@ section_communication() {
         flatpak install -y --noninteractive flathub com.rtosta.zapzap
 }
 
-section_music() {
-    header "MUSIC — Spotify (Flathub)"
-
-    step "Flatpak + Flathub" ensure_flatpak
-
-    step "Spotify" \
-        flatpak install -y --noninteractive flathub com.spotify.Client
-}
-
 section_limusic() {
     header "LIMUSIC — music player (latest self-updating AppImage)"
 
@@ -2882,8 +2871,8 @@ section_filesharing() {
     # FreeFileSync is comparison-first sync: a dry-run shows the diff, then you
     # apply it, and it ships RealTimeSync as a companion. Flathub hosts a
     # community-maintained build that downloads the upstream binary (proprietary,
-    # like Spotify) at install time — same trade, and no vendor repo to break an
-    # upgrade.
+    # like many other desktop apps) at install time — same trade, and no vendor
+    # repo to break an upgrade.
     step "FreeFileSync (folder comparison & synchronization)" \
         flatpak install -y --noninteractive flathub org.freefilesync.FreeFileSync
 

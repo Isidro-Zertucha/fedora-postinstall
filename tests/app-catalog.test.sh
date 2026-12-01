@@ -9,6 +9,9 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 assert_contains() {
     grep -Fq -- "$2" "$1" || fail "expected '$2' in $1"
 }
+assert_not_contains() {
+    ! grep -Fq -- "$2" "$1" || fail "did not expect '$2' in $1"
+}
 
 # Apps confirmed in scope must be installed and documented in their sections.
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.ente.photos'
@@ -139,6 +142,16 @@ if grep -Eq 'install_latest_github_rpm|rpmfusion-free-release|^[[:space:]]*step 
 fi
 assert_contains "$README" 'self-updating AppImage'
 assert_contains "$README" 'limusic.AppImage'
+
+# Spotify is gone; limusic is the catalog's music app.
+assert_not_contains "$SCRIPT" 'section_music() {'
+assert_not_contains "$SCRIPT" 'com.spotify.Client'
+assert_not_contains "$SCRIPT" '[music]="Spotify"'
+assert_not_contains "$SCRIPT" 'communication music reading'
+assert_not_contains "$README" 'Spotify'
+assert_not_contains "$README" '| `music`'
+assert_contains "$SCRIPT" '[limusic]="limusic — music player (latest self-updating AppImage)"'
+assert_contains "$README" '| `limusic`'
 
 # FastClient: official Linux RPM; upstream publishes no digest.
 assert_contains "$SCRIPT" 'section_fastclient() {'

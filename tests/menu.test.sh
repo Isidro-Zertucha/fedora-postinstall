@@ -34,7 +34,7 @@ assert_contains "$SCRIPT" 'vis=$(( vis - 8 ))'
 assert_contains "$SCRIPT" '"flatpak qol mycomputer mousam gsconnect"'
 assert_contains "$SCRIPT" '"privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"'
 assert_contains "$SCRIPT" '"gaming wine lutris heroic faugus aurora heronite fastclient fullsteam anvildroid"'
-assert_contains "$SCRIPT" '"media streaming creative music photos upscayl limusic ytdlgui"'
+assert_contains "$SCRIPT" '"media streaming creative photos upscayl limusic ytdlgui"'
 assert_contains "$SCRIPT" '"communication reading browser filesharing onlyoffice morrow quoth"'
 
 # The remote curl command stays the only command a user needs; no new flag.

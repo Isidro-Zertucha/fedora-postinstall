@@ -27,6 +27,9 @@ assert_contains "$README" '| `anvildroid`'
 assert_contains "$README" 'COD Mobile'
 assert_contains "$README" 'Allow experimental NVIDIA support? [s/N]'
 assert_contains "$README" 'Answering `s` or `y` acknowledges the experimental path'
+assert_contains "$README" 'Wayland with `layer-shell`'
+assert_contains "$README" 'KDE Plasma, Hyprland and Sway'
+assert_contains "$README" 'not on GNOME or X11'
 
 # The RPM must be resolved from the release API and digest-verified like the
 # other GitHub-backed installs; no checked-in version or digest is acceptable.

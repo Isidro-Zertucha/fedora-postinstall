@@ -585,7 +585,7 @@ declare -A SECTION_DESC=(
 # Risk notices shown on the review screen, before the user confirms. Sections
 # that need a decision keep their full warnings in the section itself too.
 declare -A SECTION_NOTICE=(
-    [anvildroid]="experimental Waydroid/COD Mobile account risk; NVIDIA needs an explicit 's'"
+    [anvildroid]="experimental Waydroid/COD Mobile account risk; NVIDIA needs an explicit 's'; controller Guide-button overlay needs Wayland layer-shell (KDE, Hyprland, Sway), not GNOME or X11"
 )
 
 # Category order used only by the interactive picker. Execution order stays in

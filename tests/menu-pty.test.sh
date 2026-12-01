@@ -86,5 +86,9 @@ TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/nul
 grep -Fq '==> Review selection' "$tmp/out" || fail 'review screen was not reached'
 grep -Fq '! anvildroid: experimental Waydroid/COD Mobile account risk' "$tmp/out" ||
     fail 'anvildroid risk notice is missing from the review screen'
+grep -Fq 'layer-shell (KDE, Hyprland, Sway)' "$tmp/out" ||
+    fail 'layer-shell compositor note is missing from the review screen'
+grep -Fq 'not GNOME or X11' "$tmp/out" ||
+    fail 'layer-shell unsupported compositors are missing from the review screen'
 
 echo 'PASS: picker keeps the cursor visible at 30/24/16 pty rows and shows risk notices'

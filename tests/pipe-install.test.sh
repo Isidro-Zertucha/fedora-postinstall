@@ -49,14 +49,20 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # On this non-root, non-Fedora host the real piped command stops at require_root;
-# it must still print the new hint and must not write a log file.
+# it must still print the new hint and must not write a log file. The log may
+# already exist from a real install on this machine, so compare its state
+# instead of requiring it to be absent: require_root must not create or touch it.
+log_state() {
+    stat -c '%Y:%s' /var/log/fedora-postinstall.log 2>/dev/null || echo absent
+}
+before_log=$(log_state)
 set +e
 cat "$SCRIPT" | bash > "$tmp/real.out" 2>&1
 real_rc=$?
 set -e
 (( real_rc != 0 )) || fail 'non-root piped run should stop at require_root'
 assert_contains "$tmp/real.out" "curl -fsSL $URL | sudo bash"
-[[ ! -e /var/log/fedora-postinstall.log ]] || fail 'require_root must stop before touching the log'
+[[ "$(log_state)" == "$before_log" ]] || fail 'require_root must stop before touching the log'
 
 # Same pipe into a temporary copy with only environment guards neutralized:
 # the real picker must open from /dev/tty and finish on q.

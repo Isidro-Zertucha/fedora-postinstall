@@ -21,8 +21,8 @@
 #
 # Optional sections (only with --with):
 #   legion      Lenovo Legion power modes (verifies native kernel support first)
-#   asus        asusctl + supergfxctl + keyboard backlight (ASUS laptops,
-#               asus-linux.org COPR)
+#   asus        asusctl + supergfxctl + rog-control-center GUI + keyboard
+#               backlight (ASUS laptops, asus-linux.org COPR)
 #   battery     charge threshold (default 80%) — vendor-neutral, detected at
 #               runtime from the power_supply sysfs class, so Lenovo/ASUS/
 #               ThinkPad/Huawei/Framework are all the same code path
@@ -586,7 +586,7 @@ declare -A SECTION_DESC=(
     [virt]="KVM/QEMU + virt-manager"
     [qol]="fonts, archives, monitors (+ Mission Center), Aura wallpapers, desktop extras"
     [legion]="Lenovo Legion power modes (native kernel check)"
-    [asus]="asusctl + supergfxctl + keyboard backlight (ASUS laptops)"
+    [asus]="asusctl + supergfxctl + rog-control-center + keyboard backlight (ASUS laptops)"
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
@@ -2192,13 +2192,14 @@ section_asus() {
 
     # Actively built (last rebuild Jun 2026) and the COPR asus-linux.org itself
     # points at — there is no in-repo alternative for asusctl/supergfxctl.
-    if ! copr_enable_guarded lukenukem/asus-linux asusctl supergfxctl; then
+    if ! copr_enable_guarded lukenukem/asus-linux asusctl supergfxctl asusctl-rog-gui; then
         err "asus-linux COPR unusable on Fedora $FEDORA_VER — section skipped"
         FAILED_STEPS+=("asusctl/supergfxctl — COPR has no packages for F$FEDORA_VER")
         return
     fi
 
-    step "Install asusctl + supergfxctl" dnf -y install asusctl supergfxctl
+    step "Install asusctl + supergfxctl + rog-control-center" \
+        dnf -y install asusctl supergfxctl asusctl-rog-gui
     step "Enable services" bash -c \
         'systemctl enable --now asusd 2>/dev/null; systemctl enable --now supergfxd 2>/dev/null || true'
 
@@ -2235,7 +2236,7 @@ ASUSKBD
         warn "keyboard lighting here, so there is nothing to configure."
     fi
 
-    ok "ROG Control Center: rog-control-center | GPU modes: supergfxctl -m <mode>"
+    ok "GUI: rog-control-center (lighting, fans) | GPU modes: supergfxctl -m <mode>"
     ok "TUF effects: asusctl aura effect <static|breathe|rainbow-cycle|...>"
 }
 

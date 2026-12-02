@@ -31,14 +31,13 @@
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
 #   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go, VS Code,
 #               DBeaver Community, Orca (Agent Development Environment), OpenCode
-#   wine        Wine + winetricks CLI (not needed for Bottles, Steam, etc.)
+#   wine        Wine + winetricks CLI (not needed for Faugus, Steam, etc.)
 #   lutris      Lutris game launcher (Epic/GOG/emulators/install scripts)
 #   heroic      Heroic Games Launcher — GOG/Epic/Amazon libraries (Flatpak)
 #   photos      Ente Photos — end-to-end encrypted photo backup (verified Flathub)
-#   faugus      Faugus Launcher — minimal UMU/Proton launcher for Windows games
 #   gametweaks  scx_lavd scheduler as a TOGGLE (stock kernel), split_lock_detect=off
 #   gaming      Steam, gamescope, MangoHud, GOverlay, vkBasalt, GameMode,
-#               protontricks, ProtonPlus, Bottles, vm.max_map_count tweak
+#               protontricks, ProtonPlus, Faugus, vm.max_map_count tweak
 #   streaming   OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming
 #   creative    GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
 #   communication Discord (official RPM), Telegram, ZapZap (WhatsApp)
@@ -113,7 +112,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic faugus gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -577,7 +576,7 @@ declare -A SECTION_DESC=(
     [codecs]="full ffmpeg, GStreamer, hardware video acceleration"
     [nvidia]="proprietary driver + CUDA/NVENC (auto-skips if no NVIDIA)"
     [flatpak]="Flathub + Flatseal + Warehouse + Gear Lever (+ Ext Manager on GNOME)"
-    [gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Bottles"
+    [gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Faugus"
     [heronite]="Heronite game library and launcher (latest Fedora RPM, SHA-256 verified)"
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
     [media]="mpv video player, yt-dlp downloads, EasyEffects per-device EQ + RNNoise"
@@ -589,16 +588,15 @@ declare -A SECTION_DESC=(
     [asus]="asusctl + supergfxctl (ASUS laptops)"
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
-    [distrobox]="containerized dev environments (Podman) + DistroShelf GUI"
-    [wine]="Wine + winetricks CLI (not needed for Bottles, Steam, etc.)"
+    [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
+    [wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"
     [lutris]="launcher for Epic/GOG/emulators/install scripts"
     [heroic]="GOG/Epic/Amazon library launcher (Flathub)"
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
-    [faugus]="minimal UMU/Proton launcher for Windows games"
     [gametweaks]="scx_lavd game-mode toggle, split-lock off"
     [creative]="GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io"
     [communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"
-    [reading]="Foliate — PDF/EPUB/MOBI/FB2/CBZ reader with free offline voice (native)"
+    [reading]="Foliate PDF/e-book reader + NewsFlash RSS + free offline voice (native)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
     [filesharing]="LocalSend (LAN transfer), FreeFileSync + RealTimeSync, Syncthing"
     [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
@@ -639,7 +637,7 @@ MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox"
-    "gaming wine lutris heroic faugus aurora heronite fastclient fullsteam anvildroid"
+    "gaming wine lutris heroic aurora heronite fastclient fullsteam anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
 )
@@ -1409,7 +1407,7 @@ section_gsconnect() {
 }
 
 section_gaming() {
-    header "GAMING — Steam, gamescope, MangoHud, GOverlay, vkBasalt, ProtonPlus, Bottles"
+    header "GAMING — Steam, gamescope, MangoHud, GOverlay, vkBasalt, ProtonPlus, Faugus"
 
     step "Enable RPM Fusion Steam repo" bash -c \
         'dnf config-manager setopt rpmfusion-nonfree-steam.enabled=1 2>/dev/null ||
@@ -1426,8 +1424,17 @@ section_gaming() {
     step "ProtonPlus (GE-Proton manager)" \
         flatpak install -y --noninteractive flathub com.vysp3r.ProtonPlus
 
-    step "Bottles (GUI Wine-prefix manager)" \
-        flatpak install -y --noninteractive flathub com.usebottles.bottles
+    # Faugus replaces Bottles: a minimal native UMU/Proton launcher that
+    # integrates with gamescope/MangoHud/GameMode better than the Flatpak.
+    if rpm -q faugus-launcher >/dev/null 2>&1; then
+        ok "Faugus Launcher already installed"
+    elif copr_enable_guarded faugus/faugus-launcher faugus-launcher; then
+        step "Faugus Launcher (UMU/Proton, replaces Bottles)" \
+            dnf -y install faugus-launcher
+    else
+        err "Faugus COPR unusable on Fedora $FEDORA_VER — skipping Faugus install"
+        FAILED_STEPS+=("faugus-launcher — COPR has no packages for F$FEDORA_VER")
+    fi
 
     # SteamOS/Nobara-style: some titles exhaust the default mmap count.
     # Idempotent AND self-healing: fix the value even if the file already
@@ -1669,6 +1676,11 @@ section_dev() {
 
     step "Core dev tools" dnf -y install \
         git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf
+
+    # `script` (util-linux-script) records terminal sessions and is useful in
+    # dev/debug workflows and PTY-based tests.
+    step_soft "Terminal session recorder (script/util-linux-script)" \
+        dnf -y install util-linux-script
 
     step "Go toolchain" dnf -y install golang
 
@@ -2566,8 +2578,8 @@ section_distrobox() {
     step "DistroShelf (Distrobox GUI)" \
         flatpak install -y --noninteractive flathub com.ranfdev.DistroShelf
 
-    ok "Create an env:  distrobox create -n ubuntu-lts -i ubuntu:24.04"
-    ok "Enter it:       distrobox enter ubuntu-lts"
+    ok "Create an env when you need one:  distrobox create -n <name> -i <image>"
+    ok "Enter it:                          distrobox enter <name>"
 }
 
 section_peripherals() {
@@ -2602,7 +2614,7 @@ section_peripherals() {
 }
 
 section_wine() {
-    header "WINE — Wine + winetricks CLI (not needed for Bottles or Steam)"
+    header "WINE — Wine + winetricks CLI (not needed for Faugus or Steam)"
 
     step "Install Wine + winetricks" dnf -y install wine winetricks
 
@@ -2613,7 +2625,7 @@ section_wine() {
     step_soft "ntsync-autoload (loads the ntsync module at boot)" \
         dnf -y install ntsync-autoload
 
-    ok "This section is only for running Windows software from the console; Bottles and Steam manage their own prefixes."
+    ok "This section is only for running Windows software from the console; Faugus and Steam manage their own prefixes."
 }
 
 section_gametweaks() {
@@ -2726,25 +2738,6 @@ section_heroic() {
     ok "Lutris is the full platform (emulators, install scripts, custom runners)."
 }
 
-section_faugus() {
-    header "FAUGUS — minimal UMU/Proton launcher for Windows games"
-
-    # Deliberately the COPR (native) build, NOT the Flatpak: the Flatpak has
-    # known breakage (gamescope doesn't work, the 'stop' button won't close
-    # games, themes). The native build integrates with the gamescope/MangoHud/
-    # GameMode stack installed by the 'gaming' section.
-    # The upstream author's own COPR, rebuilt within days (last Jul 2026).
-    if ! copr_enable_guarded faugus/faugus-launcher faugus-launcher; then
-        err "Faugus COPR unusable on Fedora $FEDORA_VER — section skipped"
-        FAILED_STEPS+=("faugus-launcher — COPR has no packages for F$FEDORA_VER")
-        return
-    fi
-
-    step "Install Faugus Launcher" dnf -y install faugus-launcher
-
-    ok "Built-in Proton manager (GE-Proton / Proton-EM). Overlaps Lutris —"
-    ok "Faugus is the simple 'point at an .exe' option; Lutris is the full platform."
-}
 
 section_creative() {
     header "CREATIVE — image/video/audio/3D/diagrams (Flathub)"
@@ -2871,7 +2864,7 @@ section_ytdlgui() {
 }
 
 section_reading() {
-    header "READING — PDF/EPUB reader with free offline narration (native)"
+    header "READING — PDF/EPUB reader + RSS + free offline narration"
 
     # Fedora ships Foliate 3.3, which reads PDF as well as EPUB/MOBI/FB2/CBZ.
     # Native avoids a second WebKitGTK and reads books straight off any mounted
@@ -2889,6 +2882,12 @@ section_reading() {
     step_soft "Enable Speech Dispatcher for $REAL_USER" \
         runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$(id -u "$REAL_USER")" \
         systemctl --user enable --now speech-dispatcher.socket
+
+    # NewsFlash is the modern GTK RSS reader (Flathub). It complements Foliate
+    # rather than replacing it: feeds/articles vs books/documents.
+    step "Flatpak + Flathub" ensure_flatpak
+    step "NewsFlash (RSS reader)" \
+        flatpak install -y --noninteractive flathub io.gitlab.news_flash.NewsFlash
 }
 
 section_browser() {

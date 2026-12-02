@@ -39,20 +39,36 @@ fi
 if grep -Fq '[gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Bottles, Heronite"' "$SCRIPT"; then
     fail 'gaming description must not mention Heronite'
 fi
+if grep -Fq 'com.usebottles.bottles' "$SCRIPT"; then
+    fail 'Bottles must be replaced by Faugus in the gaming stack'
+fi
+if grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]faugus([[:space:]]|$|")' "$SCRIPT" || grep -Fq 'section_faugus()' "$SCRIPT"; then
+    fail 'Faugus must not have its own optional section; it belongs in gaming'
+fi
+assert_contains "$SCRIPT" '[gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Faugus"'
+gaming_body=$(awk -v start="section_gaming() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'faugus-launcher' <<<"$gaming_body" || fail 'gaming section must install Faugus'
 assert_contains "$README" '| `heronite`'
 if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Heronite'; then
     fail 'README gaming row must not mention Heronite'
 fi
+if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Bottles'; then
+    fail 'README gaming row must not mention Bottles'
+fi
+if grep -Fq '| `faugus`' "$README"; then
+    fail 'README must not document a separate faugus section'
+fi
+assert_contains "$README" 'Faugus'
 assert_contains "$SCRIPT" 'Aura'
 
-# Wine is the console CLI, not a prerequisite for Bottles or Steam prefixes.
-assert_contains "$SCRIPT" '[wine]="Wine + winetricks CLI (not needed for Bottles, Steam, etc.)"'
-assert_contains "$SCRIPT" 'header "WINE — Wine + winetricks CLI (not needed for Bottles or Steam)"'
+# Wine is the console CLI, not a prerequisite for Faugus or Steam prefixes.
+assert_contains "$SCRIPT" '[wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"'
+assert_contains "$SCRIPT" 'header "WINE — Wine + winetricks CLI (not needed for Faugus or Steam)"'
 wine_body=$(awk -v start="section_wine() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
 grep -Fq 'This section is only for running Windows software from the console' <<<"$wine_body" ||
     fail 'wine section must state that it is the console CLI'
 assert_contains "$README" 'Wine + winetricks **CLI**'
-assert_contains "$README" 'Not needed for Bottles, Steam, etc.'
+assert_contains "$README" 'Not needed for Faugus, Steam, etc.'
 assert_contains "$SCRIPT" 'section_photos() {'
 assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic'
 assert_contains "$README" 'Heronite'
@@ -88,11 +104,12 @@ if grep -Fq 'Safe Disk Cleaner' "$SCRIPT" "$README"; then
     fail 'Safe Disk Cleaner is still out of scope'
 fi
 
-# Reading: PDF + EPUB in Foliate, with free offline narration from Fedora repos.
-assert_contains "$SCRIPT" '[reading]="Foliate — PDF/EPUB/MOBI/FB2/CBZ reader with free offline voice (native)"'
+# Reading: PDF + EPUB in Foliate, RSS in NewsFlash, free offline narration.
+assert_contains "$SCRIPT" '[reading]="Foliate PDF/e-book reader + NewsFlash RSS + free offline voice (native)"'
 assert_contains "$SCRIPT" 'dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng'
 assert_contains "$SCRIPT" 'systemctl --user enable --now speech-dispatcher.socket'
-assert_contains "$README" 'speech-dispatcher'
+assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.gitlab.news_flash.NewsFlash'
+assert_contains "$README" 'NewsFlash'
 assert_contains "$README" 'PDF/EPUB'
 
 # Mousam: verified Flathub weather app.

@@ -16,7 +16,7 @@ assert_not_contains() {
 # AnvilDroid is an opt-in catalog section in the Gaming picker step.
 assert_contains "$SCRIPT" 'section_anvildroid() {'
 assert_contains "$SCRIPT" '[anvildroid]="'
-assert_contains "$SCRIPT" '"gaming wine lutris heroic faugus aurora heronite fastclient fullsteam anvildroid"'
+assert_contains "$SCRIPT" '"gaming wine lutris heroic aurora heronite fastclient fullsteam anvildroid"'
 if grep -Eq '^DEFAULT_SECTIONS=.*anvildroid' "$SCRIPT"; then
     fail 'anvildroid must not be a default section'
 fi

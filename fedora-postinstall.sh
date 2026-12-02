@@ -21,7 +21,8 @@
 #
 # Optional sections (only with --with):
 #   legion      Lenovo Legion power modes (verifies native kernel support first)
-#   asus        asusctl + supergfxctl (ASUS laptops, asus-linux.org COPR)
+#   asus        asusctl + supergfxctl + keyboard backlight (ASUS laptops,
+#               asus-linux.org COPR)
 #   battery     charge threshold (default 80%) — vendor-neutral, detected at
 #               runtime from the power_supply sysfs class, so Lenovo/ASUS/
 #               ThinkPad/Huawei/Framework are all the same code path
@@ -585,7 +586,7 @@ declare -A SECTION_DESC=(
     [virt]="KVM/QEMU + virt-manager"
     [qol]="fonts, archives, monitors (+ Mission Center), Aura wallpapers, desktop extras"
     [legion]="Lenovo Legion power modes (native kernel check)"
-    [asus]="asusctl + supergfxctl (ASUS laptops)"
+    [asus]="asusctl + supergfxctl + keyboard backlight (ASUS laptops)"
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
@@ -2200,7 +2201,42 @@ section_asus() {
     step "Install asusctl + supergfxctl" dnf -y install asusctl supergfxctl
     step "Enable services" bash -c \
         'systemctl enable --now asusd 2>/dev/null; systemctl enable --now supergfxd 2>/dev/null || true'
+
+    # TUF/ROG keyboards expose the backlight as a plain LED class device. asusd
+    # restores the Aura *effect* at boot but never the brightness, and TUF
+    # firmware starts it at 0 (off) — so the keyboard stays dark until someone
+    # presses the brightness key, which looks exactly like this section doing
+    # nothing. Set it now and restore a sane level on every boot.
+    local led=/sys/class/leds/asus::kbd_backlight
+    if [[ -d "$led" ]]; then
+        local rule=/etc/udev/rules.d/99-asus-kbd-backlight.rules
+        if [[ -f "$rule" ]]; then
+            ok "Keeping existing keyboard backlight rule"
+        else
+            cat > "$rule" <<'ASUSKBD'
+# asusd restores the Aura effect but not the brightness, and the firmware boots
+# with the keyboard backlight off. Restore a usable level (2 = med). It is a
+# LED class device, so only asus::kbd_backlight is touched.
+# Change it live with: asusctl leds set <off|low|med|high>
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="asus::kbd_backlight", ATTR{brightness}="2"
+ASUSKBD
+            udevadm control --reload-rules 2>/dev/null || true
+            ok "Keyboard backlight will be on (med) after every boot"
+        fi
+
+        # asusctl keeps asusd's own config in sync; the sysfs write is the
+        # fallback for the odd boot where the daemon is not answering yet.
+        step "Turn the keyboard backlight on" bash -c \
+            'asusctl leds set med 2>/dev/null || echo 2 > /sys/class/leds/asus::kbd_backlight/brightness'
+        ok "Keyboard backlight: $(cat "$led/brightness" 2>/dev/null || echo '?')/$(cat "$led/max_brightness" 2>/dev/null || echo '?')"
+        ok "Change it live: asusctl leds set off|low|med|high"
+    else
+        warn "No asus::kbd_backlight LED on this machine: the firmware owns"
+        warn "keyboard lighting here, so there is nothing to configure."
+    fi
+
     ok "ROG Control Center: rog-control-center | GPU modes: supergfxctl -m <mode>"
+    ok "TUF effects: asusctl aura effect <static|breathe|rainbow-cycle|...>"
 }
 
 section_battery() {

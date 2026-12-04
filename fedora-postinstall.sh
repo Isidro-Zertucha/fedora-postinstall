@@ -35,6 +35,7 @@
 #   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
 #               OpenCode /cli-anything commands (uv tool, PyPI)
 #   agent-skills  nine curated Pocock skills for OpenCode 2, pinned by commit
+#   agent-guardrails  OpenCode AGENTS.md rules + a secret deny-list (opt-in)
 #   wine        Wine + winetricks CLI (not needed for Faugus, Steam, etc.)
 #   lutris      Lutris game launcher (Epic/GOG/emulators/install scripts)
 #   heroic      Heroic Games Launcher — GOG/Epic/Amazon libraries (Flatpak)
@@ -116,7 +117,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills agent-guardrails wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -595,6 +596,7 @@ declare -A SECTION_DESC=(
     [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, VS Code, DBeaver, Orca, OpenCode"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — opt-in, no plugin"
+    [agent-guardrails]="proportionality rules + secret deny-list for OpenCode"
     [virt]="KVM/QEMU + virt-manager"
     [qol]="fonts, archives, monitors (+ Mission Center), Aura wallpapers, desktop extras"
     [legion]="Lenovo Legion power modes (native kernel check)"
@@ -649,7 +651,7 @@ MENU_CATEGORY_NAMES=(
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
-    "dev distrobox cli-anything agent-skills"
+    "dev distrobox cli-anything agent-skills agent-guardrails"
     "gaming wine lutris heroic aurora heronite fastclient fullsteam anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
@@ -2113,6 +2115,183 @@ install_agent_skills() {
 }
 # --- end agent-skills -----------------------------------------------------
 
+# --- agent-guardrails helpers ---------------------------------------------
+# Enumerated, not broad wildcards: *secret* and *credentials* would block
+# legitimate code, tests and documentation. .env.example/.sample/.template stay
+# readable because the agent needs them to know which variables exist.
+AGENT_SECRET_GLOBS=(
+    ".env" ".env.local" ".env.production" ".env.staging" ".env.development"
+    "*.pem" "id_rsa*" "id_ed25519*"
+    ".ssh/*" ".aws/*" ".gnupg/*" ".kube/config" ".docker/config.json"
+    ".config/gh/*"
+)
+AGENT_PUBLIC_ENV=(".env.example" ".env.sample" ".env.template")
+
+agent_guardrails_agents_md() {
+    cat <<'AGENTSMD'
+# Agent guardrails
+
+## Proportionality
+
+Work inline by default. Size a task by how well it is understood, how risky it is,
+and whether it can be resumed from the diff alone. Never by file count or line count.
+A mechanical change that touches many files can still be inline.
+A small change to auth, payments, data schemas, or a public contract is high risk
+and gets full rigor.
+
+## Delegation needs a named reason
+
+Delegate a writer only for one of these:
+- real parallelism: two or more independent units with disjoint edit surfaces,
+  each several minutes of work;
+- context backstop: the parent session is close to its context limit;
+- independent verification of a high-risk change (see below).
+
+Without a named reason, work inline. Never delegate because of change size or cost.
+
+## Independent verification (high risk only)
+
+High risk means changes to database schemas or migrations, authentication or
+authorization, payments, or public API contracts. For these, before committing,
+run the `code-review` skill in a fresh context that has not seen the author's
+reasoning, and make it read the diff against the spec or request and look for
+edge cases.
+
+## Spec by reference
+
+When handing work to another agent, pass the spec by path, never paraphrased.
+If there is no spec document, pass the user's request verbatim.
+
+## Verification
+
+Before claiming work is complete, run the repository's verification commands
+and quote the output. Do not report success from memory.
+
+## Parallel work
+
+Use one `git worktree` per parallel writer. A worktree has no untracked files
+(`.env`, `node_modules`, `.venv`): run the project's install step in it
+(`uv sync`, `pnpm install`) and use a versioned `.env.test` with dummy values.
+Never copy a real `.env`.
+
+## Skills
+
+Model-invoked (use when the task fits): `tdd`, `diagnosing-bugs`, `code-review`,
+`domain-modeling`, `codebase-design`, `grilling`, `writing-for-agents`.
+User-invoked (suggest, do not run on your own): `grill-with-docs` before a
+non-trivial change, `handoff` when a session must continue elsewhere.
+
+## Scope
+
+Do not add abstractions, configuration, dependencies, or refactors the task
+did not ask for.
+AGENTSMD
+}
+
+# OpenCode 2's schema is `policies: [{action, resource, effect}]`, with the
+# resource written as `tool:glob`. Both the bare form and the `**/` form are
+# needed: in the glob engine `**/x` does not match a file at the root of the
+# search path (verified with a live read of .env vs config/.env). The ~/ form
+# covers tools that keep the tilde instead of resolving it.
+agent_guardrails_policies_json() {
+    local tool pattern path first=1
+    printf '{\n  "policies": ['
+    for tool in read edit; do
+        for pattern in "${AGENT_SECRET_GLOBS[@]}"; do
+            for path in "$pattern" "**/$pattern" "~/$pattern"; do
+                (( first )) || printf ','
+                printf '\n    {"action":"tool.use","resource":"%s:%s","effect":"deny"}' \
+                    "$tool" "$path"
+                first=0
+            done
+        done
+    done
+    for pattern in "${AGENT_PUBLIC_ENV[@]}"; do
+        for path in "$pattern" "**/$pattern" "~/$pattern"; do
+            (( first )) || printf ','
+            printf '\n    {"action":"tool.use","resource":"read:%s","effect":"allow"}' \
+                "$path"
+            first=0
+        done
+    done
+    printf '\n  ]\n}\n'
+}
+
+agent_file_has_policies() {
+    grep -Eq '"policies"[[:space:]]*:' "$1"
+}
+
+# Picks the one file OpenCode will merge without editing anything that already
+# exists. Matrix from the verified behaviour: both opencode.json and
+# opencode.jsonc are loaded and their policies are unioned.
+install_agent_guardrails() {
+    local cfg state group json jsonc target=""
+    local agents_md
+
+    cfg=$(agent_config_home) || return 1
+    state="$cfg/opencode/agent-guardrails"
+    group=$(id -gn "$REAL_USER") || return 1
+    json="$cfg/opencode/opencode.json"
+    jsonc="$cfg/opencode/opencode.jsonc"
+    agents_md="$cfg/opencode/AGENTS.md"
+
+    install -d -o "$REAL_USER" -g "$group" -m 0755 \
+        "$cfg/opencode" "$state" || return 1
+
+    if [[ ! -e "$agents_md" ]]; then
+        agent_guardrails_agents_md > "$agents_md" || return 1
+        chown "$REAL_USER:$group" "$agents_md"
+        chmod 0644 "$agents_md"
+        ok "AGENTS.md written to $agents_md"
+    else
+        agent_guardrails_agents_md > "$state/AGENTS.snippet.md" || return 1
+        chown "$REAL_USER:$group" "$state/AGENTS.snippet.md"
+        chmod 0644 "$state/AGENTS.snippet.md"
+        warn "AGENTS.md already exists — left untouched; snippet: $state/AGENTS.snippet.md"
+    fi
+
+    agent_guardrails_policies_json > "$state/opencode.policies.snippet.json" || return 1
+    chown "$REAL_USER:$group" "$state/opencode.policies.snippet.json"
+    chmod 0644 "$state/opencode.policies.snippet.json"
+
+    if [[ -f "$json" && -f "$jsonc" ]]; then
+        warn "Both opencode.json and opencode.jsonc exist — not editing either."
+        warn "Policies snippet: $state/opencode.policies.snippet.json"
+    elif [[ -f "$json" ]]; then
+        if ! python3 -m json.tool "$json" >/dev/null 2>&1; then
+            warn "opencode.json is not valid JSON — not touching it."
+            warn "Policies snippet: $state/opencode.policies.snippet.json"
+        elif agent_file_has_policies "$json"; then
+            warn "opencode.json already has policies — not touching it."
+            warn "Policies snippet: $state/opencode.policies.snippet.json"
+        else
+            target="$jsonc"
+        fi
+    elif [[ -f "$jsonc" ]]; then
+        if agent_file_has_policies "$jsonc"; then
+            warn "opencode.jsonc already has policies — not touching it."
+            warn "Policies snippet: $state/opencode.policies.snippet.json"
+        else
+            target="$json"
+        fi
+    else
+        target="$json"
+    fi
+
+    if [[ -n "$target" ]]; then
+        agent_guardrails_policies_json > "$target" || return 1
+        if ! python3 -m json.tool "$target" >/dev/null 2>&1; then
+            rm -f "$target"
+            err "Generated $target did not validate; removed it"
+            return 1
+        fi
+        chown "$REAL_USER:$group" "$target"
+        chmod 0644 "$target"
+        ok "Secret deny-list written to $target"
+    fi
+}
+# --- end agent-guardrails -------------------------------------------------
+
 section_agent-skills() {
     header "AGENT-SKILLS — nine curated Pocock skills for OpenCode 2 (opt-in)"
 
@@ -2140,6 +2319,37 @@ section_agent-skills() {
     else
         err "FAILED: agent-skills (see $LOG_FILE)"
         FAILED_STEPS+=("agent-skills ($POCOCK_SKILLS_VERSION)")
+    fi
+}
+
+section_agent-guardrails() {
+    header "AGENT-GUARDRAILS — OpenCode AGENTS.md rules + secret deny-list (opt-in)"
+
+    local major
+    major=$(opencode_major_version)
+    if [[ -z "$major" ]] || (( major < 2 )); then
+        warn "OpenCode 2 not found — skipping agent-guardrails (install it with --with dev)"
+        return
+    fi
+    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping agent-guardrails"
+        FAILED_STEPS+=("agent-guardrails (no home directory for $REAL_USER)")
+        return
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        err "agent-guardrails needs python3 to validate the generated JSON"
+        FAILED_STEPS+=("agent-guardrails (python3 missing)")
+        return
+    fi
+
+    log "Write AGENTS.md rules and the secret deny-list"
+    if install_agent_guardrails; then
+        ok "Guardrails in $(agent_config_home)/opencode"
+        warn "The deny-list reduces accidental reads of read/edit; bash, grep and"
+        warn "glob can bypass it. It is not a security boundary."
+    else
+        err "FAILED: agent-guardrails (see $LOG_FILE)"
+        FAILED_STEPS+=("agent-guardrails")
     fi
 }
 

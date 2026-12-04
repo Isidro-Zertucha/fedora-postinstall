@@ -64,6 +64,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 | `dev`        | git/gh/build tools, **Podman-as-Docker** (docker CLI alias, **Docker Compose v2** de referencia contra el socket Docker-API rootless — build de imágenes con `podman build` + `up --no-build`) + **Podman Desktop** (GUI), nvm (Node LTS), uv (Python), VS Code, the Go toolchain, and **DBeaver Community** (database IDE, via Flathub), and **Orca** (Stably's Agent Development Environment — run coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`). Orca is installed from the latest `.rpm` on GitHub Releases — no vendor repository. Plus **OpenCode 2** (terminal AI coding agent, installed per-user via the official installer into `~/.opencode/bin` and wired into the shell rc) |
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
 | `agent-skills` | Nine curated **Pocock** skills (TDD, debugging, review, domain modelling, grilling, handoff, writing for agents) for OpenCode 2, pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
+| `agent-guardrails` | An OpenCode `AGENTS.md` with proportionality, delegation and verification rules, plus a **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits an existing `AGENTS.md` or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
 | `lutris`     | Lutris launcher (Epic / GOG / emulators / community install scripts) |
 | `heroic`     | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. Overlaps `lutris`: Heroic is store-first, Lutris is the full platform |
@@ -154,6 +155,45 @@ request) and duplicates TDD/review with its own skills. `gentle-ai` is a framewo
 set of TDD/debug/review skills and a different licence; ECC is a much larger bundle. This section
 takes one curated set from one MIT source, so there is exactly one owner per capability. None of
 the three is installed by any section.
+
+### Agent guardrails (optional `agent-guardrails` section)
+
+Writes two things for OpenCode 2:
+
+1. `~/.config/opencode/AGENTS.md` (or `$XDG_CONFIG_HOME/opencode/AGENTS.md`) with the rules the
+   agent should follow: work inline by default; size a task by understanding and risk, never by
+   file count; delegate a writer only for real parallelism, a context backstop, or independent
+   verification of a high-risk change; use one `git worktree` per parallel writer; pass a spec by
+   path; and quote the repository's verification output before claiming success.
+2. A **deny-list** in `opencode.json` (or `opencode.jsonc`) for the `read` and `edit` tools:
+   `.env`, `.env.local`, `.env.production`, `.env.staging`, `.env.development`, `*.pem`,
+   `id_rsa*`, `id_ed25519*`, `.ssh/*`, `.aws/*`, `.gnupg/*`, `.kube/config`,
+   `.docker/config.json` and `.config/gh/*`. `.env.example`, `.env.sample` and `.env.template`
+   stay readable. Each pattern is listed for the root, nested and `~/` forms; there are no broad
+   `*secret*`/`*credentials*` rules and no `shell` denies, which would break legitimate commands.
+
+**This is not a security boundary.** It reduces accidental reads through the `read` and `edit`
+tools. `bash` (`cat .env`), `grep` and `glob` bypass it, and a prompt-injected agent can choose
+any of them. Real isolation means running the agent where it cannot see `~/.ssh` or `~/.aws` —
+for example a container with explicit mounts. A default Distrobox shares `$HOME` with the host,
+so it is **not** a boundary unless you give it its own home and mount only the work tree.
+
+The section never edits an existing file. If `AGENTS.md` already exists it writes
+`agent-guardrails/AGENTS.snippet.md` and leaves yours alone. For configuration it follows this
+matrix, using the fact that OpenCode 2 loads and unions both `opencode.json` and `opencode.jsonc`:
+
+| State | Action |
+|---|---|
+| neither file | create `opencode.json` |
+| only `opencode.jsonc`, no policies | create `opencode.json` |
+| only `opencode.json`, valid, no policies | create `opencode.jsonc` |
+| existing policies | no edit; write `agent-guardrails/opencode.policies.snippet.json` |
+| `opencode.json` invalid | no edit; write the snippet and warn |
+| both files exist | no edit; write the snippet and warn |
+
+The generated file is validated with `python3 -m json.tool`; an invalid result is removed instead
+of left behind. To uninstall, delete the `AGENTS.md` rules you want to drop and the
+`agent-guardrails/` directory, and remove the `policies` block from the config file.
 
 ### VPNs (optional `tailscale` and `protonvpn` sections)
 

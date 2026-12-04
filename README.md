@@ -144,6 +144,10 @@ Installs curated skills from [mattpocock/skills](https://github.com/mattpocock/s
 | `extras` (15) | `core` plus `pr`, `research`, `prototype`, `retro`, `improve-codebase-architecture`, `wait-what` |
 | `full` (18) | `extras` plus `to-questionnaire`, `wizard`, `grill-me` |
 
+Installing a higher profile keeps the lower-profile skills already on disk; running with a lower
+profile later does not delete anything, because the section never removes a directory it did not
+just create. Uninstall deliberately (the manifest lists what is installed).
+
 OpenCode 2 lists a skill to the model through its `description` unless the upstream frontmatter
 sets `disable-model-invocation: true`. Those user-invoked skills stay available but the agent
 must not trigger them by itself. In this pin the classification is:

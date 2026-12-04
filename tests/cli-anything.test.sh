@@ -25,7 +25,7 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*cli-anything' "$SCRIPT"; then
     fail 'cli-anything must not be a default section'
 fi
-assert_contains "$SCRIPT" '"dev distrobox cli-anything agent-skills agent-guardrails engram"'
+assert_contains "$SCRIPT" '"dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"'
 assert_contains "$SCRIPT" '[cli-anything]="CLI-Hub'
 
 # CLI-Hub is a per-user uv tool: no system Python packages, no root runtime.

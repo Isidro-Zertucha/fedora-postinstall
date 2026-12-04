@@ -17,7 +17,7 @@ assert_contains "$SCRIPT" 'ENGRAM_VERSION="v3.7.2"'
 assert_contains "$SCRIPT" 'ENGRAM_SHA256_AMD64="8db9d5db1c1574b8b830aac4ffbe86c024014aed6b9a3f0406ac3361a152cdf0"'
 assert_contains "$SCRIPT" 'ENGRAM_SHA256_ARM64="cdbbcb68d3e842d3e52e27edccef55e6fe98ce3cdbc90cd79894323b029efb50"'
 assert_contains "$SCRIPT" '[engram]="persistent memory for OpenCode'
-assert_contains "$SCRIPT" '"dev distrobox cli-anything agent-skills agent-guardrails engram"'
+assert_contains "$SCRIPT" '"dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]engram([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'engram must be an optional section'
 fi

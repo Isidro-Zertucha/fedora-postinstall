@@ -35,6 +35,7 @@
 #   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
 #               OpenCode /cli-anything commands (uv tool, PyPI)
 #   agent-skills  curated Pocock skills (core/extras/full profiles) for OpenCode 2
+#   agent-pipeline  spec → tickets → implement, sequentially in one workspace
 #   agent-guardrails  OpenCode AGENTS.md rules + a secret deny-list (opt-in)
 #   engram      Engram persistent memory for OpenCode (binary + plugin + MCP)
 #   wine        Wine + winetricks CLI (not needed for Faugus, Steam, etc.)
@@ -118,7 +119,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -141,13 +142,8 @@ POCOCK_SKILLS_VERSION="v1.3.2"
 POCOCK_SKILLS_COMMIT="d1478fcb140db0b93c0c8df17bcfd311844749d0"
 # Profile installed by `agent-skills`: core (the default), extras (core plus the
 # six opt-in extras) or full (extras plus the three safe optional skills). The
-# `pipeline` profile exists too, but only the gated, unregistered
-# agent-pipeline section may request it.
+# independent agent-pipeline section installs the `pipeline` profile instead.
 AGENT_SKILLS_PROFILE="core"
-# Deliberate gate. Leave "no" until a running OpenCode 2 server can put each
-# background implementer subagent in its own worktree. The verifying probe and
-# test are kept ready; see `agent_pipeline_missing_capability`.
-AGENT_PIPELINE_ENABLED="no"
 ENGRAM_VERSION="v3.7.2"
 ENGRAM_SHA256_AMD64="8db9d5db1c1574b8b830aac4ffbe86c024014aed6b9a3f0406ac3361a152cdf0"
 ENGRAM_SHA256_ARM64="cdbbcb68d3e842d3e52e27edccef55e6fe98ce3cdbc90cd79894323b029efb50"
@@ -606,6 +602,7 @@ declare -A SECTION_DESC=(
     [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, VS Code, DBeaver, Orca, OpenCode"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
+    [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
     [agent-guardrails]="proportionality rules + secret deny-list for OpenCode"
     [engram]="persistent memory for OpenCode (SQLite + MCP)"
     [virt]="KVM/QEMU + virt-manager"
@@ -662,7 +659,7 @@ MENU_CATEGORY_NAMES=(
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
-    "dev distrobox cli-anything agent-skills agent-guardrails engram"
+    "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "gaming wine lutris heroic aurora heronite fastclient fullsteam anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
@@ -704,7 +701,7 @@ USAGE
     done
     printf '\nOptional sections (only with --with):\n'
     for s in "${OPTIONAL_SECTIONS[@]}"; do
-        printf '  %-11s %s\n' "$s" "${SECTION_DESC[$s]:-}"
+        printf '  %-16s %s\n' "$s" "${SECTION_DESC[$s]:-}"
     done
     cat <<USAGE
 
@@ -1933,15 +1930,17 @@ section_cli-anything() {
 # installed alongside these, so two skills cannot fight over the same trigger.
 # Selection is cumulative so every profile is self-contained: extras already
 # contains core, full contains extras, and pipeline contains core. The pipeline
-# list is deliberately separate from the public profiles.
+# list is deliberately separate from the public profiles. `implement-spec` is
+# excluded from it: it requires one worktree per implementer subagent, and
+# OpenCode 2 creates child sessions at the parent's location (the session
+# `location` is ignored when `parentID` is set, and the subagent tool has no
+# worktree input). `implement` and the spec/ticket skills work in one checkout.
 AGENT_SKILLS_CORE=(grilling grill-with-docs domain-modeling codebase-design tdd \
                    diagnosing-bugs code-review handoff writing-for-agents)
 AGENT_SKILLS_EXTRAS=(pr research prototype retro improve-codebase-architecture \
                      wait-what)
 AGENT_SKILLS_OPTIONAL=(to-questionnaire wizard grill-me)
-AGENT_SKILLS_PIPELINE=(to-spec to-tickets implement implement-spec \
-                       setup-matt-pocock-skills)
-AGENT_SKILL_PROFILES=(core extras full)
+AGENT_SKILLS_PIPELINE=(to-spec to-tickets implement setup-matt-pocock-skills)
 declare -A AGENT_SKILL_PATHS=(
     [grilling]="skills/productivity/grilling"
     [grill-with-docs]="skills/engineering/grill-with-docs"
@@ -1964,7 +1963,6 @@ declare -A AGENT_SKILL_PATHS=(
     [to-spec]="skills/engineering/to-spec"
     [to-tickets]="skills/engineering/to-tickets"
     [implement]="skills/engineering/implement"
-    [implement-spec]="skills/engineering/implement-spec"
     [setup-matt-pocock-skills]="skills/engineering/setup-matt-pocock-skills"
 )
 
@@ -2173,41 +2171,6 @@ install_agent_skills() {
     ok "Installed ${#missing[@]} skill(s) into $dest (profile: $profile)"
 }
 
-# The pipeline skills assume background implementer subagents, each in its own
-# worktree on its own branch. OpenCode 2 exposes the primitives separately
-# (POST /api/session with parentID, POST /api/worktree, and
-# POST /api/session/{id}/move) but no API binds one worktree to one child
-# automatically. This probe asks a live server, so enabling the section is a
-# measurement, not a guess. Re-run it after an upstream release.
-agent_pipeline_missing_capability() {
-    local bin spec
-    bin=$(opencode_bin) || { printf '%s\n' "OpenCode 2 binary not found"; return 1; }
-    [[ -n "$bin" ]] || { printf '%s\n' "OpenCode 2 binary not found"; return 1; }
-    command -v python3 >/dev/null 2>&1 || {
-        printf '%s\n' "python3 (needed to inspect the OpenAPI schema)"; return 1; }
-    spec=$("$bin" api get /openapi.json 2>/dev/null) || {
-        printf '%s\n' "OpenCode API is not reachable"; return 1; }
-    printf '%s' "$spec" | python3 -c '
-import json, sys
-try:
-    spec = json.load(sys.stdin)
-except Exception:
-    print("OpenCode API returned invalid OpenAPI JSON")
-    raise SystemExit(1)
-op = spec.get("paths", {}).get("/api/session", {}).get("post", {})
-schema = (op.get("requestBody", {}).get("content", {})
-          .get("application/json", {}).get("schema", {}))
-props = schema.get("properties", {}) if isinstance(schema, dict) else {}
-if "parentID" not in props:
-    print("background subagents (POST /api/session with parentID)")
-elif "worktree" not in props:
-    print("one worktree per subagent (POST /api/session has no worktree input)")
-'
-}
-
-agent_pipeline_supported() {
-    [[ -z "$(agent_pipeline_missing_capability)" ]]
-}
 # --- end agent-skills -----------------------------------------------------
 
 # --- agent-guardrails helpers ---------------------------------------------
@@ -2284,7 +2247,8 @@ User-invoked (suggest, do not run on your own):
   `wait-what`.
 - optional (only if installed): `to-questionnaire`, `grill-me`.
 - pipeline (only if installed): `to-spec`, `to-tickets`, `implement`,
-  `implement-spec`, `setup-matt-pocock-skills`.
+  `setup-matt-pocock-skills`. Run `implement` on one ticket at a time in the
+  current checkout; do not invent per-ticket worktrees.
 
 Never suggest or invoke a skill that is not installed; the profiles above are
 cumulative, so extras already contains core and full contains extras.
@@ -2586,30 +2550,16 @@ section_agent-skills() {
     fi
 }
 
-# Deliberately NOT in OPTIONAL_SECTIONS: no --with value can reach it. This is
-# an independent section because the pipeline skills change how the agent
-# writes code, not just what it can look up. Enable it only after the probe
-# below and an explicit human confirmation; when that happens, flip
-# AGENT_PIPELINE_ENABLED and add "agent-pipeline" to OPTIONAL_SECTIONS.
+# The pipeline runs in one workspace on purpose. OpenCode 2 creates a child
+# session at the parent's location and ignores `location` when `parentID` is
+# set, so it cannot give each implementer subagent its own worktree. `to-spec`,
+# `to-tickets` and `implement` do not need that isolation: they work on the
+# current checkout and the frontier is implemented one ticket at a time.
+# `implement-spec` is therefore not in the profile.
 section_agent-pipeline() {
-    header "AGENT-PIPELINE — spec → tickets → implement (gated, opt-in)"
+    header "AGENT-PIPELINE — spec → tickets → implement in one workspace (opt-in)"
 
-    if [[ "$AGENT_PIPELINE_ENABLED" != "yes" ]]; then
-        warn "agent-pipeline stays disabled: $(agent_pipeline_missing_capability)"
-        warn "OpenCode 2 has background subagents and worktree move, but no automatic"
-        warn "one worktree per subagent. Confirm the workflow first, then set"
-        warn "AGENT_PIPELINE_ENABLED=\"yes\" and add agent-pipeline to OPTIONAL_SECTIONS."
-        return
-    fi
-
-    local major missing skills
-    missing=$(agent_pipeline_missing_capability)
-    if [[ -n "$missing" ]]; then
-        err "agent-pipeline capability check still failing: $missing"
-        FAILED_STEPS+=("agent-pipeline ($missing)")
-        return
-    fi
-
+    local major skills
     major=$(opencode_major_version)
     if [[ -z "$major" ]] || (( major < 2 )); then
         warn "OpenCode 2 not found — skipping agent-pipeline (install it with --with dev)"
@@ -2630,7 +2580,9 @@ section_agent-pipeline() {
     if install_agent_skills pipeline; then
         skills=$(agent_skills_profile_list pipeline | paste -sd ' ')
         ok "Skills (pipeline): $skills"
-        ok "Update manually: bump POCOCK_SKILLS_VERSION/COMMIT and re-run this section."
+        ok "Run the frontier one ticket at a time in the current checkout; no per-ticket worktrees."
+        ok "implement-spec is not installed: OpenCode 2 has no per-subagent worktree placement."
+        ok "Free models have daily caps; a full spec → tickets → implement run needs headroom."
     else
         err "FAILED: agent-pipeline (see $LOG_FILE)"
         FAILED_STEPS+=("agent-pipeline ($POCOCK_SKILLS_VERSION)")

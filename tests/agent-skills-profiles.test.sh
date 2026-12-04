@@ -17,8 +17,7 @@ bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 assert_contains "$SCRIPT" 'AGENT_SKILLS_CORE=(grilling grill-with-docs domain-modeling codebase-design tdd \'
 assert_contains "$SCRIPT" 'AGENT_SKILLS_EXTRAS=(pr research prototype retro improve-codebase-architecture \'
 assert_contains "$SCRIPT" 'AGENT_SKILLS_OPTIONAL=(to-questionnaire wizard grill-me)'
-assert_contains "$SCRIPT" 'AGENT_SKILLS_PIPELINE=(to-spec to-tickets implement implement-spec \'
-assert_contains "$SCRIPT" 'AGENT_SKILL_PROFILES=(core extras full)'
+assert_contains "$SCRIPT" 'AGENT_SKILLS_PIPELINE=(to-spec to-tickets implement setup-matt-pocock-skills)'
 assert_contains "$README" '| `agent-skills`'
 
 tmp=$(mktemp -d)
@@ -60,14 +59,17 @@ profile_sorted() { agent_skills_profile_list "$1" | LC_ALL=C sort | paste -sd ' 
 core="grilling grill-with-docs domain-modeling codebase-design tdd diagnosing-bugs code-review handoff writing-for-agents"
 extras="pr research prototype retro improve-codebase-architecture wait-what"
 optional="to-questionnaire wizard grill-me"
-pipeline="to-spec to-tickets implement implement-spec setup-matt-pocock-skills"
+pipeline="to-spec to-tickets implement setup-matt-pocock-skills"
 
 [[ "$(profile_names core)" == "$core" ]] || fail 'core profile membership changed'
 [[ "$(profile_names extras)" == "$core $extras" ]] || fail 'extras must contain core plus the six extras'
 [[ "$(profile_names full)" == "$core $extras $optional" ]] ||
     fail 'full must contain core, extras and the three optional skills'
 [[ "$(profile_names pipeline)" == "$core $pipeline" ]] ||
-    fail 'pipeline must contain core plus the five pipeline skills'
+    fail 'pipeline must contain core plus the four single-workspace pipeline skills'
+if agent_skills_profile_list pipeline | grep -Fxq implement-spec; then
+    fail 'pipeline must not install implement-spec: OpenCode 2 has no per-subagent worktree'
+fi
 if agent_skills_profile_list nope >/dev/null 2>&1; then
     fail 'an unknown profile must fail'
 fi
@@ -230,11 +232,8 @@ extras:improve-codebase-architecture:domain-modeling
 full:grill-me:grilling
 pipeline:implement:tdd
 pipeline:implement:code-review
-pipeline:implement-spec:tdd
-pipeline:implement-spec:code-review
 pipeline:to-spec:setup-matt-pocock-skills
 pipeline:to-tickets:setup-matt-pocock-skills
-pipeline:implement-spec:setup-matt-pocock-skills
 REFS
 
 echo 'PASS: agent-skills profiles install cumulative sets with their auxiliary files'

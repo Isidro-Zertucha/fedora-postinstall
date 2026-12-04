@@ -64,6 +64,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 | `dev`        | git/gh/build tools, **Podman-as-Docker** (docker CLI alias, **Docker Compose v2** de referencia contra el socket Docker-API rootless — build de imágenes con `podman build` + `up --no-build`) + **Podman Desktop** (GUI), nvm (Node LTS), uv (Python), VS Code, the Go toolchain, and **DBeaver Community** (database IDE, via Flathub), and **Orca** (Stably's Agent Development Environment — run coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`). Orca is installed from the latest `.rpm` on GitHub Releases — no vendor repository. Plus **OpenCode 2** (terminal AI coding agent, installed per-user via the official installer into `~/.opencode/bin` and wired into the shell rc) |
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
 | `agent-skills` | Curated **Pocock** skills for OpenCode 2 — **core** (9), **extras** (15) or **full** (18) — pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
+| `agent-pipeline` | The Pocock **spec → tickets → implement** workflow (`to-spec`, `to-tickets`, `implement`, `setup-matt-pocock-skills`) on top of `core`. Opt-in and single-workspace: one ticket at a time in the current checkout, no per-ticket worktrees. See [Pipeline](#pipeline-optional-agent-pipeline-section) |
 | `agent-guardrails` | An OpenCode `AGENTS.md` with proportionality, delegation and verification rules, plus a **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits an existing `AGENTS.md` or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
 | `engram` | **Engram**, persistent local memory for OpenCode 2: a pinned, SHA-256-verified binary plus the upstream plugin and MCP server. Data stays in `~/.engram/engram.db`; opt-in and never installed without OpenCode 2. See [Engram](#engram-optional-engram-section) |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
@@ -161,7 +162,7 @@ must not trigger them by itself. In this pin the classification is:
 The complete skill directories are copied, auxiliary files included, because the skills read
 each other: `tdd` builds on `codebase-design`; `grill-with-docs` builds on `grilling` and
 `domain-modeling`; `retro` uses `writing-for-agents`; `improve-codebase-architecture` needs
-`codebase-design`, `grilling` and `domain-modeling`; `implement` and `implement-spec` use `tdd`
+`codebase-design`, `grilling` and `domain-modeling`; `implement` uses `tdd`
 and `code-review`; `grill-me` uses `grilling`; and the pipeline skills call
 `/setup-matt-pocock-skills`. Every target is in a lower or equal profile, so a cumulative profile
 never leaves a dangling reference. `pr` also ships its `CREDITS.md`, `prototype` its `LOGIC.md`
@@ -186,11 +187,11 @@ sets `disable-model-invocation: true`:
 | `core` | 9 | 7 | 339 | 299 | 344 | 303 |
 | `extras` | 15 | 10 | 477 | 390 | 483 | 394 |
 | `full` | 18 | 11 | 560 | 446 | 569 | 452 |
-| `pipeline` (gated) | 14 | 7 | 480 | 299 | 486 | 303 |
+| `pipeline` | 13 | 7 | 465 | 299 | 471 | 303 |
 
 For comparison, the whole pinned repository (38 skills, 15 model-invoked) measures 1138/637
 tokens (o200k, all/model-visible). The `pipeline` profile adds no model-visible tokens because
-all five of its skills are user-invoked.
+all four of its pipeline skills are user-invoked.
 
 **What is deliberately not included.** `ask-matt` is a router that points at the complete
 upstream set, including `triage`, `teach` and `wayfinder`; shipping it without those would leave
@@ -203,20 +204,32 @@ delete the affected skill directory, and re-run the section. Re-running with the
 no-op. To uninstall, remove the installed skill directories and
 `~/.config/opencode/agent-skills/`; the manifest lists them.
 
-#### Pipeline (gated, not an `--with` section)
+#### Pipeline (optional `agent-pipeline` section)
 
-`to-spec`, `to-tickets`, `implement`, `implement-spec` and `setup-matt-pocock-skills` form a
-separate `pipeline` profile. They are **not enabled**: the workflow assumes the agent can spawn
-background implementer subagents with one worktree each, and OpenCode 2 exposes background child
-sessions, worktree creation and session move as separate primitives without binding one worktree
-to each child. The section is therefore not registered in `OPTIONAL_SECTIONS`, so no `--with`
-value can select it, and `AGENT_PIPELINE_ENABLED` is `"no"`.
+`to-spec`, `to-tickets`, `implement` and `setup-matt-pocock-skills` form the `pipeline` profile,
+which also installs `core` (13 skills total). Select it with `--with agent-pipeline` or in the
+picker; it is not part of the defaults. `/to-spec` turns the current conversation into a spec,
+`/to-tickets` cuts it into tracer-bullet tickets with blocking edges, and `/implement` resolves
+one ticket at a time. Run each frontier ticket in order, in the current checkout, and commit
+there; there is no automatic spec-to-merge loop.
 
-Before enabling it, verify with a live OpenCode 2 server that a background child session can be
-created with its own worktree. Then set `AGENT_PIPELINE_ENABLED="yes"`, add `agent-pipeline` to
-`OPTIONAL_SECTIONS`, and re-run; the section's `agent_pipeline_missing_capability` probe reads
-`/openapi.json` and refuses to install if the `POST /api/session` schema still has no `worktree`
-input. `tests/agent-pipeline-support.test.sh` keeps that gate verifiable in the meantime.
+**Why `implement-spec` is not installed.** Upstream `implement-spec` requires every implementer
+subagent to run in **its own worktree on its own branch**, then merge each one into an integration
+branch. OpenCode 2 cannot place a child session in a separate worktree: `POST /api/session`
+creates a child "at the parent's location" and its `location` field is "ignored when `parentID`
+is set", while the `subagent` tool has no worktree input. Worktrees and session moves exist, and
+moving a session moves its subagents, but that puts parent and children in the **same** worktree,
+not one each. The supported model is therefore one workspace and sequential tickets; installing
+`implement-spec` would ship instructions the runtime cannot follow.
+
+This is why there is no capability probe or `AGENT_PIPELINE_ENABLED` gate any more: the old probe
+looked for a `worktree` input on `POST /api/session`, which the API design rules out for child
+sessions, so it could never have opened.
+
+The free tier is not blocked by a missing OpenCode feature: background subagents, worktrees and
+session moves are client capabilities. Free models are temporary, OpenCode-client-only and
+subject to daily request caps, so a full spec → tickets → implement run is impractical without a
+paid model or your own key.
 
 **Why not Superpowers / Gentle-AI / ECC.** [Superpowers](https://github.com/obra/superpowers) is
 a plugin that injects a mandatory workflow into every request (around 1,300–1,500 tokens per

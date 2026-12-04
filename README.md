@@ -63,6 +63,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 | `distrobox`  | Containerized dev environments (Podman-backed) + DistroShelf GUI |
 | `dev`        | git/gh/build tools, **Podman-as-Docker** (docker CLI alias, **Docker Compose v2** de referencia contra el socket Docker-API rootless — build de imágenes con `podman build` + `up --no-build`) + **Podman Desktop** (GUI), nvm (Node LTS), uv (Python), VS Code, the Go toolchain, and **DBeaver Community** (database IDE, via Flathub), and **Orca** (Stably's Agent Development Environment — run coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`). Orca is installed from the latest `.rpm` on GitHub Releases — no vendor repository. Plus **OpenCode 2** (terminal AI coding agent, installed per-user via the official installer into `~/.opencode/bin` and wired into the shell rc) |
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
+| `agent-skills` | Nine curated **Pocock** skills (TDD, debugging, review, domain modelling, grilling, handoff, writing for agents) for OpenCode 2, pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
 | `lutris`     | Lutris launcher (Epic / GOG / emulators / community install scripts) |
 | `heroic`     | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. Overlaps `lutris`: Heroic is store-first, Lutris is the full platform |
@@ -126,6 +127,33 @@ older builds), adding `/cli-anything`,
 `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and
 `/cli-anything-list`. The commands are plain Markdown, so removing those files removes the
 commands. Update the package with `uv tool upgrade cli-anything-hub`.
+
+### Agent skills (optional `agent-skills` section)
+
+Installs nine skills from [mattpocock/skills](https://github.com/mattpocock/skills), pinned to
+`v1.3.2` (`d1478fcb140db0b93c0c8df17bcfd311844749d0`), into `~/.config/opencode/skills/` (or
+`$XDG_CONFIG_HOME/opencode/skills`):
+
+`grilling`, `grill-with-docs`, `domain-modeling`, `codebase-design`, `tdd`, `diagnosing-bugs`,
+`code-review`, `handoff`, `writing-for-agents`.
+
+OpenCode 2 loads them by description; there is nothing to invoke by hand. The complete skill
+directories are copied, auxiliary files included, because `tdd` builds on `codebase-design` and
+`grill-with-docs` builds on `grilling` and `domain-modeling`. An existing directory is never
+overwritten, and a locally edited skill is reported and left alone.
+`~/.config/opencode/agent-skills/manifest.json` records the tag, the commit and a SHA-256 per
+file; `installed/<skill>` records where each one came from.
+
+**Update is manual and deliberate.** Change `POCOCK_SKILLS_VERSION` and `POCOCK_SKILLS_COMMIT`,
+delete the affected skill directory, and re-run the section. Re-running with the same pin is a
+no-op. To uninstall, remove the nine directories and `~/.config/opencode/agent-skills/`.
+
+**Why not Superpowers / Gentle-AI / ECC.** [Superpowers](https://github.com/obra/superpowers) is
+a plugin that injects a mandatory workflow into every request (around 1,300–1,500 tokens per
+request) and duplicates TDD/review with its own skills. `gentle-ai` is a framework with a second
+set of TDD/debug/review skills and a different licence; ECC is a much larger bundle. This section
+takes one curated set from one MIT source, so there is exactly one owner per capability. None of
+the three is installed by any section.
 
 ### VPNs (optional `tailscale` and `protonvpn` sections)
 

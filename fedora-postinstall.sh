@@ -34,6 +34,7 @@
 #               DBeaver Community, Orca (Agent Development Environment), OpenCode
 #   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
 #               OpenCode /cli-anything commands (uv tool, PyPI)
+#   agent-skills  nine curated Pocock skills for OpenCode 2, pinned by commit
 #   wine        Wine + winetricks CLI (not needed for Faugus, Steam, etc.)
 #   lutris      Lutris game launcher (Epic/GOG/emulators/install scripts)
 #   heroic      Heroic Games Launcher — GOG/Epic/Amazon libraries (Flatpak)
@@ -115,7 +116,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -132,6 +133,13 @@ WITH_SECTIONS=""
 FAILED_STEPS=()
 REBOOT_BLOCKED=""        # set ONLY by failures that make rebooting unsafe (NVIDIA module/signing)
 NVM_VERSION="v0.40.3"    # bump when nvm releases; check github.com/nvm-sh/nvm
+# Agent-section pins. Update deliberately, then re-run the section: these are
+# not "latest" lookups, so a release cannot change what an install receives.
+POCOCK_SKILLS_VERSION="v1.3.2"
+POCOCK_SKILLS_COMMIT="d1478fcb140db0b93c0c8df17bcfd311844749d0"
+ENGRAM_VERSION="v3.7.2"
+ENGRAM_SHA256_AMD64="8db9d5db1c1574b8b830aac4ffbe86c024014aed6b9a3f0406ac3361a152cdf0"
+ENGRAM_SHA256_ARM64="cdbbcb68d3e842d3e52e27edccef55e6fe98ce3cdbc90cd79894323b029efb50"
 PARALLEL_DL=""           # "" = auto-detect from network probe; or forced via --parallel N
 DNS_PROVIDER="quad9"     # --dns: quad9 (default) | cloudflare; used by the privacy section
 DNS_PROVIDER_SET=""      # "yes" when --dns was passed, to warn if privacy is not enabled
@@ -586,6 +594,7 @@ declare -A SECTION_DESC=(
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
     [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, VS Code, DBeaver, Orca, OpenCode"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
+    [agent-skills]="curated TDD/debug/review/doc skills — opt-in, no plugin"
     [virt]="KVM/QEMU + virt-manager"
     [qol]="fonts, archives, monitors (+ Mission Center), Aura wallpapers, desktop extras"
     [legion]="Lenovo Legion power modes (native kernel check)"
@@ -640,7 +649,7 @@ MENU_CATEGORY_NAMES=(
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
-    "dev distrobox cli-anything"
+    "dev distrobox cli-anything agent-skills"
     "gaming wine lutris heroic aurora heronite fastclient fullsteam anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
@@ -1902,6 +1911,236 @@ section_cli-anything() {
     ok "Browse: cli-hub list | search: cli-hub search <query> | install: cli-hub install <name>"
     ok "Each CLI wraps a real app, so install that app too (GIMP, Blender, LibreOffice…)."
     ok "Update the hub with: uv tool upgrade cli-anything-hub"
+}
+
+# --- agent-skills helpers -------------------------------------------------
+# One owner per capability: Pocock covers TDD, debugging, review, domain
+# modelling and handoff. superpowers is documented as an alternative, never
+# installed alongside these, so two skills cannot fight over the same trigger.
+AGENT_SKILLS=(grilling grill-with-docs domain-modeling codebase-design tdd \
+              diagnosing-bugs code-review handoff writing-for-agents)
+declare -A AGENT_SKILL_PATHS=(
+    [grilling]="skills/productivity/grilling"
+    [grill-with-docs]="skills/engineering/grill-with-docs"
+    [domain-modeling]="skills/engineering/domain-modeling"
+    [codebase-design]="skills/engineering/codebase-design"
+    [tdd]="skills/engineering/tdd"
+    [diagnosing-bugs]="skills/engineering/diagnosing-bugs"
+    [code-review]="skills/engineering/code-review"
+    [handoff]="skills/productivity/handoff"
+    [writing-for-agents]="skills/productivity/writing-for-agents"
+)
+
+# Resolve the real user's config directory. XDG_CONFIG_HOME cannot be read from
+# the script's own environment: this runs under sudo and sudo resets it, so ask
+# the user's shell instead and only then fall back to ~/.config.
+agent_config_home() {
+    local home="$REAL_HOME" xdg=""
+    [[ -n "$home" && -d "$home" ]] || return 1
+    xdg=$(as_user 'printf %s "${XDG_CONFIG_HOME:-}"' 2>/dev/null || true)
+    [[ "$xdg" == /* ]] || xdg=""
+    printf '%s\n' "${xdg:-$home/.config}"
+}
+
+agent_skills_dir() {
+    local cfg
+    cfg=$(agent_config_home) || return 1
+    printf '%s\n' "$cfg/opencode/skills"
+}
+
+agent_skills_state_dir() {
+    local cfg
+    cfg=$(agent_config_home) || return 1
+    printf '%s\n' "$cfg/opencode/agent-skills"
+}
+
+agent_hash_files() {
+    local dir="$1" out="$2"
+    ( cd "$dir" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum ) > "$out"
+}
+
+# A skill we installed is intact when every recorded file still matches and no
+# extra file appeared. Extras matter: a generated helper beside SKILL.md is
+# still an edit to a directory the user did not ask us to manage.
+agent_skill_intact() {
+    local dir="$1" hashes="$2" expected actual
+    [[ -d "$dir" && -f "$hashes" ]] || return 1
+    expected=$(wc -l < "$hashes")
+    actual=$(find "$dir" -type f | wc -l)
+    [[ "$expected" -eq "$actual" ]] || return 1
+    ( cd "$dir" && sha256sum --quiet -c "$hashes" ) >/dev/null 2>&1
+}
+
+write_agent_skills_manifest() {
+    local state="$1" installed_at="$2" tmp="$1/manifest.json.tmp"
+    local skill first_skill=1 first_file hash path
+
+    {
+        printf '{\n'
+        printf '  "repo": "mattpocock/skills",\n'
+        printf '  "tag": "%s",\n' "$POCOCK_SKILLS_VERSION"
+        printf '  "commit": "%s",\n' "$POCOCK_SKILLS_COMMIT"
+        printf '  "installed_at": "%s",\n' "$installed_at"
+        printf '  "skills": {'
+        for skill in "${AGENT_SKILLS[@]}"; do
+            [[ -f "$state/installed/$skill" && -f "$state/hashes/$skill" ]] || continue
+            if (( first_skill )); then printf '\n'; first_skill=0; else printf ',\n'; fi
+            printf '    "%s": {\n      "files": {' "$skill"
+            first_file=1
+            while read -r hash path; do
+                path=${path#./}
+                if (( first_file )); then printf '\n'; first_file=0; else printf ',\n'; fi
+                printf '        "%s": "%s"' "$path" "$hash"
+            done < "$state/hashes/$skill"
+            printf '\n      }\n    }'
+        done
+        (( first_skill )) || printf '\n'
+        printf '  }\n}\n'
+    } > "$tmp" || return 1
+    mv -f "$tmp" "$state/manifest.json"
+}
+
+install_agent_skills() {
+    local cfg dest state group tmp top skill src dst
+    local missing=() changed=()
+    local installed_at
+
+    cfg=$(agent_config_home) || return 1
+    dest="$cfg/opencode/skills"
+    state="$cfg/opencode/agent-skills"
+    group=$(id -gn "$REAL_USER") || return 1
+
+    for skill in "${AGENT_SKILLS[@]}"; do
+        if [[ ! -d "$dest/$skill" ]]; then
+            missing+=("$skill")
+        elif [[ -f "$state/hashes/$skill" ]] &&
+             ! agent_skill_intact "$dest/$skill" "$state/hashes/$skill"; then
+            changed+=("$skill")
+        fi
+    done
+
+    if [[ ${#changed[@]} -gt 0 ]]; then
+        warn "Locally modified skills left untouched: ${changed[*]}"
+    fi
+
+    # Nothing missing: do not download, and do not rewrite a manifest for
+    # directories we did not create.
+    if [[ ${#missing[@]} -eq 0 ]]; then
+        if [[ -f "$state/manifest.json" ]]; then
+            ok "Curated skills already installed in $dest"
+        else
+            ok "Skill directories already present in $dest (left untouched)"
+        fi
+        return 0
+    fi
+
+    tmp=$(mktemp -d) || return 1
+    if ! curl -fsSL \
+        "https://codeload.github.com/mattpocock/skills/tar.gz/$POCOCK_SKILLS_COMMIT" \
+        -o "$tmp/skills.tar.gz"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    mkdir -p "$tmp/src"
+    if ! tar -xzf "$tmp/skills.tar.gz" -C "$tmp/src"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    top="$tmp/src/skills-$POCOCK_SKILLS_COMMIT"
+
+    # Refuse a truncated tarball before touching the destination. Every path in
+    # the manifest is part of the contract, auxiliary files included.
+    for skill in "${AGENT_SKILLS[@]}"; do
+        if [[ ! -f "$top/${AGENT_SKILL_PATHS[$skill]}/SKILL.md" ]]; then
+            err "Pinned tarball is missing ${AGENT_SKILL_PATHS[$skill]}/SKILL.md"
+            rm -rf "$tmp"
+            return 1
+        fi
+    done
+
+    if ! install -d -o "$REAL_USER" -g "$group" -m 0755 \
+        "$dest" "$state" "$state/hashes" "$state/installed" "$state/licenses"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    if [[ -f "$state/installed-at" ]]; then
+        installed_at=$(<"$state/installed-at")
+    else
+        installed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        printf '%s\n' "$installed_at" > "$state/installed-at"
+    fi
+
+    for skill in "${missing[@]}"; do
+        src="$top/${AGENT_SKILL_PATHS[$skill]}"
+        dst="$dest/$skill"
+        if ! install -d -o "$REAL_USER" -g "$group" -m 0755 "$dst" ||
+           ! cp -a "$src/." "$dst/"; then
+            rm -rf "$tmp"
+            return 1
+        fi
+        # agents/ holds Codex metadata; OpenCode does not read it and the user
+        # did not opt into a second harness's files.
+        rm -rf "$dst/agents"
+        find "$dst" -type d -exec chmod 0755 {} +
+        find "$dst" -type f -exec chmod 0644 {} +
+        find "$dst" -type f -name '*.sh' -exec chmod 0755 {} +
+        chown -R "$REAL_USER:$group" "$dst" || { rm -rf "$tmp"; return 1; }
+
+        agent_hash_files "$dst" "$state/hashes/$skill" || { rm -rf "$tmp"; return 1; }
+        {
+            printf 'repo=mattpocock/skills\n'
+            printf 'tag=%s\n' "$POCOCK_SKILLS_VERSION"
+            printf 'commit=%s\n' "$POCOCK_SKILLS_COMMIT"
+            printf 'source=%s\n' "${AGENT_SKILL_PATHS[$skill]}"
+            printf 'installed_at=%s\n' "$installed_at"
+        } > "$state/installed/$skill"
+    done
+
+    if [[ -f "$top/LICENSE" ]]; then
+        install -o "$REAL_USER" -g "$group" -m 0644 \
+            "$top/LICENSE" "$state/licenses/LICENSE" || { rm -rf "$tmp"; return 1; }
+    fi
+
+    if ! write_agent_skills_manifest "$state" "$installed_at"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    chown -R "$REAL_USER:$group" "$state" || { rm -rf "$tmp"; return 1; }
+
+    rm -rf "$tmp"
+    ok "Installed ${#missing[@]} skill(s) into $dest"
+}
+# --- end agent-skills -----------------------------------------------------
+
+section_agent-skills() {
+    header "AGENT-SKILLS — nine curated Pocock skills for OpenCode 2 (opt-in)"
+
+    local major
+    major=$(opencode_major_version)
+    if [[ -z "$major" ]] || (( major < 2 )); then
+        warn "OpenCode 2 not found — skipping agent-skills (install it with --with dev)"
+        return
+    fi
+    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping agent-skills"
+        FAILED_STEPS+=("agent-skills (no home directory for $REAL_USER)")
+        return
+    fi
+    if ! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1; then
+        err "agent-skills needs curl and tar"
+        FAILED_STEPS+=("agent-skills (curl or tar missing)")
+        return
+    fi
+
+    log "Install curated skills (Pocock $POCOCK_SKILLS_VERSION, pinned commit)"
+    if install_agent_skills; then
+        ok "Skills: ${AGENT_SKILLS[*]}"
+        ok "Update manually: bump POCOCK_SKILLS_VERSION/COMMIT and re-run this section."
+    else
+        err "FAILED: agent-skills (see $LOG_FILE)"
+        FAILED_STEPS+=("agent-skills ($POCOCK_SKILLS_VERSION)")
+    fi
 }
 
 section_virt() {

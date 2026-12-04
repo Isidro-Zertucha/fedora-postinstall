@@ -65,6 +65,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
 | `agent-skills` | Nine curated **Pocock** skills (TDD, debugging, review, domain modelling, grilling, handoff, writing for agents) for OpenCode 2, pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
 | `agent-guardrails` | An OpenCode `AGENTS.md` with proportionality, delegation and verification rules, plus a **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits an existing `AGENTS.md` or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
+| `engram` | **Engram**, persistent local memory for OpenCode 2: a pinned, SHA-256-verified binary plus the upstream plugin and MCP server. Data stays in `~/.engram/engram.db`; opt-in and never installed without OpenCode 2. See [Engram](#engram-optional-engram-section) |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
 | `lutris`     | Lutris launcher (Epic / GOG / emulators / community install scripts) |
 | `heroic`     | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. Overlaps `lutris`: Heroic is store-first, Lutris is the full platform |
@@ -194,6 +195,37 @@ matrix, using the fact that OpenCode 2 loads and unions both `opencode.json` and
 The generated file is validated with `python3 -m json.tool`; an invalid result is removed instead
 of left behind. To uninstall, delete the `AGENTS.md` rules you want to drop and the
 `agent-guardrails/` directory, and remove the `policies` block from the config file.
+
+### Engram (optional `engram` section)
+
+Installs [Engram](https://github.com/Gentleman-Programming/engram), a local memory store for coding
+agents (Go + SQLite/FTS5, MCP over stdio). It is pinned to `v3.7.2`: the section downloads the
+Linux tarball for the host architecture and verifies its SHA-256 against the digest published in
+that release's `checksums.txt` before installing only `/usr/local/bin/engram`. It then runs the
+upstream `engram setup opencode` as the real user, which installs
+`~/.config/opencode/plugins/engram.ts`, registers the `engram` MCP server (with `--tools=agent`)
+and adds the sub-agent statusline to `tui.json(c)`.
+
+A marker in `~/.config/opencode/engram-setup/` records the version and the plugin digest. A re-run
+with both unchanged skips `setup` (so it does not rewrite `tui.json`) and only runs `engram doctor`.
+Without OpenCode 2 the section does nothing: no binary, no plugin.
+
+**Privacy.** Engram stores prompts, decisions and code context in `~/.engram/engram.db`. It is
+local and its cloud is off by default, but it is sensitive history. Under an NDA, review what it
+keeps with `engram tui`, `engram search` and `engram stats`; delete the database to start over.
+
+**Cost.** This is not a low-context add-on: an MCP server with a memory protocol plus a plugin sits
+in every session. The exact token cost depends on the model and the tools it exposes, so this
+project does not quote a made-up number. Measure it on a test machine by comparing an empty session
+with and without the section (`opencode stats`), and treat the difference as part of the price.
+
+**Update is manual.** Change `ENGRAM_VERSION` and both `ENGRAM_SHA256_*` constants, then re-run the
+section; the marker makes it redo `setup` once. The plugin records the absolute binary path, so if
+the binary moves, run `engram setup opencode` again.
+
+To uninstall: `sudo rm -f /usr/local/bin/engram`, delete
+`~/.config/opencode/plugins/engram.ts`, remove the `mcp.engram` entry and the statusline plugin
+from `tui.json(c)`, and delete `~/.config/opencode/engram-setup/` and `~/.engram/`.
 
 ### VPNs (optional `tailscale` and `protonvpn` sections)
 

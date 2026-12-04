@@ -36,6 +36,7 @@
 #               OpenCode /cli-anything commands (uv tool, PyPI)
 #   agent-skills  nine curated Pocock skills for OpenCode 2, pinned by commit
 #   agent-guardrails  OpenCode AGENTS.md rules + a secret deny-list (opt-in)
+#   engram      Engram persistent memory for OpenCode (binary + plugin + MCP)
 #   wine        Wine + winetricks CLI (not needed for Faugus, Steam, etc.)
 #   lutris      Lutris game launcher (Epic/GOG/emulators/install scripts)
 #   heroic      Heroic Games Launcher — GOG/Epic/Amazon libraries (Flatpak)
@@ -117,7 +118,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills agent-guardrails wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -597,6 +598,7 @@ declare -A SECTION_DESC=(
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — opt-in, no plugin"
     [agent-guardrails]="proportionality rules + secret deny-list for OpenCode"
+    [engram]="persistent memory for OpenCode (SQLite + MCP)"
     [virt]="KVM/QEMU + virt-manager"
     [qol]="fonts, archives, monitors (+ Mission Center), Aura wallpapers, desktop extras"
     [legion]="Lenovo Legion power modes (native kernel check)"
@@ -651,7 +653,7 @@ MENU_CATEGORY_NAMES=(
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
-    "dev distrobox cli-anything agent-skills agent-guardrails"
+    "dev distrobox cli-anything agent-skills agent-guardrails engram"
     "gaming wine lutris heroic aurora heronite fastclient fullsteam anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
@@ -2292,6 +2294,149 @@ install_agent_guardrails() {
 }
 # --- end agent-guardrails -------------------------------------------------
 
+# --- engram helpers -------------------------------------------------------
+# Engram is pinned like the skills: the release tag and both Linux digests are
+# constants, so a re-run installs the reviewed build even if GitHub has a newer
+# one. The digests are the exact lines from the release's checksums.txt.
+engram_arch() {
+    case "$(uname -m)" in
+        x86_64|amd64)  printf 'amd64\n' ;;
+        aarch64|arm64) printf 'arm64\n' ;;
+        *)             return 1 ;;
+    esac
+}
+
+engram_sha256() {
+    case "$1" in
+        amd64) printf '%s\n' "$ENGRAM_SHA256_AMD64" ;;
+        arm64) printf '%s\n' "$ENGRAM_SHA256_ARM64" ;;
+        *)     return 1 ;;
+    esac
+}
+
+engram_installed_version() {
+    local bin="${1:-}"
+    [[ -n "$bin" ]] || bin=$(command -v engram 2>/dev/null || true)
+    [[ -n "$bin" && -x "$bin" ]] || return 1
+    "$bin" version 2>/dev/null | awk 'NR == 1 { print $NF }'
+}
+
+# Download and verify the pinned tarball; print the extracted binary path and
+# let the caller remove its parent directory after installing it.
+engram_download() {
+    local arch version url sha tmp tarball
+    arch=$(engram_arch) || { err "Engram has no build for $(uname -m)"; return 1; }
+    sha=$(engram_sha256 "$arch") || return 1
+    version=${ENGRAM_VERSION#v}
+    url="https://github.com/Gentleman-Programming/engram/releases/download/${ENGRAM_VERSION}/engram_${version}_linux_${arch}.tar.gz"
+    tmp=$(mktemp -d) || return 1
+    tarball="$tmp/engram.tar.gz"
+
+    if ! curl -fsSL "$url" -o "$tarball"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$sha" "$tarball" | sha256sum -c - >/dev/null 2>&1; then
+        err "Checksum mismatch for $url"
+        rm -rf "$tmp"
+        return 1
+    fi
+    if ! tar -xzf "$tarball" -C "$tmp" engram || [[ ! -x "$tmp/engram" ]]; then
+        err "The Engram archive does not contain an executable engram"
+        rm -rf "$tmp"
+        return 1
+    fi
+    printf '%s\n' "$tmp/engram"
+}
+
+install_engram_binary() {
+    local target="${1:-/usr/local/bin/engram}" path current
+    current=$(engram_installed_version "$target" 2>/dev/null || true)
+    if [[ "$current" == "${ENGRAM_VERSION#v}" ]]; then
+        ok "Engram ${ENGRAM_VERSION#v} already installed at $target"
+        return 0
+    fi
+
+    path=$(engram_download) || return 1
+    if ! install -m 0755 "$path" "$target"; then
+        rm -rf "$(dirname "$path")"
+        return 1
+    fi
+    rm -rf "$(dirname "$path")"
+
+    current=$(engram_installed_version "$target" 2>/dev/null || true)
+    if [[ "$current" != "${ENGRAM_VERSION#v}" ]]; then
+        err "Installed Engram reports '${current:-no version}', expected ${ENGRAM_VERSION#v}"
+        return 1
+    fi
+}
+
+# The plugin bakes the binary path into itself and setup rewrites tui.json, so
+# remember the version plus the plugin digest and skip setup when both match.
+engram_plugin_sha() {
+    sha256sum "$1" | awk '{ print $1 }'
+}
+
+engram_run_doctor() {
+    local bin="$1"
+    if as_user "'$bin' doctor" >>"$LOG_FILE" 2>&1; then
+        ok "engram doctor passed"
+    else
+        warn "engram doctor reported problems (not fatal)"
+    fi
+}
+
+configure_engram_opencode() {
+    local bin="${1:-/usr/local/bin/engram}"
+    local cfg state marker plugin group want have plugin_sha marker_sha
+
+    cfg=$(agent_config_home) || return 1
+    state="$cfg/opencode/engram-setup"
+    marker="$state/setup"
+    plugin="$cfg/opencode/plugins/engram.ts"
+    group=$(id -gn "$REAL_USER") || return 1
+    install -d -o "$REAL_USER" -g "$group" -m 0755 \
+        "$cfg/opencode" "$state" || return 1
+
+    want="${ENGRAM_VERSION#v}"
+    if [[ -f "$plugin" && -f "$marker" ]]; then
+        have=$(sed -n 's/^version=//p' "$marker" | head -n1)
+        marker_sha=$(sed -n 's/^plugin_sha256=//p' "$marker" | head -n1)
+        plugin_sha=$(engram_plugin_sha "$plugin")
+        if [[ "$have" == "$want" && "$plugin_sha" == "$marker_sha" ]]; then
+            ok "Engram OpenCode plugin already configured"
+            engram_run_doctor "$bin"
+            return 0
+        fi
+    fi
+
+    if ! as_user "'$bin' setup opencode" >>"$LOG_FILE" 2>&1; then
+        return 1
+    fi
+    if [[ ! -f "$plugin" ]]; then
+        err "engram setup did not create $plugin"
+        return 1
+    fi
+
+    plugin_sha=$(engram_plugin_sha "$plugin")
+    {
+        printf 'version=%s\n' "$want"
+        printf 'plugin_sha256=%s\n' "$plugin_sha"
+        printf 'configured_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    } > "$marker"
+    chown -R "$REAL_USER:$group" "$state" || return 1
+    engram_run_doctor "$bin"
+}
+
+opencode_bin() {
+    if [[ -n "$REAL_HOME" && -x "$REAL_HOME/.opencode/bin/opencode" ]]; then
+        printf '%s\n' "$REAL_HOME/.opencode/bin/opencode"
+    elif command -v opencode >/dev/null 2>&1; then
+        command -v opencode
+    fi
+}
+# --- end engram -----------------------------------------------------------
+
 section_agent-skills() {
     header "AGENT-SKILLS — nine curated Pocock skills for OpenCode 2 (opt-in)"
 
@@ -2350,6 +2495,53 @@ section_agent-guardrails() {
     else
         err "FAILED: agent-guardrails (see $LOG_FILE)"
         FAILED_STEPS+=("agent-guardrails")
+    fi
+}
+
+section_engram() {
+    header "ENGRAM — persistent memory for OpenCode 2 (SQLite + MCP, opt-in)"
+
+    local major arch bin
+    major=$(opencode_major_version)
+    if [[ -z "$major" ]] || (( major < 2 )); then
+        warn "OpenCode 2 not found — skipping engram (install it with --with dev)"
+        return
+    fi
+    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping engram"
+        FAILED_STEPS+=("engram (no home directory for $REAL_USER)")
+        return
+    fi
+    if ! arch=$(engram_arch); then
+        err "Engram has no Linux build for $(uname -m)"
+        FAILED_STEPS+=("engram (unsupported architecture $(uname -m))")
+        return
+    fi
+
+    log "Install Engram $ENGRAM_VERSION ($arch, SHA-256 verified)"
+    if install_engram_binary; then
+        ok "Engram $ENGRAM_VERSION at /usr/local/bin/engram"
+    else
+        err "FAILED: engram binary (see $LOG_FILE)"
+        FAILED_STEPS+=("engram ($ENGRAM_VERSION binary)")
+        return
+    fi
+
+    if ! as_user "command -v engram" >/dev/null 2>&1; then
+        warn "engram is not on $REAL_USER's PATH — open a new shell or add /usr/local/bin"
+    fi
+
+    log "Configure the OpenCode plugin and MCP server for $REAL_USER"
+    if configure_engram_opencode /usr/local/bin/engram; then
+        ok "Engram configured for OpenCode"
+        bin=$(opencode_bin || true)
+        if [[ -n "$bin" ]]; then
+            step_soft "Check OpenCode MCP registration" as_user "'$bin' mcp list"
+        fi
+        warn "Restart OpenCode, then confirm Engram with: opencode mcp list"
+    else
+        err "FAILED: engram OpenCode setup (see $LOG_FILE)"
+        FAILED_STEPS+=("engram (OpenCode setup)")
     fi
 }
 

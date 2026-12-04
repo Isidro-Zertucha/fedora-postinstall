@@ -176,6 +176,9 @@ Writes two things for OpenCode 2:
    stay readable. Each pattern is listed for the root, nested and `~/` forms; there are no broad
    `*secret*`/`*credentials*` rules and no `shell` denies, which would break legitimate commands.
 
+The rules list the `agent-skills` names. If you install a different skill set, edit that list
+before relying on it; the section does not detect which skills exist.
+
 **This is not a security boundary.** It reduces accidental reads through the `read` and `edit`
 tools. `bash` (`cat .env`), `grep` and `glob` bypass it, and a prompt-injected agent can choose
 any of them. Real isolation means running the agent where it cannot see `~/.ssh` or `~/.aws` —

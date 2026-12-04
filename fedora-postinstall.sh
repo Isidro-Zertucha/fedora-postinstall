@@ -1960,7 +1960,8 @@ agent_skills_state_dir() {
 
 agent_hash_files() {
     local dir="$1" out="$2"
-    ( cd "$dir" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum ) > "$out"
+    ( cd "$dir" && find . -type f ! -name '.installed-from' -print0 |
+        LC_ALL=C sort -z | xargs -0 -r sha256sum ) > "$out"
 }
 
 # A skill we installed is intact when every recorded file still matches and no
@@ -1970,7 +1971,7 @@ agent_skill_intact() {
     local dir="$1" hashes="$2" expected actual
     [[ -d "$dir" && -f "$hashes" ]] || return 1
     expected=$(wc -l < "$hashes")
-    actual=$(find "$dir" -type f | wc -l)
+    actual=$(find "$dir" -type f ! -name '.installed-from' | wc -l)
     [[ "$expected" -eq "$actual" ]] || return 1
     ( cd "$dir" && sha256sum --quiet -c "$hashes" ) >/dev/null 2>&1
 }
@@ -1987,7 +1988,7 @@ write_agent_skills_manifest() {
         printf '  "installed_at": "%s",\n' "$installed_at"
         printf '  "skills": {'
         for skill in "${AGENT_SKILLS[@]}"; do
-            [[ -f "$state/installed/$skill" && -f "$state/hashes/$skill" ]] || continue
+            [[ -f "$state/hashes/$skill" ]] || continue
             if (( first_skill )); then printf '\n'; first_skill=0; else printf ',\n'; fi
             printf '    "%s": {\n      "files": {' "$skill"
             first_file=1
@@ -2063,7 +2064,7 @@ install_agent_skills() {
     done
 
     if ! install -d -o "$REAL_USER" -g "$group" -m 0755 \
-        "$dest" "$state" "$state/hashes" "$state/installed" "$state/licenses"; then
+        "$dest" "$state" "$state/hashes" "$state/licenses"; then
         rm -rf "$tmp"
         return 1
     fi
@@ -2098,7 +2099,8 @@ install_agent_skills() {
             printf 'commit=%s\n' "$POCOCK_SKILLS_COMMIT"
             printf 'source=%s\n' "${AGENT_SKILL_PATHS[$skill]}"
             printf 'installed_at=%s\n' "$installed_at"
-        } > "$state/installed/$skill"
+        } > "$dst/.installed-from" || { rm -rf "$tmp"; return 1; }
+        chown "$REAL_USER:$group" "$dst/.installed-from" || { rm -rf "$tmp"; return 1; }
     done
 
     if [[ -f "$top/LICENSE" ]]; then
@@ -2223,6 +2225,12 @@ agent_file_has_policies() {
     grep -Eq '"policies"[[:space:]]*:' "$1"
 }
 
+# A dangling symlink is still an existing path. Treating it as absent would let
+# us write through it, outside the config directory that we are allowed to own.
+agent_path_exists() {
+    [[ -e "$1" || -L "$1" ]]
+}
+
 # Picks the one file OpenCode will merge without editing anything that already
 # exists. Matrix from the verified behaviour: both opencode.json and
 # opencode.jsonc are loaded and their policies are unioned.
@@ -2240,27 +2248,30 @@ install_agent_guardrails() {
     install -d -o "$REAL_USER" -g "$group" -m 0755 \
         "$cfg/opencode" "$state" || return 1
 
-    if [[ ! -e "$agents_md" ]]; then
+    if ! agent_path_exists "$agents_md"; then
         agent_guardrails_agents_md > "$agents_md" || return 1
-        chown "$REAL_USER:$group" "$agents_md"
-        chmod 0644 "$agents_md"
+        chown "$REAL_USER:$group" "$agents_md" || return 1
+        chmod 0644 "$agents_md" || return 1
         ok "AGENTS.md written to $agents_md"
     else
         agent_guardrails_agents_md > "$state/AGENTS.snippet.md" || return 1
-        chown "$REAL_USER:$group" "$state/AGENTS.snippet.md"
-        chmod 0644 "$state/AGENTS.snippet.md"
+        chown "$REAL_USER:$group" "$state/AGENTS.snippet.md" || return 1
+        chmod 0644 "$state/AGENTS.snippet.md" || return 1
         warn "AGENTS.md already exists — left untouched; snippet: $state/AGENTS.snippet.md"
     fi
 
     agent_guardrails_policies_json > "$state/opencode.policies.snippet.json" || return 1
-    chown "$REAL_USER:$group" "$state/opencode.policies.snippet.json"
-    chmod 0644 "$state/opencode.policies.snippet.json"
+    chown "$REAL_USER:$group" "$state/opencode.policies.snippet.json" || return 1
+    chmod 0644 "$state/opencode.policies.snippet.json" || return 1
 
-    if [[ -f "$json" && -f "$jsonc" ]]; then
+    if agent_path_exists "$json" && agent_path_exists "$jsonc"; then
         warn "Both opencode.json and opencode.jsonc exist — not editing either."
         warn "Policies snippet: $state/opencode.policies.snippet.json"
-    elif [[ -f "$json" ]]; then
-        if ! python3 -m json.tool "$json" >/dev/null 2>&1; then
+    elif agent_path_exists "$json"; then
+        if [[ ! -f "$json" ]]; then
+            warn "opencode.json is not a regular file — not touching it."
+            warn "Policies snippet: $state/opencode.policies.snippet.json"
+        elif ! python3 -m json.tool "$json" >/dev/null 2>&1; then
             warn "opencode.json is not valid JSON — not touching it."
             warn "Policies snippet: $state/opencode.policies.snippet.json"
         elif agent_file_has_policies "$json"; then
@@ -2269,8 +2280,11 @@ install_agent_guardrails() {
         else
             target="$jsonc"
         fi
-    elif [[ -f "$jsonc" ]]; then
-        if agent_file_has_policies "$jsonc"; then
+    elif agent_path_exists "$jsonc"; then
+        if [[ ! -f "$jsonc" ]]; then
+            warn "opencode.jsonc is not a regular file — not touching it."
+            warn "Policies snippet: $state/opencode.policies.snippet.json"
+        elif agent_file_has_policies "$jsonc"; then
             warn "opencode.jsonc already has policies — not touching it."
             warn "Policies snippet: $state/opencode.policies.snippet.json"
         else
@@ -2287,8 +2301,8 @@ install_agent_guardrails() {
             err "Generated $target did not validate; removed it"
             return 1
         fi
-        chown "$REAL_USER:$group" "$target"
-        chmod 0644 "$target"
+        chown "$REAL_USER:$group" "$target" || { rm -f "$target"; return 1; }
+        chmod 0644 "$target" || return 1
         ok "Secret deny-list written to $target"
     fi
 }
@@ -2423,7 +2437,7 @@ configure_engram_opencode() {
         printf 'version=%s\n' "$want"
         printf 'plugin_sha256=%s\n' "$plugin_sha"
         printf 'configured_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    } > "$marker"
+    } > "$marker" || return 1
     chown -R "$REAL_USER:$group" "$state" || return 1
     engram_run_doctor "$bin"
 }

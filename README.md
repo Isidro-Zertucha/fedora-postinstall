@@ -139,12 +139,15 @@ Installs nine skills from [mattpocock/skills](https://github.com/mattpocock/skil
 `grilling`, `grill-with-docs`, `domain-modeling`, `codebase-design`, `tdd`, `diagnosing-bugs`,
 `code-review`, `handoff`, `writing-for-agents`.
 
-OpenCode 2 loads them by description; there is nothing to invoke by hand. The complete skill
-directories are copied, auxiliary files included, because `tdd` builds on `codebase-design` and
-`grill-with-docs` builds on `grilling` and `domain-modeling`. An existing directory is never
-overwritten, and a locally edited skill is reported and left alone.
+OpenCode 2 loads the model-invoked skills by description. `grill-with-docs` and `handoff` set
+`disable-model-invocation: true` upstream, so the agent will not trigger them on its own; the
+`agent-guardrails` rules tell it to suggest them before a non-trivial change and when a session
+must continue elsewhere. The complete skill directories are copied, auxiliary files included,
+because `tdd` builds on `codebase-design` and `grill-with-docs` builds on `grilling` and
+`domain-modeling`. An existing directory is never overwritten, and a locally edited skill is
+reported and left alone.
 `~/.config/opencode/agent-skills/manifest.json` records the tag, the commit and a SHA-256 per
-file; `installed/<skill>` records where each one came from.
+file; each installed skill also carries a `.installed-from` record with its source path.
 
 **Update is manual and deliberate.** Change `POCOCK_SKILLS_VERSION` and `POCOCK_SKILLS_COMMIT`,
 delete the affected skill directory, and re-run the section. Re-running with the same pin is a

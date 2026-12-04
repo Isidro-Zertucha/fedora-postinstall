@@ -118,7 +118,7 @@ assert_skill_tree() {
         fail 'diagnosing-bugs script is not executable'
     [[ -f "$dest/../agent-skills/manifest.json" ]] || fail 'manifest.json missing'
     [[ -f "$dest/../agent-skills/licenses/LICENSE" ]] || fail 'LICENSE copy missing'
-    [[ -f "$dest/../agent-skills/installed/tdd" ]] || fail 'installed-from record missing'
+    [[ -f "$dest/tdd/.installed-from" ]] || fail 'per-skill .installed-from record missing'
     python3 -m json.tool "$dest/../agent-skills/manifest.json" >/dev/null ||
         fail 'manifest.json is not valid JSON'
 }

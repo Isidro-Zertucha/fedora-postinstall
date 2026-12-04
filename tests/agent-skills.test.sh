@@ -16,7 +16,7 @@ bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 assert_contains "$SCRIPT" 'section_agent-skills() {'
 assert_contains "$SCRIPT" 'POCOCK_SKILLS_VERSION="v1.3.2"'
 assert_contains "$SCRIPT" 'POCOCK_SKILLS_COMMIT="d1478fcb140db0b93c0c8df17bcfd311844749d0"'
-assert_contains "$SCRIPT" 'AGENT_SKILLS=(grilling grill-with-docs domain-modeling codebase-design tdd \'
+assert_contains "$SCRIPT" 'AGENT_SKILLS_CORE=(grilling grill-with-docs domain-modeling codebase-design tdd \'
 assert_contains "$SCRIPT" '"dev distrobox cli-anything agent-skills agent-guardrails engram"'
 assert_contains "$SCRIPT" '[agent-skills]="curated TDD/debug/review/doc skills'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]agent-skills([[:space:]]|\)|$)' "$SCRIPT"; then
@@ -80,6 +80,7 @@ tar -czf "$FIXTURE_TGZ" -C "$tmp/fixture" \
 unset XDG_CONFIG_HOME
 POCOCK_SKILLS_VERSION="v1.3.2"
 POCOCK_SKILLS_COMMIT="d1478fcb140db0b93c0c8df17bcfd311844749d0"
+AGENT_SKILLS_PROFILE="core"
 REAL_USER=$(id -un)
 as_user() { bash -c "$1"; }
 warn() { printf 'WARN %s\n' "$*"; }

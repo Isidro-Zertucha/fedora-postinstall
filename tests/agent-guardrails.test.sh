@@ -36,6 +36,15 @@ assert_contains "$SCRIPT" 'Use one `git worktree` per parallel writer'
 assert_contains "$SCRIPT" 'pass the spec by path'
 assert_contains "$SCRIPT" 'quote the output'
 
+# The router separates skills the model may trigger from skills the user must
+# ask for. The groups are conditional because extras/full/pipeline are optional.
+assert_contains "$SCRIPT" 'Model-invoked (use when the task fits):'
+assert_contains "$SCRIPT" 'User-invoked (suggest, do not run on your own):'
+assert_contains "$SCRIPT" 'extras (only if installed): `pr`, `research`, `prototype`'
+assert_contains "$SCRIPT" 'optional (only if installed): `wizard`'
+assert_contains "$SCRIPT" 'pipeline (only if installed): `to-spec`, `to-tickets`, `implement`,'
+assert_contains "$SCRIPT" 'Never suggest or invoke a skill that is not installed'
+
 # The policy syntax was verified live: `policies` is the OpenCode 2 key and a
 # `tool:glob` resource denies read/edit. The test protects both the syntax and
 # the root/nested forms, because `**/x` alone misses a root-level x.

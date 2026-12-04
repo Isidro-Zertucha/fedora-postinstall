@@ -34,7 +34,7 @@
 #               DBeaver Community, Orca (Agent Development Environment), OpenCode
 #   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
 #               OpenCode /cli-anything commands (uv tool, PyPI)
-#   agent-skills  nine curated Pocock skills for OpenCode 2, pinned by commit
+#   agent-skills  curated Pocock skills (core/extras/full profiles) for OpenCode 2
 #   agent-guardrails  OpenCode AGENTS.md rules + a secret deny-list (opt-in)
 #   engram      Engram persistent memory for OpenCode (binary + plugin + MCP)
 #   wine        Wine + winetricks CLI (not needed for Faugus, Steam, etc.)
@@ -139,6 +139,15 @@ NVM_VERSION="v0.40.3"    # bump when nvm releases; check github.com/nvm-sh/nvm
 # not "latest" lookups, so a release cannot change what an install receives.
 POCOCK_SKILLS_VERSION="v1.3.2"
 POCOCK_SKILLS_COMMIT="d1478fcb140db0b93c0c8df17bcfd311844749d0"
+# Profile installed by `agent-skills`: core (the default), extras (core plus the
+# six opt-in extras) or full (extras plus the three safe optional skills). The
+# `pipeline` profile exists too, but only the gated, unregistered
+# agent-pipeline section may request it.
+AGENT_SKILLS_PROFILE="core"
+# Deliberate gate. Leave "no" until a running OpenCode 2 server can put each
+# background implementer subagent in its own worktree. The verifying probe and
+# test are kept ready; see `agent_pipeline_missing_capability`.
+AGENT_PIPELINE_ENABLED="no"
 ENGRAM_VERSION="v3.7.2"
 ENGRAM_SHA256_AMD64="8db9d5db1c1574b8b830aac4ffbe86c024014aed6b9a3f0406ac3361a152cdf0"
 ENGRAM_SHA256_ARM64="cdbbcb68d3e842d3e52e27edccef55e6fe98ce3cdbc90cd79894323b029efb50"
@@ -596,7 +605,7 @@ declare -A SECTION_DESC=(
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
     [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, VS Code, DBeaver, Orca, OpenCode"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
-    [agent-skills]="curated TDD/debug/review/doc skills — opt-in, no plugin"
+    [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
     [agent-guardrails]="proportionality rules + secret deny-list for OpenCode"
     [engram]="persistent memory for OpenCode (SQLite + MCP)"
     [virt]="KVM/QEMU + virt-manager"
@@ -680,6 +689,7 @@ Flags:
   --only  a,b,c          Run ONLY these sections
   --skip  a,b,c          Run the defaults EXCEPT these
   --with  a,b,c          Add optional sections to the defaults
+  --agent-skills-profile P  Pocock skills: core (default)|extras|full
   --parallel N           Force dnf parallel downloads (1-20); default: auto-probe
   --dns PROVIDER         Encrypted DNS for --with privacy: quad9 (default)|cloudflare
   --scx VERB             Gaming scheduler: on|off|status|boot-on|boot-off
@@ -1921,8 +1931,17 @@ section_cli-anything() {
 # One owner per capability: Pocock covers TDD, debugging, review, domain
 # modelling and handoff. superpowers is documented as an alternative, never
 # installed alongside these, so two skills cannot fight over the same trigger.
-AGENT_SKILLS=(grilling grill-with-docs domain-modeling codebase-design tdd \
-              diagnosing-bugs code-review handoff writing-for-agents)
+# Selection is cumulative so every profile is self-contained: extras already
+# contains core, full contains extras, and pipeline contains core. The pipeline
+# list is deliberately separate from the public profiles.
+AGENT_SKILLS_CORE=(grilling grill-with-docs domain-modeling codebase-design tdd \
+                   diagnosing-bugs code-review handoff writing-for-agents)
+AGENT_SKILLS_EXTRAS=(pr research prototype retro improve-codebase-architecture \
+                     wait-what)
+AGENT_SKILLS_OPTIONAL=(to-questionnaire wizard grill-me)
+AGENT_SKILLS_PIPELINE=(to-spec to-tickets implement implement-spec \
+                       setup-matt-pocock-skills)
+AGENT_SKILL_PROFILES=(core extras full)
 declare -A AGENT_SKILL_PATHS=(
     [grilling]="skills/productivity/grilling"
     [grill-with-docs]="skills/engineering/grill-with-docs"
@@ -1933,7 +1952,32 @@ declare -A AGENT_SKILL_PATHS=(
     [code-review]="skills/engineering/code-review"
     [handoff]="skills/productivity/handoff"
     [writing-for-agents]="skills/productivity/writing-for-agents"
+    [pr]="skills/engineering/pr"
+    [research]="skills/engineering/research"
+    [prototype]="skills/engineering/prototype"
+    [retro]="skills/engineering/retro"
+    [improve-codebase-architecture]="skills/engineering/improve-codebase-architecture"
+    [wait-what]="skills/productivity/wait-what"
+    [to-questionnaire]="skills/productivity/to-questionnaire"
+    [wizard]="skills/engineering/wizard"
+    [grill-me]="skills/productivity/grill-me"
+    [to-spec]="skills/engineering/to-spec"
+    [to-tickets]="skills/engineering/to-tickets"
+    [implement]="skills/engineering/implement"
+    [implement-spec]="skills/engineering/implement-spec"
+    [setup-matt-pocock-skills]="skills/engineering/setup-matt-pocock-skills"
 )
+
+agent_skills_profile_list() {
+    case "$1" in
+        core)     printf '%s\n' "${AGENT_SKILLS_CORE[@]}" ;;
+        extras)   printf '%s\n' "${AGENT_SKILLS_CORE[@]}" "${AGENT_SKILLS_EXTRAS[@]}" ;;
+        full)     printf '%s\n' "${AGENT_SKILLS_CORE[@]}" "${AGENT_SKILLS_EXTRAS[@]}" \
+                                  "${AGENT_SKILLS_OPTIONAL[@]}" ;;
+        pipeline) printf '%s\n' "${AGENT_SKILLS_CORE[@]}" "${AGENT_SKILLS_PIPELINE[@]}" ;;
+        *) return 1 ;;
+    esac
+}
 
 # Resolve the real user's config directory. XDG_CONFIG_HOME cannot be read from
 # the script's own environment: this runs under sudo and sudo resets it, so ask
@@ -1987,7 +2031,10 @@ write_agent_skills_manifest() {
         printf '  "commit": "%s",\n' "$POCOCK_SKILLS_COMMIT"
         printf '  "installed_at": "%s",\n' "$installed_at"
         printf '  "skills": {'
-        for skill in "${AGENT_SKILLS[@]}"; do
+        # Every installed skill belongs in the manifest, not only the profile
+        # selected on this run: installing extras after core must keep the core
+        # hashes in the record.
+        while IFS= read -r skill; do
             [[ -f "$state/hashes/$skill" ]] || continue
             if (( first_skill )); then printf '\n'; first_skill=0; else printf ',\n'; fi
             printf '    "%s": {\n      "files": {' "$skill"
@@ -1998,7 +2045,7 @@ write_agent_skills_manifest() {
                 printf '        "%s": "%s"' "$path" "$hash"
             done < "$state/hashes/$skill"
             printf '\n      }\n    }'
-        done
+        done < <(find "$state/hashes" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort)
         (( first_skill )) || printf '\n'
         printf '  }\n}\n'
     } > "$tmp" || return 1
@@ -2006,16 +2053,24 @@ write_agent_skills_manifest() {
 }
 
 install_agent_skills() {
+    local profile="${1:-$AGENT_SKILLS_PROFILE}"
     local cfg dest state group tmp top skill src dst
     local missing=() changed=()
+    local -a skills=()
     local installed_at
+
+    if ! mapfile -t skills < <(agent_skills_profile_list "$profile") ||
+       [[ ${#skills[@]} -eq 0 ]]; then
+        err "Unknown agent-skills profile: $profile"
+        return 1
+    fi
 
     cfg=$(agent_config_home) || return 1
     dest="$cfg/opencode/skills"
     state="$cfg/opencode/agent-skills"
     group=$(id -gn "$REAL_USER") || return 1
 
-    for skill in "${AGENT_SKILLS[@]}"; do
+    for skill in "${skills[@]}"; do
         if [[ ! -d "$dest/$skill" ]]; then
             missing+=("$skill")
         elif [[ -f "$state/hashes/$skill" ]] &&
@@ -2054,8 +2109,8 @@ install_agent_skills() {
     top="$tmp/src/skills-$POCOCK_SKILLS_COMMIT"
 
     # Refuse a truncated tarball before touching the destination. Every path in
-    # the manifest is part of the contract, auxiliary files included.
-    for skill in "${AGENT_SKILLS[@]}"; do
+    # the selected profile is part of the contract, auxiliary files included.
+    for skill in "${skills[@]}"; do
         if [[ ! -f "$top/${AGENT_SKILL_PATHS[$skill]}/SKILL.md" ]]; then
             err "Pinned tarball is missing ${AGENT_SKILL_PATHS[$skill]}/SKILL.md"
             rm -rf "$tmp"
@@ -2115,7 +2170,43 @@ install_agent_skills() {
     chown -R "$REAL_USER:$group" "$state" || { rm -rf "$tmp"; return 1; }
 
     rm -rf "$tmp"
-    ok "Installed ${#missing[@]} skill(s) into $dest"
+    ok "Installed ${#missing[@]} skill(s) into $dest (profile: $profile)"
+}
+
+# The pipeline skills assume background implementer subagents, each in its own
+# worktree on its own branch. OpenCode 2 exposes the primitives separately
+# (POST /api/session with parentID, POST /api/worktree, and
+# POST /api/session/{id}/move) but no API binds one worktree to one child
+# automatically. This probe asks a live server, so enabling the section is a
+# measurement, not a guess. Re-run it after an upstream release.
+agent_pipeline_missing_capability() {
+    local bin spec
+    bin=$(opencode_bin) || { printf '%s\n' "OpenCode 2 binary not found"; return 1; }
+    [[ -n "$bin" ]] || { printf '%s\n' "OpenCode 2 binary not found"; return 1; }
+    command -v python3 >/dev/null 2>&1 || {
+        printf '%s\n' "python3 (needed to inspect the OpenAPI schema)"; return 1; }
+    spec=$("$bin" api get /openapi.json 2>/dev/null) || {
+        printf '%s\n' "OpenCode API is not reachable"; return 1; }
+    printf '%s' "$spec" | python3 -c '
+import json, sys
+try:
+    spec = json.load(sys.stdin)
+except Exception:
+    print("OpenCode API returned invalid OpenAPI JSON")
+    raise SystemExit(1)
+op = spec.get("paths", {}).get("/api/session", {}).get("post", {})
+schema = (op.get("requestBody", {}).get("content", {})
+          .get("application/json", {}).get("schema", {}))
+props = schema.get("properties", {}) if isinstance(schema, dict) else {}
+if "parentID" not in props:
+    print("background subagents (POST /api/session with parentID)")
+elif "worktree" not in props:
+    print("one worktree per subagent (POST /api/session has no worktree input)")
+'
+}
+
+agent_pipeline_supported() {
+    [[ -z "$(agent_pipeline_missing_capability)" ]]
 }
 # --- end agent-skills -----------------------------------------------------
 
@@ -2180,10 +2271,23 @@ Never copy a real `.env`.
 
 ## Skills
 
-Model-invoked (use when the task fits): `tdd`, `diagnosing-bugs`, `code-review`,
-`domain-modeling`, `codebase-design`, `grilling`, `writing-for-agents`.
-User-invoked (suggest, do not run on your own): `grill-with-docs` before a
-non-trivial change, `handoff` when a session must continue elsewhere.
+Model-invoked (use when the task fits):
+- core: `tdd`, `diagnosing-bugs`, `code-review`, `domain-modeling`,
+  `codebase-design`, `grilling`, `writing-for-agents`.
+- extras (only if installed): `pr`, `research`, `prototype`.
+- optional (only if installed): `wizard`.
+
+User-invoked (suggest, do not run on your own):
+- core: `grill-with-docs` before a non-trivial change, `handoff` when a session
+  must continue elsewhere.
+- extras (only if installed): `retro`, `improve-codebase-architecture`,
+  `wait-what`.
+- optional (only if installed): `to-questionnaire`, `grill-me`.
+- pipeline (only if installed): `to-spec`, `to-tickets`, `implement`,
+  `implement-spec`, `setup-matt-pocock-skills`.
+
+Never suggest or invoke a skill that is not installed; the profiles above are
+cumulative, so extras already contains core and full contains extras.
 
 ## Scope
 
@@ -2452,9 +2556,9 @@ opencode_bin() {
 # --- end engram -----------------------------------------------------------
 
 section_agent-skills() {
-    header "AGENT-SKILLS — nine curated Pocock skills for OpenCode 2 (opt-in)"
+    header "AGENT-SKILLS — curated Pocock skills for OpenCode 2 (opt-in)"
 
-    local major
+    local major skills
     major=$(opencode_major_version)
     if [[ -z "$major" ]] || (( major < 2 )); then
         warn "OpenCode 2 not found — skipping agent-skills (install it with --with dev)"
@@ -2471,13 +2575,65 @@ section_agent-skills() {
         return
     fi
 
-    log "Install curated skills (Pocock $POCOCK_SKILLS_VERSION, pinned commit)"
-    if install_agent_skills; then
-        ok "Skills: ${AGENT_SKILLS[*]}"
+    log "Install curated skills (Pocock $POCOCK_SKILLS_VERSION, profile $AGENT_SKILLS_PROFILE, pinned commit)"
+    if install_agent_skills "$AGENT_SKILLS_PROFILE"; then
+        skills=$(agent_skills_profile_list "$AGENT_SKILLS_PROFILE" | paste -sd ' ')
+        ok "Skills ($AGENT_SKILLS_PROFILE): $skills"
         ok "Update manually: bump POCOCK_SKILLS_VERSION/COMMIT and re-run this section."
     else
         err "FAILED: agent-skills (see $LOG_FILE)"
         FAILED_STEPS+=("agent-skills ($POCOCK_SKILLS_VERSION)")
+    fi
+}
+
+# Deliberately NOT in OPTIONAL_SECTIONS: no --with value can reach it. This is
+# an independent section because the pipeline skills change how the agent
+# writes code, not just what it can look up. Enable it only after the probe
+# below and an explicit human confirmation; when that happens, flip
+# AGENT_PIPELINE_ENABLED and add "agent-pipeline" to OPTIONAL_SECTIONS.
+section_agent-pipeline() {
+    header "AGENT-PIPELINE — spec → tickets → implement (gated, opt-in)"
+
+    if [[ "$AGENT_PIPELINE_ENABLED" != "yes" ]]; then
+        warn "agent-pipeline stays disabled: $(agent_pipeline_missing_capability)"
+        warn "OpenCode 2 has background subagents and worktree move, but no automatic"
+        warn "one worktree per subagent. Confirm the workflow first, then set"
+        warn "AGENT_PIPELINE_ENABLED=\"yes\" and add agent-pipeline to OPTIONAL_SECTIONS."
+        return
+    fi
+
+    local major missing skills
+    missing=$(agent_pipeline_missing_capability)
+    if [[ -n "$missing" ]]; then
+        err "agent-pipeline capability check still failing: $missing"
+        FAILED_STEPS+=("agent-pipeline ($missing)")
+        return
+    fi
+
+    major=$(opencode_major_version)
+    if [[ -z "$major" ]] || (( major < 2 )); then
+        warn "OpenCode 2 not found — skipping agent-pipeline (install it with --with dev)"
+        return
+    fi
+    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping agent-pipeline"
+        FAILED_STEPS+=("agent-pipeline (no home directory for $REAL_USER)")
+        return
+    fi
+    if ! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1; then
+        err "agent-pipeline needs curl and tar"
+        FAILED_STEPS+=("agent-pipeline (curl or tar missing)")
+        return
+    fi
+
+    log "Install pipeline skills (Pocock $POCOCK_SKILLS_VERSION, pinned commit)"
+    if install_agent_skills pipeline; then
+        skills=$(agent_skills_profile_list pipeline | paste -sd ' ')
+        ok "Skills (pipeline): $skills"
+        ok "Update manually: bump POCOCK_SKILLS_VERSION/COMMIT and re-run this section."
+    else
+        err "FAILED: agent-pipeline (see $LOG_FILE)"
+        FAILED_STEPS+=("agent-pipeline ($POCOCK_SKILLS_VERSION)")
     fi
 }
 
@@ -4098,6 +4254,12 @@ while [[ $# -gt 0 ]]; do
                        else
                            err "--with needs a comma-separated section list"; exit 1
                        fi ;;
+        --agent-skills-profile)
+                       if [[ "${2:-}" =~ ^(core|extras|full)$ ]]; then
+                           AGENT_SKILLS_PROFILE="$2"; shift 2
+                       else
+                           err "--agent-skills-profile takes: core|extras|full"; exit 1
+                       fi ;;
         --parallel)    if [[ "${2:-}" =~ ^[0-9]+$ ]] && (( $2 >= 1 && $2 <= 20 )); then
                            PARALLEL_DL="$2"; shift 2
                        else
@@ -4156,6 +4318,11 @@ touch "$LOG_FILE"
 # letting the flag disappear silently.
 if [[ -n "$DNS_PROVIDER_SET" ]] && ! section_enabled privacy; then
     warn "--dns only applies to the privacy section; add --with privacy"
+fi
+
+# Same for a profile: it changes what agent-skills installs, nothing else.
+if [[ "$AGENT_SKILLS_PROFILE" != "core" ]] && ! section_enabled agent-skills; then
+    warn "--agent-skills-profile only applies to the agent-skills section; add --with agent-skills"
 fi
 
 header "Fedora post-install (v3) — log: $LOG_FILE"

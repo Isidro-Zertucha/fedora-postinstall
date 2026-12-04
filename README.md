@@ -63,7 +63,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 | `distrobox`  | Containerized dev environments (Podman-backed) + DistroShelf GUI |
 | `dev`        | git/gh/build tools, **Podman-as-Docker** (docker CLI alias, **Docker Compose v2** de referencia contra el socket Docker-API rootless — build de imágenes con `podman build` + `up --no-build`) + **Podman Desktop** (GUI), nvm (Node LTS), uv (Python), VS Code, the Go toolchain, and **DBeaver Community** (database IDE, via Flathub), and **Orca** (Stably's Agent Development Environment — run coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`). Orca is installed from the latest `.rpm` on GitHub Releases — no vendor repository. Plus **OpenCode 2** (terminal AI coding agent, installed per-user via the official installer into `~/.opencode/bin` and wired into the shell rc) |
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
-| `agent-skills` | Nine curated **Pocock** skills (TDD, debugging, review, domain modelling, grilling, handoff, writing for agents) for OpenCode 2, pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
+| `agent-skills` | Curated **Pocock** skills for OpenCode 2 — **core** (9), **extras** (15) or **full** (18) — pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
 | `agent-guardrails` | An OpenCode `AGENTS.md` with proportionality, delegation and verification rules, plus a **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits an existing `AGENTS.md` or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
 | `engram` | **Engram**, persistent local memory for OpenCode 2: a pinned, SHA-256-verified binary plus the upstream plugin and MCP server. Data stays in `~/.engram/engram.db`; opt-in and never installed without OpenCode 2. See [Engram](#engram-optional-engram-section) |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
@@ -132,26 +132,87 @@ commands. Update the package with `uv tool upgrade cli-anything-hub`.
 
 ### Agent skills (optional `agent-skills` section)
 
-Installs nine skills from [mattpocock/skills](https://github.com/mattpocock/skills), pinned to
+Installs curated skills from [mattpocock/skills](https://github.com/mattpocock/skills), pinned to
 `v1.3.2` (`d1478fcb140db0b93c0c8df17bcfd311844749d0`), into `~/.config/opencode/skills/` (or
-`$XDG_CONFIG_HOME/opencode/skills`):
+`$XDG_CONFIG_HOME/opencode/skills`). The default profile is `core`; choose another with
+`--agent-skills-profile core|extras|full` when the section runs. Profiles are cumulative, so
+`extras` already contains `core` and `full` contains both:
 
-`grilling`, `grill-with-docs`, `domain-modeling`, `codebase-design`, `tdd`, `diagnosing-bugs`,
-`code-review`, `handoff`, `writing-for-agents`.
+| Profile | Skills |
+|---|---|
+| `core` (default, 9) | `grilling`, `grill-with-docs`, `domain-modeling`, `codebase-design`, `tdd`, `diagnosing-bugs`, `code-review`, `handoff`, `writing-for-agents` |
+| `extras` (15) | `core` plus `pr`, `research`, `prototype`, `retro`, `improve-codebase-architecture`, `wait-what` |
+| `full` (18) | `extras` plus `to-questionnaire`, `wizard`, `grill-me` |
 
-OpenCode 2 loads the model-invoked skills by description. `grill-with-docs` and `handoff` set
-`disable-model-invocation: true` upstream, so the agent will not trigger them on its own; the
-`agent-guardrails` rules tell it to suggest them before a non-trivial change and when a session
-must continue elsewhere. The complete skill directories are copied, auxiliary files included,
-because `tdd` builds on `codebase-design` and `grill-with-docs` builds on `grilling` and
-`domain-modeling`. An existing directory is never overwritten, and a locally edited skill is
-reported and left alone.
+OpenCode 2 lists a skill to the model through its `description` unless the upstream frontmatter
+sets `disable-model-invocation: true`. Those user-invoked skills stay available but the agent
+must not trigger them by itself. In this pin the classification is:
+
+- **Model-invoked.** `core`: `grilling`, `domain-modeling`, `codebase-design`, `tdd`,
+  `diagnosing-bugs`, `code-review`, `writing-for-agents`. `extras`: `pr`, `research`,
+  `prototype`. `full` adds `wizard`.
+- **User-invoked.** `core`: `grill-with-docs` and `handoff`. `extras`: `retro`,
+  `improve-codebase-architecture`, `wait-what`. `full` adds `to-questionnaire` and `grill-me`.
+
+The complete skill directories are copied, auxiliary files included, because the skills read
+each other: `tdd` builds on `codebase-design`; `grill-with-docs` builds on `grilling` and
+`domain-modeling`; `retro` uses `writing-for-agents`; `improve-codebase-architecture` needs
+`codebase-design`, `grilling` and `domain-modeling`; `implement` and `implement-spec` use `tdd`
+and `code-review`; `grill-me` uses `grilling`; and the pipeline skills call
+`/setup-matt-pocock-skills`. Every target is in a lower or equal profile, so a cumulative profile
+never leaves a dangling reference. `pr` also ships its `CREDITS.md`, `prototype` its `LOGIC.md`
+and `UI.md`, `improve-codebase-architecture` its `HTML-REPORT.md`, `setup-matt-pocock-skills`
+its tracker/domain templates, and `wizard` its `template.sh`. The Codex-only `agents/`
+directories are dropped because OpenCode does not read them. An existing directory is never
+overwritten, and a locally edited skill is reported and left alone — including when a later
+profile is installed around it.
+
 `~/.config/opencode/agent-skills/manifest.json` records the tag, the commit and a SHA-256 per
-file; each installed skill also carries a `.installed-from` record with its source path.
+file for **every skill installed so far**, not only the ones selected on the last run; each
+installed skill also carries a `.installed-from` record with its source path.
+
+**Description tokens.** The cost is the skill descriptions OpenCode puts in front of the model,
+not the skill bodies, which load only when a skill is used. Measured with
+`tiktoken 0.14.0` over the pinned `description:` frontmatter (`o200k_base`, with
+`cl100k_base` for a second estimate); the model-visible column excludes skills whose frontmatter
+sets `disable-model-invocation: true`:
+
+| Profile | Skills | Model-invoked | All descriptions (o200k) | Model-visible (o200k) | All descriptions (cl100k) | Model-visible (cl100k) |
+|---|---|---|---|---|---|---|
+| `core` | 9 | 7 | 339 | 299 | 344 | 303 |
+| `extras` | 15 | 10 | 477 | 390 | 483 | 394 |
+| `full` | 18 | 11 | 560 | 446 | 569 | 452 |
+| `pipeline` (gated) | 14 | 7 | 480 | 299 | 486 | 303 |
+
+For comparison, the whole pinned repository (38 skills, 15 model-invoked) measures 1138/637
+tokens (o200k, all/model-visible). The `pipeline` profile adds no model-visible tokens because
+all five of its skills are user-invoked.
+
+**What is deliberately not included.** `ask-matt` is a router that points at the complete
+upstream set, including `triage`, `teach` and `wayfinder`; shipping it without those would leave
+broken references, so it is excluded from every profile. `triage`, `teach`, `wayfinder`, `misc`
+and `in-progress` are never installed. `research` stays in `extras` because OpenCode 2 documents
+subagents as always running in the background, which is exactly what it asks for.
 
 **Update is manual and deliberate.** Change `POCOCK_SKILLS_VERSION` and `POCOCK_SKILLS_COMMIT`,
 delete the affected skill directory, and re-run the section. Re-running with the same pin is a
-no-op. To uninstall, remove the nine directories and `~/.config/opencode/agent-skills/`.
+no-op. To uninstall, remove the installed skill directories and
+`~/.config/opencode/agent-skills/`; the manifest lists them.
+
+#### Pipeline (gated, not an `--with` section)
+
+`to-spec`, `to-tickets`, `implement`, `implement-spec` and `setup-matt-pocock-skills` form a
+separate `pipeline` profile. They are **not enabled**: the workflow assumes the agent can spawn
+background implementer subagents with one worktree each, and OpenCode 2 exposes background child
+sessions, worktree creation and session move as separate primitives without binding one worktree
+to each child. The section is therefore not registered in `OPTIONAL_SECTIONS`, so no `--with`
+value can select it, and `AGENT_PIPELINE_ENABLED` is `"no"`.
+
+Before enabling it, verify with a live OpenCode 2 server that a background child session can be
+created with its own worktree. Then set `AGENT_PIPELINE_ENABLED="yes"`, add `agent-pipeline` to
+`OPTIONAL_SECTIONS`, and re-run; the section's `agent_pipeline_missing_capability` probe reads
+`/openapi.json` and refuses to install if the `POST /api/session` schema still has no `worktree`
+input. `tests/agent-pipeline-support.test.sh` keeps that gate verifiable in the meantime.
 
 **Why not Superpowers / Gentle-AI / ECC.** [Superpowers](https://github.com/obra/superpowers) is
 a plugin that injects a mandatory workflow into every request (around 1,300–1,500 tokens per
@@ -176,8 +237,10 @@ Writes two things for OpenCode 2:
    stay readable. Each pattern is listed for the root, nested and `~/` forms; there are no broad
    `*secret*`/`*credentials*` rules and no `shell` denies, which would break legitimate commands.
 
-The rules list the `agent-skills` names. If you install a different skill set, edit that list
-before relying on it; the section does not detect which skills exist.
+The rules list the `agent-skills` names, split into model-invoked (the agent may trigger them)
+and user-invoked (suggest only), with the extras/optional/pipeline groups marked “only if
+installed”. If you install a different skill set, edit that list before relying on it; the
+section does not detect which skills exist.
 
 **This is not a security boundary.** It reduces accidental reads through the `read` and `edit`
 tools. `bash` (`cat .env`), `grep` and `glob` bypass it, and a prompt-injected agent can choose

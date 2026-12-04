@@ -62,6 +62,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 | `peripherals`| Solaar (Logitech HID++ — pairing, battery, per-device settings), Piper + `ratbagd` (gaming mice — DPI, buttons and LEDs written to the mouse's onboard memory), OpenRGB, input-remapper. All from Fedora's own repos: no COPR, no out-of-tree module. None of them is a driver — `hid-logitech-hidpp` is in-tree and already handles the device — they are configuration front-ends |
 | `distrobox`  | Containerized dev environments (Podman-backed) + DistroShelf GUI |
 | `dev`        | git/gh/build tools, **Podman-as-Docker** (docker CLI alias, **Docker Compose v2** de referencia contra el socket Docker-API rootless — build de imágenes con `podman build` + `up --no-build`) + **Podman Desktop** (GUI), nvm (Node LTS), uv (Python), VS Code, the Go toolchain, and **DBeaver Community** (database IDE, via Flathub), and **Orca** (Stably's Agent Development Environment — run coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`). Orca is installed from the latest `.rpm` on GitHub Releases — no vendor repository. Plus **OpenCode 2** (terminal AI coding agent, installed per-user via the official installer into `~/.opencode/bin` and wired into the shell rc) |
+| `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
 | `lutris`     | Lutris launcher (Epic / GOG / emulators / community install scripts) |
 | `heroic`     | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. Overlaps `lutris`: Heroic is store-first, Lutris is the full platform |
@@ -105,6 +106,26 @@ No driver or kernel setting is changed by that confirmation — it only acknowle
 Validate before relying on it: (1) COD passes the Activision splash and reaches the lobby, (2) mouse aim works well enough to aim, (3) no spoofing or root-hiding is needed just to launch. If the second gate fails, keep AnvilDroid for Waydroid/ARM and add Phantom. If the third fails, document the block instead of automating evasion.
 
 To revert: `sudo systemctl disable --now waydroid-container.service && sudo dnf remove waydroid anvildroid-controller`. AnvilDroid device data under `~/.local/share/anvildroid` is left untouched.
+
+### CLI-Anything (optional `cli-anything` section)
+
+Installs [CLI-Anything](https://github.com/HKUDS/CLI-Anything) as a per-user tool:
+
+```bash
+uv tool install cli-anything-hub
+cli-hub list                 # browse the registry
+cli-hub search image         # search by keyword
+cli-hub install gimp         # install a generated CLI
+cli-hub launch gimp          # run it
+```
+
+`cli-hub` puts the CLI wrapper in `~/.local/bin`; the wrapped application still has to be
+installed separately. When OpenCode is installed, the section also copies the upstream slash
+commands and `HARNESS.md` into `~/.config/opencode/commands/` (falling back to `command/` on
+older builds), adding `/cli-anything`,
+`/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and
+`/cli-anything-list`. The commands are plain Markdown, so removing those files removes the
+commands. Update the package with `uv tool upgrade cli-anything-hub`.
 
 ### VPNs (optional `tailscale` and `protonvpn` sections)
 

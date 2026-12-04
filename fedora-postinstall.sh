@@ -32,6 +32,8 @@
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
 #   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go, VS Code,
 #               DBeaver Community, Orca (Agent Development Environment), OpenCode
+#   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
+#               OpenCode /cli-anything commands (uv tool, PyPI)
 #   wine        Wine + winetricks CLI (not needed for Faugus, Steam, etc.)
 #   lutris      Lutris game launcher (Epic/GOG/emulators/install scripts)
 #   heroic      Heroic Games Launcher — GOG/Epic/Amazon libraries (Flatpak)
@@ -113,7 +115,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -583,6 +585,7 @@ declare -A SECTION_DESC=(
     [media]="mpv video player, yt-dlp downloads, EasyEffects per-device EQ + RNNoise"
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
     [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, VS Code, DBeaver, Orca, OpenCode"
+    [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [virt]="KVM/QEMU + virt-manager"
     [qol]="fonts, archives, monitors (+ Mission Center), Aura wallpapers, desktop extras"
     [legion]="Lenovo Legion power modes (native kernel check)"
@@ -637,7 +640,7 @@ MENU_CATEGORY_NAMES=(
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
-    "dev distrobox"
+    "dev distrobox cli-anything"
     "gaming wine lutris heroic aurora heronite fastclient fullsteam anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
@@ -1816,6 +1819,89 @@ REPO
     step "Flatpak + Flathub" ensure_flatpak
     step "DBeaver Community (database IDE)" \
         flatpak install -y --noninteractive flathub io.dbeaver.DBeaverCommunity
+}
+
+# CLI-Anything publishes OpenCode slash commands as Markdown files, with
+# HARNESS.md as the shared methodology they all reference. Follow the project's
+# own install layout instead of cloning the whole monorepo: OpenCode 2 reads
+# commands/, while older builds used command/. Install them owned by the real
+# user so the files stay editable without sudo.
+install_cli_anything_opencode_commands() {
+    local base="https://raw.githubusercontent.com/HKUDS/CLI-Anything/main"
+    local dir="$REAL_HOME/.config/opencode/commands"
+    local group tmp f
+    group=$(id -gn "$REAL_USER") || return 1
+
+    if [[ -d "$REAL_HOME/.config/opencode/command" && ! -d "$dir" ]]; then
+        dir="$REAL_HOME/.config/opencode/command"
+    fi
+
+    tmp=$(mktemp -d) || return 1
+    for f in cli-anything.md cli-anything-refine.md cli-anything-test.md \
+             cli-anything-validate.md cli-anything-list.md; do
+        if ! curl -fsSL "$base/opencode-commands/$f" -o "$tmp/$f"; then
+            rm -rf "$tmp"
+            return 1
+        fi
+    done
+    if ! curl -fsSL "$base/cli-anything-plugin/HARNESS.md" -o "$tmp/HARNESS.md"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    if ! install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir" ||
+       ! install -o "$REAL_USER" -g "$group" -m 0644 "$tmp"/*.md "$dir"/; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    rm -rf "$tmp"
+}
+
+section_cli-anything() {
+    header "CLI-ANYTHING — agent-native CLIs for GUI apps (+ OpenCode commands)"
+
+    # CLI-Hub is a Python package installed per-user with uv, so it never needs
+    # root after this section and never touches the system Python. The section
+    # can run alone (--only cli-anything), so fetch uv when dev did not.
+    if ! command -v uv >/dev/null 2>&1; then
+        step "uv (Python tool manager)" dnf -y install uv
+        if ! command -v uv >/dev/null 2>&1; then
+            warn "uv is still unavailable — skipping CLI-Hub"
+            FAILED_STEPS+=("cli-anything (uv missing)")
+            return
+        fi
+    fi
+
+    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping CLI-Hub and OpenCode commands"
+        FAILED_STEPS+=("cli-anything (no home directory for $REAL_USER)")
+        return
+    fi
+
+    step "CLI-Hub (cli-hub package manager)" as_user "uv tool install cli-anything-hub"
+    step_soft "Add ~/.local/bin to $REAL_USER's PATH" as_user "uv tool update-shell"
+
+    local cli_hub="$REAL_HOME/.local/bin/cli-hub"
+    if [[ -x "$cli_hub" ]]; then
+        ok "CLI-Hub: $cli_hub"
+    else
+        err "cli-hub is missing from ~/.local/bin — check 'uv tool list'"
+        FAILED_STEPS+=("cli-anything (cli-hub did not install)")
+    fi
+
+    # The CLI-Hub registry is useful on its own; the slash commands only make
+    # sense when OpenCode is installed, so do not pretend to wire an absent one.
+    if [[ -n "$(opencode_major_version)" ]]; then
+        step "OpenCode /cli-anything commands" install_cli_anything_opencode_commands
+        ok "OpenCode commands: /cli-anything, /cli-anything-refine, /cli-anything-test,"
+        ok "                   /cli-anything-validate, /cli-anything-list"
+    else
+        warn "OpenCode not found — skipped its /cli-anything commands (use --with dev)"
+    fi
+
+    ok "Browse: cli-hub list | search: cli-hub search <query> | install: cli-hub install <name>"
+    ok "Each CLI wraps a real app, so install that app too (GIMP, Blender, LibreOffice…)."
+    ok "Update the hub with: uv tool upgrade cli-anything-hub"
 }
 
 section_virt() {

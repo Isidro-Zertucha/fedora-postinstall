@@ -191,11 +191,33 @@ assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub dev.creep
 assert_contains "$README" 'dev.creeperkatze.full-steam-ahead'
 
 # Open Video Downloader (youtube-dl-gui): latest official RPM with API digest.
-assert_contains "$SCRIPT" 'mousam gsconnect fastclient fullsteam limusic ytdlgui'
+assert_contains "$SCRIPT" 'mousam gsconnect fastclient fullsteam limusic nexus ytdlgui'
 assert_contains "$SCRIPT" 'section_ytdlgui() {'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"'
 assert_contains "$README" 'Open Video Downloader'
 assert_contains "$README" 'ytdlgui'
+
+# Nexus Launcher: Microsoft Store / Xbox games as a latest-release AppImage.
+# It is opt-in, lives in the user's own folder so it can update itself, and
+# takes its menu entry and icon from the same verified archive.
+assert_contains "$SCRIPT" 'section_nexus() {'
+assert_contains "$SCRIPT" 'install_latest_github_appimage_user "domsvoboda/nexus-launcher" "-x86_64.AppImage"'
+assert_contains "$SCRIPT" '"$REAL_HOME/.local/opt/xodus-nexus/Nexus-Launcher.AppImage"'
+assert_contains "$SCRIPT" '[nexus]="Nexus Launcher — Microsoft Store / Xbox games (latest AppImage)"'
+if grep -Eq '^DEFAULT_SECTIONS=.*nexus' "$SCRIPT"; then
+    fail 'nexus must not be a default section'
+fi
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*nexus' "$SCRIPT"; then
+    fail 'nexus must be an optional section'
+fi
+assert_contains "$README" 'Microsoft Store'
+assert_contains "$README" 'Nexus Launcher'
+assert_contains "$README" '| `nexus`'
+nexus_body=$(awk -v start="section_nexus() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'dnf -y install fuse fuse-libs webkit2gtk4.1 gtk3 nss libXtst alsa-lib desktop-file-utils' <<<"$nexus_body" ||
+    fail 'nexus section must install the AppImage and Electron runtime prerequisites'
+grep -Fq 'Nexus updates itself from Settings; update-all does not refresh it.' <<<"$nexus_body" ||
+    fail 'nexus section must state how it gets updates'
 
 # Quoth: offline private voice dictation from the signed upstream Flatpak ref.
 if grep -Eq '^DEFAULT_SECTIONS=.*quoth' "$SCRIPT"; then

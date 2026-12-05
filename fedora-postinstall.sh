@@ -63,6 +63,7 @@
 #   fastclient  FastClient Minecraft launcher — official Linux RPM (no upstream digest)
 #   fullsteam   Full Steam Ahead — import games into Steam (verified Flathub)
 #   limusic     limusic audio player — self-updating latest-release AppImage.
+#   nexus       Nexus Launcher — Microsoft Store / Xbox games, latest AppImage
 #   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest
 #               release official Fedora RPM, SHA-256 verified
 #   quoth       Quoth — offline private voice dictation (signed upstream Flatpak,
@@ -119,7 +120,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -634,6 +635,7 @@ declare -A SECTION_DESC=(
     [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (latest AppImage)"
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [limusic]="limusic — music player (latest self-updating AppImage)"
+    [nexus]="Nexus Launcher — Microsoft Store / Xbox games (latest AppImage)"
     [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
     [quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"
     [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
@@ -662,7 +664,7 @@ MENU_CATEGORY_MEMBERS=(
     "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
-    "gaming wine lutris heroic aurora heronite fastclient fullsteam anvildroid"
+    "gaming wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
 )
@@ -3911,6 +3913,69 @@ section_limusic() {
     fi
     rm -rf "$tmp"
     ok "limusic updates itself from its AppImage; update-all does not refresh it."
+}
+
+section_nexus() {
+    header "NEXUS LAUNCHER — Microsoft Store / Xbox games on Linux (latest AppImage)"
+
+    # Nexus Launcher is an unofficial, Xodus-based client for Microsoft Store
+    # and PC Game Pass games. It installs its backend and its own Wine-based
+    # runtime on first run, and updates the launcher in place from Settings, so
+    # the AppImage must live in a user-writable directory. Keep everything in
+    # ~/.local instead of a root-owned /opt path.
+    step "Nexus Launcher prerequisites (AppImage + WebKit runtime)" \
+        dnf -y install fuse fuse-libs webkit2gtk4.1 gtk3 nss libXtst alsa-lib desktop-file-utils
+
+    local group
+    group=$(id -gn "$REAL_USER")
+    step "Nexus Launcher app directories" install -d \
+        -o "$REAL_USER" -g "$group" -m 0755 \
+        "$REAL_HOME/.local/opt/xodus-nexus" "$REAL_HOME/.local/bin" \
+        "$REAL_HOME/.local/share/applications"
+
+    step "Nexus Launcher (latest AppImage, SHA-256 verified)" \
+        install_latest_github_appimage_user "domsvoboda/nexus-launcher" "-x86_64.AppImage" \
+        "$REAL_HOME/.local/opt/xodus-nexus/Nexus-Launcher.AppImage"
+
+    step "Nexus Launcher command link" ln -sfn \
+        "$REAL_HOME/.local/opt/xodus-nexus/Nexus-Launcher.AppImage" \
+        "$REAL_HOME/.local/bin/xodus-nexus"
+
+    # Take the launcher and icon from the same verified AppImage so the menu
+    # entry never points at the AppImage's internal AppRun. The shipped entry
+    # uses Icon=xodus-nexus (a theme lookup); an absolute path keeps working
+    # without installing into a system-wide icon theme.
+    local tmp desktop icon
+    tmp=$(mktemp -d)
+    if step "Nexus Launcher desktop assets (from the verified AppImage)" \
+        bash -c "cd \"\$1\" && \"\$2\" --appimage-extract >/dev/null 2>&1" bash "$tmp" \
+        "$REAL_HOME/.local/opt/xodus-nexus/Nexus-Launcher.AppImage"; then
+        desktop=$(find "$tmp/squashfs-root" -maxdepth 2 -name '*.desktop' 2>/dev/null | head -n1)
+        icon=$(find "$tmp/squashfs-root/usr/share/icons" -type f -path '*/apps/*' -iname '*.png' 2>/dev/null | head -n1)
+        if [[ -n "$desktop" ]]; then
+            awk -v exe="$REAL_HOME/.local/opt/xodus-nexus/Nexus-Launcher.AppImage %U" \
+                -v icon="$REAL_HOME/.local/opt/xodus-nexus/icon.png" \
+                '$0 ~ /^Exec=/ { print "Exec=" exe; next }
+                 $0 ~ /^Icon=/ { print "Icon=" icon; next }
+                 { print }' \
+                "$desktop" > "$tmp/nexus.desktop"
+            step "Nexus Launcher desktop entry" install -D \
+                -o "$REAL_USER" -g "$group" -m 0644 \
+                "$tmp/nexus.desktop" "$REAL_HOME/.local/share/applications/xodus-nexus.desktop"
+        else
+            warn "Nexus Launcher AppImage did not expose a desktop entry; launch it from $REAL_HOME/.local/bin/xodus-nexus."
+        fi
+        if [[ -n "$icon" ]]; then
+            step "Nexus Launcher icon" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                "$icon" "$REAL_HOME/.local/opt/xodus-nexus/icon.png"
+        fi
+    else
+        warn "Nexus Launcher AppImage did not expose its desktop assets; launch it from $REAL_HOME/.local/bin/xodus-nexus."
+    fi
+    rm -rf "$tmp"
+
+    ok "First run: open Settings to install the Nexus backend and runtime, then sign in (a Microsoft Store or PC Game Pass licence is required)."
+    ok "Nexus updates itself from Settings; update-all does not refresh it."
 }
 
 section_ytdlgui() {

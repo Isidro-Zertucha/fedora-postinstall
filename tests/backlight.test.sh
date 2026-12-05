@@ -37,6 +37,9 @@ grep -q 'install_backlight_restore_hook' <<<"$legion_section" ||
 assert_contains "$README" 'backlight'
 assert_contains "$README" 'suspend'
 assert_contains "$README" '50-backlight-restore'
+assert_contains "$README" 'Fast Startup'
+assert_contains "$README" 'Armoury Crate'
+assert_contains "$README" 'Dual-boot'
 
 # ---- Behavioural check of the extracted sleep hook ------------------------
 hook=$(mktemp)

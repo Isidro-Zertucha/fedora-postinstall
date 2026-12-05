@@ -548,6 +548,23 @@ ls -l /usr/lib/systemd/system-sleep/50-backlight-restore
 
 ---
 
+### Dual-boot with Windows: ASUS keyboard backlight
+
+The ASUS embedded controller (EC) stores the keyboard backlight and Aura effect. Both
+`asusd`/`asusctl` on Linux and Armoury Crate on Windows write that same EC register, so the
+last OS to boot wins. If the keyboard comes back dark in Windows after a Fedora session:
+
+- **Disable Windows Fast Startup** (Control Panel → Power Options → "Choose what the power
+  buttons do" → uncheck "Turn on fast startup"). Fast Startup hibernates the kernel and skips
+  the EC re-initialization that Armoury Crate needs to re-apply its profile.
+- **Force a cold boot when switching OSes**: shut down fully, unplug the charger, hold the
+  power button for ~30 s to drain the EC, then boot the OS you want. This clears whatever the
+  other OS left in the EC.
+- **Boot order matters**: the last OS to start owns the EC until the next cold boot, so the
+  keyboard reflects whichever OS ran most recently.
+
+---
+
 ## After it finishes
 
 If you have an NVIDIA GPU with the proprietary driver installed, the installer

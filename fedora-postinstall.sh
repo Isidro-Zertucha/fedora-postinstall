@@ -151,6 +151,8 @@ PARALLEL_DL=""           # "" = auto-detect from network probe; or forced via --
 DNS_PROVIDER="quad9"     # --dns: quad9 (default) | cloudflare; used by the privacy section
 DNS_PROVIDER_SET=""      # "yes" when --dns was passed, to warn if privacy is not enabled
 PRIVACY_STATE_DIR="/var/lib/fedora-postinstall"   # revert script written by the privacy section
+PRIVACY_DROPIN="/etc/systemd/resolved.conf.d/99-privacy.conf"  # strict DoT config
+PRIVACY_DISPATCHER_DIR="/etc/NetworkManager/dispatcher.d"  # Proton tunnel DNS hook written by privacy
 MENU_MODE=""             # "yes" = force the interactive section picker; opens by default on a TTY with no flags
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -2910,6 +2912,83 @@ lock_per_connection_dns() {
     ok "Locked DNS on $locked profile(s); revert: bash $revert_file"
 }
 
+# Proton VPN creates a NetworkManager link named proton0 (both its WireGuard and
+# OpenVPN backends) and points it at Proton's internal resolver, 10.2.0.1 /
+# 2a07:b944::2:1. That resolver does not speak DNS-over-TLS, so the strict
+# DNSOverTLS=yes in the drop-in makes every lookup fail while the VPN is up.
+# The resolver is only reachable through the encrypted tunnel, so plain DNS to
+# it is not a leak: relax DoT for that link only and keep the strict setting for
+# ordinary traffic. NetworkManager rebuilds the link on every connection, so the
+# override has to run on each up event rather than once at install time.
+write_privacy_vpn_dns_dispatcher() {
+    local dir="${PRIVACY_DISPATCHER_DIR:-/etc/NetworkManager/dispatcher.d}"
+    local dispatcher="$dir/90-privacy-vpn-dns"
+
+    install -d -m 0755 "$dir"
+    cat > "$dispatcher" <<'DISPATCHER'
+#!/bin/bash
+# Managed by fedora-postinstall.sh --with privacy.
+# Proton VPN's internal resolver does not support DNS-over-TLS. Relax DoT for
+# the tunnel link only; its queries are already encrypted by the VPN itself.
+set -u
+iface=${1:-}
+action=${2:-}
+case "$action" in
+    up|vpn-up) ;;
+    *) exit 0 ;;
+esac
+[[ -n "$iface" ]] || exit 0
+command -v resolvectl >/dev/null 2>&1 || exit 0
+
+# Both Proton backends name the link proton0. Fall back to the internal
+# resolver address so a future rename does not silently reintroduce the bug.
+case "$iface" in
+    proton0) ;;
+    *)
+        dns=$(resolvectl dns "$iface" 2>/dev/null || true)
+        case "$dns" in
+            *10.2.0.1*|*2a07:b944::2:1*) ;;
+            *) exit 0 ;;
+        esac
+        ;;
+esac
+
+# opportunistic keeps DoT where the resolver supports it and uses plain DNS
+# otherwise, which is exactly what the resolver inside the tunnel needs.
+for _ in 1 2 3 4 5; do
+    resolvectl dnsovertls "$iface" opportunistic 2>/dev/null && break
+    sleep 0.1
+done
+resolvectl flush-caches 2>/dev/null || true
+exit 0
+DISPATCHER
+    chmod 0755 "$dispatcher"
+    # NetworkManager ignores dispatcher scripts it does not own as root.
+    chown root:root "$dispatcher" 2>/dev/null || true
+    ok "VPN DNS dispatcher written: $dispatcher"
+}
+
+# Apply the hook immediately if Proton is already connected when the section
+# runs, instead of waiting for the next connection.
+apply_privacy_vpn_dns_now() {
+    local dispatcher="${PRIVACY_DISPATCHER_DIR:-/etc/NetworkManager/dispatcher.d}/90-privacy-vpn-dns"
+    [[ -x "$dispatcher" ]] || return 0
+    if [[ -e /sys/class/net/proton0 ]]; then
+        "$dispatcher" proton0 up || true
+        ok "Applied VPN DNS compatibility to the active Proton VPN link"
+    fi
+}
+
+# Called by the protonvpn section as well: installing the VPN on a machine that
+# already uses the privacy section must not wait for a privacy re-run. The
+# function guard keeps the extracted section testable on its own.
+ensure_privacy_vpn_dns_compat() {
+    [[ -f "$PRIVACY_DROPIN" ]] || return 0
+    declare -F write_privacy_vpn_dns_dispatcher >/dev/null || return 0
+    write_privacy_vpn_dns_dispatcher
+    apply_privacy_vpn_dns_now
+}
+
 section_privacy() {
     header "PRIVACY — encrypted DNS (DNS-over-TLS via systemd-resolved)"
 
@@ -2932,7 +3011,7 @@ section_privacy() {
     # is trivial to remove. DNSOverTLS=yes is strict (a server that cannot
     # complete the TLS handshake is not used) and FallbackDNS= is emptied so
     # resolved never silently falls back to plaintext servers.
-    local dropin=/etc/systemd/resolved.conf.d/99-privacy.conf
+    local dropin="$PRIVACY_DROPIN"
     install -d -m 0755 /etc/systemd/resolved.conf.d
     cat > "$dropin" <<RESOLVED
 # Managed by fedora-postinstall.sh --with privacy
@@ -2960,12 +3039,22 @@ RESOLVED
     # domains. Without this the router's plaintext resolver stays in the loop.
     lock_per_connection_dns
 
+    # Proton's tunnel resolver cannot speak DoT, so keep strict DoT for the
+    # normal links and relax it only for proton0 when the VPN connects.
+    write_privacy_vpn_dns_dispatcher
+    if section_enabled protonvpn || rpm -q proton-vpn-gnome-desktop >/dev/null 2>&1; then
+        ok "Proton VPN: strict DoT for normal traffic, plain DNS only inside the encrypted tunnel"
+    fi
+
     # NetworkManager may have started before resolved; reloading its DNS state
     # makes it switch to the resolved backend without dropping the connection.
     if command -v nmcli >/dev/null 2>&1; then
         nmcli general reload dns-rc >/dev/null 2>&1 || true
     fi
     step "Restart systemd-resolved" systemctl restart systemd-resolved
+
+    # A Proton connection may already be up when the section is re-run.
+    apply_privacy_vpn_dns_now
 
     # Verify. A resolution failure is reported as a failed step; a missing DoT
     # marker is only a warning because the handshake may still be negotiating.
@@ -2995,6 +3084,7 @@ RESOLVED
     resolvectl status 2>/dev/null | grep -E 'Current DNS|DNS Servers|DNSOverTLS' | head -n 5 || true
 
     ok "Revert: rm -f $dropin && systemctl disable --now systemd-resolved"
+    ok "        rm -f $PRIVACY_DISPATCHER_DIR/90-privacy-vpn-dns"
     ok "        ln -sfn ../run/NetworkManager/resolv.conf /etc/resolv.conf"
     ok "        bash $PRIVACY_STATE_DIR/privacy-dns-revert.sh && systemctl restart NetworkManager"
 }
@@ -4034,6 +4124,12 @@ section_protonvpn() {
     rm -rf "$tmp"
 
     step "Proton VPN GUI + CLI (official repo)" install_protonvpn_packages
+
+    # If privacy (strict DNS-over-TLS) is already configured, Proton's internal
+    # resolver needs the per-link exception described in section_privacy.
+    if declare -F ensure_privacy_vpn_dns_compat >/dev/null; then
+        ensure_privacy_vpn_dns_compat
+    fi
 
     warn "Tray icon: on KDE Plasma it appears natively; on GNOME install libappindicator-gtk3 gnome-shell-extension-appindicator gnome-extensions-app and enable AppIndicator Support."
 }

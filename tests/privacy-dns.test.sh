@@ -34,6 +34,18 @@ assert_contains "$SCRIPT" 'ipv4.ignore-auto-dns yes ipv6.ignore-auto-dns yes'
 assert_contains "$SCRIPT" 'privacy-dns-revert.sh'
 assert_contains "$SCRIPT" 'nmcli device reapply'
 
+# Proton VPN's tunnel resolver does not speak DoT. The privacy section must
+# install a NetworkManager hook that relaxes DoT for the proton0 link only.
+assert_contains "$SCRIPT" 'write_privacy_vpn_dns_dispatcher() {'
+assert_contains "$SCRIPT" 'apply_privacy_vpn_dns_now() {'
+assert_contains "$SCRIPT" 'ensure_privacy_vpn_dns_compat() {'
+assert_contains "$SCRIPT" '90-privacy-vpn-dns'
+assert_contains "$SCRIPT" 'resolvectl dnsovertls'
+assert_contains "$SCRIPT" 'opportunistic'
+assert_contains "$SCRIPT" '10.2.0.1'
+assert_contains "$README" '90-privacy-vpn-dns'
+assert_contains "$README" 'Proton VPN compatibility'
+
 # --list must advertise it without needing root.
 listed=$(bash "$SCRIPT" --list 2>/dev/null || true)
 case "$listed" in
@@ -175,5 +187,80 @@ STUB_NO_CONNS=1 PRIVACY_STATE_DIR="$tmp/state2" lock_per_connection_dns ||
 [[ -f "$tmp/state2/privacy-dns-revert.sh" ]] || fail 'an earlier revert script was deleted'
 grep -Fq 'connection modify Old ' "$tmp/state2/privacy-dns-revert.sh" ||
     fail 'an earlier revert script was rewritten'
+
+# ---- Behavioural check of the Proton VPN hook ------------------------------
+# The dispatcher must relax DoT only for Proton's tunnel link, on up events.
+cat >"$tmp/bin/resolvectl" <<'STUB'
+#!/bin/bash
+printf '%s\n' "$*" >>"$STUB_RESOLVECTL_LOG"
+case "$*" in
+    "dns tun9") printf '%s\n' 'Link 9 (tun9): 10.2.0.1 2a07:b944::2:1' ;;
+    "dns wlan0") printf '%s\n' 'Link 3 (wlan0): 192.168.1.1' ;;
+esac
+exit 0
+STUB
+chmod +x "$tmp/bin/resolvectl"
+
+export PRIVACY_DISPATCHER_DIR="$tmp/dispatcher.d"
+export STUB_RESOLVECTL_LOG="$tmp/resolvectl.log"
+: >"$STUB_RESOLVECTL_LOG"
+
+awk '/^write_privacy_vpn_dns_dispatcher\(\) \{/{f=1} f; f && /^\}$/{exit}' \
+    "$SCRIPT" >"$tmp/dispatcher-fn.sh"
+[[ -s "$tmp/dispatcher-fn.sh" ]] || fail 'could not extract write_privacy_vpn_dns_dispatcher'
+# shellcheck disable=SC1090
+. "$tmp/dispatcher-fn.sh"
+
+write_privacy_vpn_dns_dispatcher || fail 'write_privacy_vpn_dns_dispatcher failed'
+DISPATCHER="$tmp/dispatcher.d/90-privacy-vpn-dns"
+[[ -x "$DISPATCHER" ]] || fail 'the VPN dispatcher is missing or not executable'
+grep -Fq 'proton0' "$DISPATCHER" || fail 'the dispatcher does not match proton0'
+grep -Fq 'opportunistic' "$DISPATCHER" || fail 'the dispatcher does not use opportunistic DoT'
+
+: >"$STUB_RESOLVECTL_LOG"
+"$DISPATCHER" proton0 up
+grep -Fq 'dnsovertls proton0 opportunistic' "$STUB_RESOLVECTL_LOG" ||
+    fail 'proton0 up did not relax DoT for the tunnel link'
+grep -Fq 'flush-caches' "$STUB_RESOLVECTL_LOG" ||
+    fail 'proton0 up did not flush the resolver cache'
+
+# Down events and ordinary links must be left alone. The DNS lookup itself is
+# fine; what must not happen is a DoT change or a cache flush.
+: >"$STUB_RESOLVECTL_LOG"
+"$DISPATCHER" proton0 down
+"$DISPATCHER" wlan0 up
+if grep -Eq 'dnsovertls|flush-caches' "$STUB_RESOLVECTL_LOG"; then
+    fail "the dispatcher changed an unrelated link: $(cat "$STUB_RESOLVECTL_LOG")"
+fi
+
+# A future interface rename is still handled when it carries Proton's resolver.
+: >"$STUB_RESOLVECTL_LOG"
+"$DISPATCHER" tun9 up
+grep -Fq 'dnsovertls tun9 opportunistic' "$STUB_RESOLVECTL_LOG" ||
+    fail 'the dispatcher did not detect Proton DNS on a renamed link'
+
+# The protonvpn section calls this helper: it must do nothing unless the
+# privacy drop-in exists, then install the hook.
+awk '
+    /^write_privacy_vpn_dns_dispatcher\(\) \{/ { f=1 }
+    f { print }
+    f && /^ensure_privacy_vpn_dns_compat\(\) \{/ { g=1 }
+    g && /^\}$/ { exit }
+' "$SCRIPT" >"$tmp/compat-fn.sh"
+[[ -s "$tmp/compat-fn.sh" ]] || fail 'could not extract the Proton compatibility helpers'
+# shellcheck disable=SC1090
+. "$tmp/compat-fn.sh"
+
+rm -rf "$tmp/dispatcher.d"
+PRIVACY_DROPIN="$tmp/absent.conf" ensure_privacy_vpn_dns_compat ||
+    fail 'ensure_privacy_vpn_dns_compat failed without a drop-in'
+[[ ! -e "$tmp/dispatcher.d/90-privacy-vpn-dns" ]] ||
+    fail 'the Proton hook was installed without the privacy drop-in'
+
+: >"$tmp/present.conf"
+PRIVACY_DROPIN="$tmp/present.conf" ensure_privacy_vpn_dns_compat ||
+    fail 'ensure_privacy_vpn_dns_compat failed with a drop-in'
+[[ -x "$tmp/dispatcher.d/90-privacy-vpn-dns" ]] ||
+    fail 'the Proton hook was not installed when the privacy drop-in exists'
 
 echo 'PASS: privacy section is optional, documented, and configures encrypted DNS'

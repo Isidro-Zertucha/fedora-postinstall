@@ -54,7 +54,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 
 | Section      | What it does |
 |--------------|--------------|
-| `privacy`    | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Off unless you select it in the picker |
+| `privacy`    | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Works with Proton VPN: only the encrypted tunnel link relaxes DoT (see below). Off unless you select it in the picker |
 | `automount`  | Internal **labeled BTRFS/ext4** drives mounted at boot under `/run/media/system/<LABEL>` and shown in the file manager. Fedora-native adaptation of Bazzite's `ujust automounting`: a oneshot systemd unit with `nofail`, so a missing disk cannot break boot. Skips removable devices, unlabeled partitions, anything already mounted and anything already in `/etc/fstab` — that file is never edited. NTFS/exFAT and encrypted drives stay out of scope |
 | `legion`     | LenovoLegionLinux — community fan/power control (falls back to source instructions if COPR is stale) |
 | `asus`       | asusctl + supergfxctl + **rog-control-center** (GUI for lighting and fan curves), all from the asus-linux.org COPR, plus the TUF/ROG **keyboard backlight**: the section turns it on and a udev rule restores it after every boot (`asusctl leds set off\|low\|med\|high` changes it live, `asusctl aura effect …` changes the TUF effect) |
@@ -315,7 +315,7 @@ from `tui.json(c)`, and delete `~/.config/opencode/engram-setup/` and `~/.engram
 
 ### VPNs (optional `tailscale` and `protonvpn` sections)
 
-Both sections are **opt-in** and install clients only. Neither logs in, connects, changes firewall zones, or touches DNS.
+Both sections are **opt-in** and install clients only. Neither logs in, connects, changes firewall zones, or touches DNS by itself. The one exception is coexistence with the `privacy` section: if its strict DNS-over-TLS drop-in is already present, the `protonvpn` section installs the small NetworkManager hook described in [Encrypted DNS](#encrypted-dns-privacy-section), because Proton's internal resolver cannot speak DoT.
 
 **`tailscale`** uses Fedora's own `tailscale` package — no vendor repo — and enables `tailscaled.service`. It sets your desktop user as the Tailscale operator so the tray can manage the daemon without `sudo`, then installs the official **systray** as a systemd user service. The systray is beta upstream and must not run as root. KDE Plasma supports it natively through StatusNotifierItem; on GNOME you need `gnome-shell-extension-appindicator`. Authentication is a browser flow: run `sudo tailscale up` yourself after installation. To revert: `sudo systemctl disable --now tailscaled.service && sudo dnf remove tailscale`; as your desktop user, run `systemctl --user disable --now tailscale-systray` first.
 
@@ -395,10 +395,23 @@ upstream. Profiles are re-applied in place (no link drop). A profile that carrie
 static `ipv4.dns` is reported but not rewritten — remove it if you want everything to go
 through the drop-in.
 
+**Proton VPN compatibility.** Proton VPN (both its WireGuard and OpenVPN backends) creates a
+NetworkManager link named `proton0` and points it at its own internal resolver, `10.2.0.1`
+and `2a07:b944::2:1`. That resolver does not speak DNS-over-TLS, so strict `DNSOverTLS=yes`
+would make every lookup fail while the VPN is connected. The section therefore installs
+`/etc/NetworkManager/dispatcher.d/90-privacy-vpn-dns`: on every `proton0` up event it switches
+**that link only** to `DNSOverTLS=opportunistic`. Queries to the internal resolver still travel
+inside the encrypted VPN tunnel, so they are not exposed to the network, while ordinary traffic
+keeps strict DoT to Quad9 or Cloudflare. The hook also runs immediately if Proton is already
+connected when the section is applied, and the `protonvpn` section installs it when the privacy
+drop-in is already present. Proton's own **Custom DNS** setting remains compatible:
+`opportunistic` keeps DoT when the chosen resolver supports it.
+
 Revert:
 
 ```bash
 sudo rm -f /etc/systemd/resolved.conf.d/99-privacy.conf
+sudo rm -f /etc/NetworkManager/dispatcher.d/90-privacy-vpn-dns
 sudo systemctl disable --now systemd-resolved
 sudo ln -sfn ../run/NetworkManager/resolv.conf /etc/resolv.conf
 # Restore the per-connection DNS values the script changed, then re-apply them:

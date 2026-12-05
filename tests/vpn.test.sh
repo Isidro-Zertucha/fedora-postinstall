@@ -71,6 +71,7 @@ assert_contains "$SCRIPT" 'dnf -y install proton-vpn-gnome-desktop'
 assert_contains "$SCRIPT" 'install_protonvpn_packages() {'
 assert_in "$pv_section" 'install_protonvpn_packages'
 assert_in "$pv_section" 'Stealth'
+assert_in "$pv_section" 'ensure_privacy_vpn_dns_compat'
 assert_contains "$SCRIPT" 'protonvpn-fedora-stable) label="Proton VPN (per-release)"'
 
 # Functional checks with stubbed commands.
@@ -121,6 +122,7 @@ curl() {
 }
 gpg() { printf 'fpr:::::::::%s:\n' "$FAKE_FPR"; }
 write_protonvpn_repo() { printf 'WRITE %s\n' "$*" >> "$ACTION_LOG"; }
+ensure_privacy_vpn_dns_compat() { printf 'COMPAT\n' >> "$ACTION_LOG"; }
 
 run_protonvpn() {
     : > "$OUT_LOG"
@@ -138,6 +140,7 @@ run_protonvpn 45
 assert_contains "$ACTION_LOG" 'rpm --import'
 assert_contains "$ACTION_LOG" 'write_protonvpn_repo'
 assert_contains "$ACTION_LOG" 'install_protonvpn_packages'
+assert_contains "$ACTION_LOG" 'COMPAT'
 assert_not_contains "$OUT_LOG" 'ERR'
 
 # Unsupported release must stop before any change.
@@ -154,6 +157,7 @@ assert_contains "$OUT_LOG" 'fingerprint mismatch'
 assert_not_contains "$ACTION_LOG" 'rpm --import'
 assert_not_contains "$ACTION_LOG" 'write_protonvpn_repo'
 assert_not_contains "$ACTION_LOG" 'install_protonvpn_packages'
+assert_not_contains "$ACTION_LOG" 'COMPAT'
 
 # The dnf transaction can fail after every package was installed: the
 # proton-vpn-daemon %posttrans scriptlet starts the split-tunneling unit, which

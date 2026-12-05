@@ -41,7 +41,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 
 | Section   | What it does |
 |-----------|--------------|
-| `base`    | dnf tuning (auto-probed parallel downloads), full update, RPM Fusion (free + nonfree + tainted), firmware updates via LVFS, faster boot, an `update-all` helper |
+| `base`    | dnf tuning (auto-probed parallel downloads), full update, RPM Fusion (free + nonfree + tainted), firmware updates via LVFS, faster boot, **screen/keyboard backlight restore after suspend/hibernate**, an `update-all` helper |
 | `codecs`  | Full `ffmpeg`, GStreamer plugins, and per-GPU hardware video acceleration (AMD / Intel / NVIDIA) |
 | `nvidia`  | Proprietary driver (akmod) + CUDA/NVENC, **driver branch matched to the GPU** (legacy `580xx`/`470xx`/`390xx` for pre-Turing cards), **open kernel modules** (needed for RTX 50-series), and **Secure Boot module signing** (MOK enrollment) — *auto-detected* |
 | `flatpak` | Flathub (unfiltered) + Flatseal, Warehouse (rollback, runtimes, leftover user data) and Gear Lever (AppImage integration), plus Extension Manager on GNOME |
@@ -57,7 +57,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 | `privacy`    | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Works with Proton VPN: only the encrypted tunnel link relaxes DoT (see below). Off unless you select it in the picker |
 | `automount`  | Internal **labeled BTRFS/ext4** drives mounted at boot under `/run/media/system/<LABEL>` and shown in the file manager. Fedora-native adaptation of Bazzite's `ujust automounting`: a oneshot systemd unit with `nofail`, so a missing disk cannot break boot. Skips removable devices, unlabeled partitions, anything already mounted and anything already in `/etc/fstab` — that file is never edited. NTFS/exFAT and encrypted drives stay out of scope |
 | `legion`     | LenovoLegionLinux — community fan/power control (falls back to source instructions if COPR is stale) |
-| `asus`       | asusctl + supergfxctl + **rog-control-center** (GUI for lighting and fan curves), all from the asus-linux.org COPR, plus the TUF/ROG **keyboard backlight**: the section turns it on and a udev rule restores it after every boot (`asusctl leds set off\|low\|med\|high` changes it live, `asusctl aura effect …` changes the TUF effect) |
+| `asus`       | asusctl + supergfxctl + **rog-control-center** (GUI for lighting and fan curves), all from the asus-linux.org COPR, plus the TUF/ROG **keyboard backlight**: the section turns it on, a udev rule restores it after every boot, and the sleep hook puts back the level you left after suspend/hibernate (`asusctl leds set off\|low\|med\|high` changes it live, `asusctl aura effect …` changes the TUF effect) |
 | `battery`    | Charge threshold, default 80%, persisted across reboot **and** resume. Vendor-neutral: detected from the `power_supply` sysfs class, so Lenovo, ASUS, ThinkPad, Huawei and Framework are one code path. Installs the `battery-limit` tool |
 | `peripherals`| Solaar (Logitech HID++ — pairing, battery, per-device settings), Piper + `ratbagd` (gaming mice — DPI, buttons and LEDs written to the mouse's onboard memory), OpenRGB, input-remapper. All from Fedora's own repos: no COPR, no out-of-tree module. None of them is a driver — `hid-logitech-hidpp` is in-tree and already handles the device — they are configuration front-ends |
 | `distrobox`  | Containerized dev environments (Podman-backed) + DistroShelf GUI |
@@ -521,6 +521,29 @@ full`, charge to 100%, then set the cap back.
 
 > If GNOME's **Settings → Power → Battery charge limit** is also on, set the limit in one place
 > only — both write the same sysfs attribute. Same for `asusctl -c` if `asusctl` is installed.
+
+---
+
+## Suspend and hibernate: screen and keyboard backlight
+
+Some laptop firmware — ASUS TUF/ROG among them — resets the panel and the keyboard backlight to
+their defaults on resume: the screen comes back at minimum and the keyboard light at 0 (off).
+`systemd-backlight` only saves at shutdown, and the desktop power daemon does not put the screen
+back on every resume, so the levels you had before sleeping are simply lost.
+
+The installer drops `/usr/lib/systemd/system-sleep/50-backlight-restore`. Before any sleep state it
+records the current value of every `/sys/class/backlight/*` device and every `*kbd_backlight*` LED
+in `/run/fedora-postinstall/backlight`; after resume it writes those same values back. It covers
+suspend, hibernate, hybrid-sleep and suspend-then-hibernate, skips machines with no backlight, and
+never touches non-keyboard LEDs (caps lock, LAN, Wi-Fi).
+
+Set the brightness you want **once after installing** and then suspend normally: the hook saves the
+live value on the way down, so the first sleep after installation is the one that establishes it.
+If a resume still comes back dark, check that the hook is present and executable:
+
+```bash
+ls -l /usr/lib/systemd/system-sleep/50-backlight-restore
+```
 
 ---
 

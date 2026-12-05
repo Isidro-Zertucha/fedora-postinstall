@@ -949,6 +949,77 @@ run_menu() {
     log "Selected: $ONLY_SECTIONS"
 }
 
+# Several laptops (ASUS TUF/ROG among them) reset both the panel and the
+# keyboard backlight to their firmware defaults when the machine sleeps: the
+# screen comes back at minimum and the keyboard light at 0 (off). On top of
+# that, systemd-backlight only saves at shutdown, and the desktop power daemon
+# does not put the screen back on every resume. Record the real values on the
+# way down and write them back on the way up, whatever the sleep state was.
+install_backlight_restore_hook() {
+    local hook=/usr/lib/systemd/system-sleep/50-backlight-restore
+    install -d -m 0755 /usr/lib/systemd/system-sleep
+    cat > "$hook" <<'BACKLIGHT'
+#!/usr/bin/env bash
+# Managed by fedora-postinstall.sh.
+#
+# Some laptops reset the panel and the keyboard backlight to their firmware
+# defaults on resume (screen at minimum, keyboard light off). systemd-backlight
+# saves only at shutdown, so save both here before sleep and restore them after
+# suspend, hibernate, hybrid-sleep or suspend-then-hibernate.
+#
+# BACKLIGHT_SYSFS_ROOT and BACKLIGHT_STATE_DIR exist for the test suite; the
+# sleep hook itself always uses the defaults.
+set -uo pipefail
+
+sysfs=${BACKLIGHT_SYSFS_ROOT:-/sys}
+state=${BACKLIGHT_STATE_DIR:-/run/fedora-postinstall/backlight}
+
+restore_one() {
+    local saved=$1 dev=$2 value i
+    [[ -r $saved && -w $dev/brightness ]] || return 0
+    value=$(cat "$saved" 2>/dev/null) || return 0
+    [[ $value =~ ^[0-9]+$ ]] || return 0
+    # The driver can finish re-registering a moment after the resume hook
+    # starts; retry briefly instead of silently leaving the firmware default.
+    for i in 1 2 3 4 5; do
+        printf '%s\n' "$value" >"$dev/brightness" 2>/dev/null && return 0
+        sleep 0.2
+    done
+    return 0
+}
+
+case ${1:-} in
+    pre)
+        rm -rf "$state"
+        install -d -m 0755 "$state" || exit 0
+        for dev in "$sysfs"/class/backlight/*; do
+            [[ -r $dev/brightness ]] || continue
+            cat "$dev/brightness" >"$state/backlight-${dev##*/}" 2>/dev/null || true
+        done
+        for dev in "$sysfs"/class/leds/*kbd_backlight*; do
+            [[ -r $dev/brightness ]] || continue
+            cat "$dev/brightness" >"$state/led-${dev##*/}" 2>/dev/null || true
+        done
+        ;;
+    post)
+        [[ -d $state ]] || exit 0
+        for saved in "$state"/backlight-*; do
+            [[ -e $saved ]] || continue
+            restore_one "$saved" "$sysfs/class/backlight/${saved##*/backlight-}"
+        done
+        for saved in "$state"/led-*; do
+            [[ -e $saved ]] || continue
+            restore_one "$saved" "$sysfs/class/leds/${saved##*/led-}"
+        done
+        rm -rf "$state"
+        ;;
+esac
+exit 0
+BACKLIGHT
+    chmod 0755 "$hook"
+    ok "Screen and keyboard brightness restored after suspend/hibernate"
+}
+
 # ---------------------------------------------------------------------------
 # Default sections
 # ---------------------------------------------------------------------------
@@ -997,6 +1068,10 @@ section_base() {
         step "Disable NetworkManager-wait-online (faster boot)" \
             systemctl disable NetworkManager-wait-online.service
     fi
+
+    # Generic across vendors: the hook simply skips machines where the backlight
+    # or the keyboard LED is not exposed, so it costs nothing on a desktop.
+    install_backlight_restore_hook
 
     # Refresh our managed update helper on every installer run so existing
     # systems receive safety fixes instead of keeping the first version forever.
@@ -3128,6 +3203,11 @@ section_legion() {
 
 section_asus() {
     header "ASUS — asusctl + supergfxctl (asus-linux.org)"
+
+    # The firmware resets the keyboard LED (and the panel) on resume, so the
+    # boot step below is not enough. Install the generic sleep hook first: it
+    # still lands if the COPR is unavailable and this section stops early.
+    install_backlight_restore_hook
 
     # Actively built (last rebuild Jun 2026) and the COPR asus-linux.org itself
     # points at — there is no in-repo alternative for asusctl/supergfxctl.

@@ -33,6 +33,12 @@ assert_contains "$SCRIPT" '/etc/udev/rules.d/99-asus-kbd-backlight.rules'
 assert_contains "$SCRIPT" 'asusctl leds set med'
 assert_contains "$SCRIPT" 'asusctl aura effect'
 
+# The firmware also resets the LED on resume, so the section must install the
+# sleep hook that puts the user's level back (the boot rule cannot do that).
+asus_section=$(awk '/^section_asus\(\) \{/{f=1} f{print} f&&/^}$/{exit}' "$SCRIPT")
+grep -q 'install_backlight_restore_hook' <<<"$asus_section" ||
+    fail 'section_asus must install the backlight restore hook'
+
 rule=$(awk "/<<'ASUSKBD'/{f=1;next} /^ASUSKBD\$/{f=0} f" "$SCRIPT") ||
     fail 'could not extract the ASUSKBD heredoc'
 [[ -n "$rule" ]] || fail 'ASUSKBD heredoc is empty'

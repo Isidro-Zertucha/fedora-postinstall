@@ -13,7 +13,8 @@ assert_contains() {
 bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 
 # The hook is generic: it must be installed by the always-on base section, and
-# again by the ASUS section so --only asus still fixes the keyboard light.
+# again by the laptop sections so --only asus / --only legion still fixes the
+# panel and keyboard light.
 assert_contains "$SCRIPT" 'install_backlight_restore_hook() {'
 assert_contains "$SCRIPT" '/usr/lib/systemd/system-sleep/50-backlight-restore'
 assert_contains "$SCRIPT" 'BACKLIGHT_SYSFS_ROOT'
@@ -27,6 +28,10 @@ grep -q 'install_backlight_restore_hook' <<<"$base_section" ||
 asus_section=$(awk '/^section_asus\(\) \{/{f=1} f{print} f&&/^}$/{exit}' "$SCRIPT")
 grep -q 'install_backlight_restore_hook' <<<"$asus_section" ||
     fail 'section_asus must install the backlight restore hook'
+
+legion_section=$(awk '/^section_legion\(\) \{/{f=1} f{print} f&&/^}$/{exit}' "$SCRIPT")
+grep -q 'install_backlight_restore_hook' <<<"$legion_section" ||
+    fail 'section_legion must install the backlight restore hook'
 
 # README must explain the behaviour, including the manual recovery path.
 assert_contains "$README" 'backlight'

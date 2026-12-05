@@ -3167,6 +3167,11 @@ RESOLVED
 section_legion() {
     header "LEGION — Lenovo Legion power/fan control"
 
+    # The firmware can reset the panel and the keyboard LED on resume like any
+    # other laptop, and `base` already installs the generic sleep hook. Install
+    # it here too so `--only legion` still restores both after sleeping.
+    install_backlight_restore_hook
+
     # The mainline kernel now carries the whole Lenovo WMI stack under
     # drivers/platform/x86/lenovo/: wmi-gamezone.c (LENOVO_WMI_GAMEZONE) and
     # wmi-other.c (LENOVO_WMI_TUNING), both wired into ACPI_PLATFORM_PROFILE.

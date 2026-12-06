@@ -219,6 +219,21 @@ grep -Fq 'dnf -y install fuse fuse-libs webkit2gtk4.1 gtk3 nss libXtst alsa-lib 
 grep -Fq 'Nexus updates itself from Settings; update-all does not refresh it.' <<<"$nexus_body" ||
     fail 'nexus section must state how it gets updates'
 
+# OpenMouse Desktop: native configurator for Logitech/Razer/ODM mice. It is
+# opt-in and does not depend on Chromium/WebHID or the OpenMouse Bridge.
+assert_contains "$SCRIPT" 'section_openmouse() {'
+assert_contains "$SCRIPT" 'install_latest_github_tarball_user "OpenMouse-Project/Desktop"'
+assert_contains "$SCRIPT" '"openmouse-desktop-linux-x86_64.tar.gz"'
+assert_contains "$SCRIPT" '[openmouse]="OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+ mice"'
+if grep -Eq '^DEFAULT_SECTIONS=.*openmouse' "$SCRIPT"; then
+    fail 'openmouse must not be a default section'
+fi
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*openmouse' "$SCRIPT"; then
+    fail 'openmouse must be an optional section'
+fi
+assert_contains "$README" '| `openmouse`'
+assert_contains "$README" 'OpenMouse Desktop'
+
 # Quoth: offline private voice dictation from the signed upstream Flatpak ref.
 if grep -Eq '^DEFAULT_SECTIONS=.*quoth' "$SCRIPT"; then
     fail 'quoth must not be a default section'

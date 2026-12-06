@@ -29,6 +29,8 @@
 #   peripherals Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper
 #               — all from Fedora's own repos, no COPR and no out-of-tree
 #               kernel modules
+#   openmouse   OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+
+#               mice, including ODM receivers Solaar/Piper do not reach
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
 #   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go, VS Code,
 #               DBeaver Community, Orca (Agent Development Environment), OpenCode
@@ -120,7 +122,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -281,6 +283,28 @@ install_latest_github_appimage_user() (
     curl -fsSL "$url" -o "$app"
     printf '%s  %s\n' "$sha" "$app" | sha256sum -c -
     install -D -o "$REAL_USER" -g "$group" -m 0755 "$app" "$target"
+)
+
+# Latest GitHub release tarball into a directory owned by the desktop user.
+# Same reason as the AppImage helper: OpenMouse Desktop replaces its own binary
+# in place when it updates, so a root-owned /opt copy would break that update.
+install_latest_github_tarball_user() (
+    set -euo pipefail
+    local repo="$1" suffix="$2" target="$3"
+    local url sha tmp archive group
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
+    [[ -n "$url" && -n "$sha" ]]
+    group=$(id -gn "$REAL_USER")
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    archive="$tmp/${url##*/}"
+    curl -fsSL "$url" -o "$archive"
+    printf '%s  %s\n' "$sha" "$archive" | sha256sum -c -
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$target"
+    tar -xzf "$archive" -C "$target" --strip-components=1 --no-same-owner
+    chown -R "$REAL_USER:$group" "$target"
+    [[ -x "$target/openmouse-desktop" ]]
 )
 
 # $0 is a usable path only when the script sits on disk. Run the documented
@@ -614,6 +638,7 @@ declare -A SECTION_DESC=(
     [asus]="asusctl + supergfxctl + rog-control-center + keyboard backlight (ASUS laptops)"
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
+    [openmouse]="OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+ mice"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
     [wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"
     [lutris]="launcher for Epic/GOG/emulators/install scripts"
@@ -661,7 +686,7 @@ MENU_CATEGORY_NAMES=(
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
-    "privacy base codecs nvidia snapper virt automount battery legion asus peripherals gametweaks tailscale protonvpn"
+    "privacy base codecs nvidia snapper virt automount battery legion asus peripherals openmouse gametweaks tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "gaming wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
@@ -3674,6 +3699,180 @@ section_peripherals() {
     ok "Piper's GUI can expose fewer buttons than the mouse has — 'ratbagctl' reaches all of them"
     ok "Wireless mice are often configurable only while cabled; settings persist in onboard memory"
     ok "OpenRGB: motherboard and RAM controllers may also need 'modprobe i2c-dev'"
+}
+
+section_openmouse() {
+    header "OPENMOUSE — native mouse tuning for Logitech, Razer and ODM mice"
+
+    # OpenMouse Desktop is a native GPUI/Rust app that talks to the mouse over
+    # hidraw. Unlike the browser panel it needs no Chromium/WebHID and no
+    # OpenMouse Bridge, which the web version requires for Razer's protected
+    # collections and for many ODM mice (Ajazz, Attack Shark, VXE, ATK...).
+    #
+    # It is not a driver either: it writes DPI, polling rate, buttons, macros
+    # and lighting to the device's onboard memory. That makes it the only tool
+    # here that also reaches cheap 2.4 GHz ODM receivers, which Solaar (HID++)
+    # and Piper/ratbagd do not. Runtime libraries are the ones the release
+    # README lists for Fedora.
+    step "OpenMouse Desktop runtime libraries" dnf -y install \
+        systemd-libs libxkbcommon libxkbcommon-x11 libxcb libwayland-client \
+        vulkan-loader polkit curl tar
+
+    local group
+    group=$(id -gn "$REAL_USER")
+    step "OpenMouse Desktop directories" install -d \
+        -o "$REAL_USER" -g "$group" -m 0755 \
+        "$REAL_HOME/.local/share/openmouse-desktop" "$REAL_HOME/.local/bin" \
+        "$REAL_HOME/.local/share/applications"
+
+    # The app updates itself in place, so the install directory must belong to
+    # the desktop user; a root-owned /opt copy would make that update fail.
+    step "OpenMouse Desktop (latest Linux tarball, SHA-256 verified)" \
+        install_latest_github_tarball_user "OpenMouse-Project/Desktop" \
+        "openmouse-desktop-linux-x86_64.tar.gz" \
+        "$REAL_HOME/.local/share/openmouse-desktop"
+
+    step "OpenMouse Desktop command link" ln -sfn \
+        "$REAL_HOME/.local/share/openmouse-desktop/openmouse-desktop" \
+        "$REAL_HOME/.local/bin/openmouse-desktop"
+
+    # /dev/hidraw* is root-only by default and the settings live on the vendor
+    # collection, not on the mouse collection. The helper opens only the
+    # hidraw nodes of USB devices that expose a mouse interface, so a combo
+    # receiver's keyboard side never lands in the ACL. TAG+="uaccess" is enough
+    # on Fedora, where systemd-logind always turns it into a seat ACL.
+    local rule helper
+    rule=$(mktemp)
+    helper=$(mktemp)
+    cat > "$helper" <<'OPENMOUSE_HELPER'
+#!/bin/sh
+# OpenMouse Desktop udev helper for /etc/udev/rules.d/69-openmouse-desktop.rules;
+# safe to delete with it. Succeeds when the hidraw device at sysfs path $1
+# belongs to a USB device with a mouse interface: a boot-protocol mouse, or a
+# HID interface whose report descriptor has a Generic Desktop Mouse collection.
+dev=$(readlink -f "$1/device") || exit 1
+while [ ! -f "$dev/bNumInterfaces" ]; do
+    [ "$dev" != / ] || exit 1
+    dev=$(dirname "$dev")
+done
+interfaces="$dev/${dev##*/}:"
+want=$(($(cat "$dev/bNumInterfaces")))
+
+# Whether report descriptor $1 has a Generic Desktop Mouse application
+# collection. Parses HID items, so a Report ID between the Usage Page and the
+# Usage, or a 2-byte Usage Page, still counts. Short usages take the Usage
+# Page in force at the main item; 4-byte usages carry their own.
+is_mouse_descriptor() {
+    set -- $(od -An -tu1 -v "$1")
+    page=0
+    usages=""
+    while [ "$#" -gt 0 ]; do
+        prefix=$1
+        shift
+        if [ "$prefix" -eq 254 ]; then
+            [ "$#" -ge 2 ] || return 1
+            skip=$(($1 + 2))
+            [ "$#" -ge "$skip" ] || return 1
+            shift "$skip"
+            continue
+        fi
+        size=$((prefix & 3))
+        [ "$size" -eq 3 ] && size=4
+        [ "$#" -ge "$size" ] || return 1
+        value=0
+        byte=0
+        while [ "$byte" -lt "$size" ]; do
+            value=$((value | ($1 << (8 * byte))))
+            shift
+            byte=$((byte + 1))
+        done
+        kind=$(((prefix >> 2) & 3))
+        case "$kind:$((prefix >> 4))" in
+            1:0) page=$value ;;
+            2:0)
+                if [ "$size" -eq 4 ]; then usages="$usages $value"; else usages="$usages s$value"; fi
+                ;;
+            0:10)
+                if [ "$value" -eq 1 ]; then
+                    for usage in $usages; do
+                        case "$usage" in s*) usage=$(((page << 16) | ${usage#s})) ;; esac
+                        [ "$usage" -eq 65538 ] && return 0
+                    done
+                fi
+                ;;
+        esac
+        [ "$kind" -eq 0 ] && usages=""
+    done
+    return 1
+}
+
+# On hotplug the interfaces, and the report descriptors under them, appear
+# one by one: wait (up to a second) until every interface and every HID
+# interface's descriptor is there.
+complete() {
+    count=0
+    for interface in "$interfaces"*; do
+        [ -e "$interface" ] || return 1
+        count=$((count + 1))
+        [ "$(cat "$interface/bInterfaceClass" 2>/dev/null)" = 03 ] || continue
+        for descriptor in "$interface"/*/report_descriptor; do
+            [ -e "$descriptor" ] || return 1
+        done
+    done
+    [ "$count" -ge "$want" ]
+}
+tries=0
+until complete || [ "$tries" -ge 10 ]; do
+    tries=$((tries + 1))
+    sleep 0.1
+done
+
+for interface in "$interfaces"*; do
+    [ "$(cat "$interface/bInterfaceClass" 2>/dev/null)" = 03 ] || continue
+    [ "$(cat "$interface/bInterfaceProtocol" 2>/dev/null)" = 02 ] && exit 0
+    for descriptor in "$interface"/*/report_descriptor; do
+        [ -r "$descriptor" ] && is_mouse_descriptor "$descriptor" && exit 0
+    done
+done
+exit 1
+OPENMOUSE_HELPER
+    cat > "$rule" <<'OPENMOUSE_RULE'
+# OpenMouse Desktop: let the signed-in user reach mice over hidraw.
+# Installed by fedora-postinstall; safe to delete on uninstall.
+# Every hidraw node of a USB device with a mouse interface (a mouse or its
+# receiver), including the vendor interface its settings go through.
+SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", PROGRAM="/bin/sh /etc/udev/openmouse-desktop-is-mouse %S%p", TAG+="uaccess"
+OPENMOUSE_RULE
+    step "OpenMouse hidraw udev helper" install -D -m 0644 "$helper" \
+        /etc/udev/openmouse-desktop-is-mouse
+    step "OpenMouse hidraw udev rule" install -D -m 0644 "$rule" \
+        /etc/udev/rules.d/69-openmouse-desktop.rules
+    rm -f "$rule" "$helper"
+    step_soft "Reload udev rules" udevadm control --reload-rules
+    step_soft "Apply OpenMouse udev rule to connected mice" \
+        udevadm trigger --subsystem-match=hidraw --action=change
+    udevadm settle --timeout=5 || true
+
+    local tmp
+    tmp=$(mktemp)
+    cat > "$tmp" <<EOF
+[Desktop Entry]
+Type=Application
+Name=OpenMouse Desktop
+Comment=Configure gaming mice and keyboards
+Exec="$REAL_HOME/.local/share/openmouse-desktop/openmouse-desktop"
+Icon=$REAL_HOME/.local/share/openmouse-desktop/openmouse-app-icon.png
+Terminal=false
+Categories=Utility;Settings;HardwareSettings;
+EOF
+    step "OpenMouse Desktop menu entry" install -D \
+        -o "$REAL_USER" -g "$group" -m 0644 "$tmp" \
+        "$REAL_HOME/.local/share/applications/app.openmouse.desktop.desktop"
+    rm -f "$tmp"
+
+    ok "Pick your mouse in the app; DPI, polling, buttons and lighting are written to its onboard memory."
+    ok "Autostart is off by default: enable it in the app for per-game profiles and tray battery."
+    ok "$UPDATE_NOTICE"
 }
 
 section_wine() {

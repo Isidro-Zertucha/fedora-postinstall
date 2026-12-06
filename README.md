@@ -23,8 +23,8 @@ behave like GNOME. Separate script, separate command — it is not part of the p
 curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh | sudo bash
 ```
 
-That is all. With **no arguments**, the script opens a step-by-step picker: it walks through six
-categories — System & hardware, Desktop & info, Development, Gaming, Media & creativity and
+That is all. With **no arguments**, the script opens a step-by-step picker: it walks through seven
+categories — System, Hardware, Desktop & info, Development, Gaming, Media & creativity and
 Productivity — one screen at a time. Defaults come pre-checked, optionals start unchecked.
 Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip), `←`/`→` to change category,
 `a`/`n` to select or clear the current category, and `ENTER` to advance. The last screen shows the
@@ -52,50 +52,86 @@ by themselves, so nothing ever hangs waiting for a prompt.
 
 ### Optional sections (choose them in the picker)
 
+The picker groups these by theme. The installer still runs them in catalog
+order; the headings below only make the choices easier to scan.
+
+#### System
+
 | Section      | What it does |
 |--------------|--------------|
 | `privacy`    | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Works with Proton VPN: only the encrypted tunnel link relaxes DoT (see below). Off unless you select it in the picker |
+| `tailscale`  | **Tailscale** mesh VPN from Fedora's own repos (no vendor repo), with the official **systray** configured for your desktop user. Login stays a manual browser flow. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
+| `protonvpn`  | **Proton VPN** GUI + CLI from Proton's **official per-Fedora RPM repo**, with the signing-key fingerprint verified before import. Includes Stealth/Smart Protocol on Linux; adds a vendor repo that needs checking before a Fedora upgrade. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
+
+#### Hardware
+
+| Section      | What it does |
+|--------------|--------------|
 | `automount`  | Internal **labeled BTRFS/ext4** drives mounted at boot under `/run/media/system/<LABEL>` and shown in the file manager. Fedora-native adaptation of Bazzite's `ujust automounting`: a oneshot systemd unit with `nofail`, so a missing disk cannot break boot. Skips removable devices, unlabeled partitions, anything already mounted and anything already in `/etc/fstab` — that file is never edited. NTFS/exFAT and encrypted drives stay out of scope |
 | `legion`     | Lenovo Legion power/fan control through the **native kernel** `platform_profile` (Fn+Q, `powerprofilesctl`, or the desktop power panel). It deliberately does **not** install the stale LenovoLegionLinux DKMS module: if the kernel lacks support it prints the manual build steps instead. It also installs the generic sleep hook, so the panel and keyboard backlight come back after suspend/hibernate |
 | `asus`       | asusctl + supergfxctl + **rog-control-center** (GUI for lighting and fan curves), all from the asus-linux.org COPR, plus the TUF/ROG **keyboard backlight**: the section turns it on, a udev rule restores it after every boot, and the sleep hook puts back the level you left after suspend/hibernate (`asusctl leds set off\|low\|med\|high` changes it live, `asusctl aura effect …` changes the TUF effect) |
 | `battery`    | Charge threshold, default 80%, persisted across reboot **and** resume. Vendor-neutral: detected from the `power_supply` sysfs class, so Lenovo, ASUS, ThinkPad, Huawei and Framework are one code path. Installs the `battery-limit` tool |
 | `peripherals`| Solaar (Logitech HID++ — pairing, battery, per-device settings), Piper + `ratbagd` (gaming mice — DPI, buttons and LEDs written to the mouse's onboard memory), OpenRGB, input-remapper. All from Fedora's own repos: no COPR, no out-of-tree module. None of them is a driver — `hid-logitech-hidpp` is in-tree and already handles the device — they are configuration front-ends |
 | `openmouse`  | **OpenMouse Desktop**, a native GPUI/Rust configurator for 100+ gaming mice and keyboards (Logitech, Razer, plus ODM brands such as Ajazz, Attack Shark, VXE and ATK that Solaar/Piper do not reach). Latest Linux tarball from GitHub with SHA-256 verification, installed under `~/.local` so its in-app updater can replace it; a mouse-only `udev` rule opens the vendor `hidraw` collection without exposing a combo receiver's keyboard. It is not a driver, and it needs no Chromium/WebHID or Bridge. Opt-in only; autostart stays off by default |
-| `distrobox`  | Containerized dev environments (Podman-backed) + DistroShelf GUI |
+
+#### Desktop & info
+
+| Section      | What it does |
+|--------------|--------------|
+| `mycomputer` | **My Computer**, a drives/volumes panel for GNOME Files (Nautilus) from upstream's own COPR. Optional because it hooks Nautilus internals rather than the stable extension API, and the COPR only builds for Fedora 43+. GNOME-only: it does nothing if Nautilus is absent |
+| `mousam`     | **Mousam**, a weather desktop widget from verified Flathub (`io.github.amit9838.mousam`) |
+| `gsconnect`  | **GSConnect**, the KDE Connect implementation for GNOME — notifications, clipboard, file transfer, media and volume control with your phone. Installed from Fedora's own package (`gnome-shell-extension-gsconnect` + `nautilus-gsconnect`) and enabled for your user. GNOME only: Plasma already ships KDE Connect, and the two must not run together. Pairing needs the KDE Connect service allowed in your Wi-Fi firewall zone, for example `sudo firewall-cmd --permanent --zone=home --add-service=kdeconnect && sudo firewall-cmd --reload` |
+
+#### Development
+
+| Section      | What it does |
+|--------------|--------------|
 | `dev`        | git/gh/build tools, **Podman-as-Docker** (docker CLI alias, **Docker Compose v2** de referencia contra el socket Docker-API rootless — build de imágenes con `podman build` + `up --no-build`) + **Podman Desktop** (GUI), nvm (Node LTS), uv (Python), VS Code, the Go toolchain, and **DBeaver Community** (database IDE, via Flathub), and **Orca** (Stably's Agent Development Environment — run coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`). Orca is installed from the latest `.rpm` on GitHub Releases — no vendor repository. Plus **OpenCode 2** (terminal AI coding agent, installed per-user via the official installer into `~/.opencode/bin` and wired into the shell rc) |
+| `distrobox`  | Containerized dev environments (Podman-backed) + DistroShelf GUI |
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
 | `agent-skills` | Curated **Pocock** skills for OpenCode 2 — **core** (9), **extras** (15) or **full** (18) — pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
 | `agent-pipeline` | The Pocock **spec → tickets → implement** workflow (`to-spec`, `to-tickets`, `implement`, `setup-matt-pocock-skills`) on top of `core`. Opt-in and single-workspace: one ticket at a time in the current checkout, no per-ticket worktrees. See [Pipeline](#pipeline-optional-agent-pipeline-section) |
 | `agent-guardrails` | An OpenCode `AGENTS.md` with proportionality, delegation and verification rules, plus a **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits an existing `AGENTS.md` or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
 | `engram` | **Engram**, persistent local memory for OpenCode 2: a pinned, SHA-256-verified binary plus the upstream plugin and MCP server. Data stays in `~/.engram/engram.db`; opt-in and never installed without OpenCode 2. See [Engram](#engram-optional-engram-section) |
+
+#### Gaming
+
+| Section      | What it does |
+|--------------|--------------|
+| `gaming`     | Steam, `steam-devices`, gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, **Faugus** (minimal UMU/Proton launcher, native COPR), `vm.max_map_count` tweak |
+| `gametweaks` | `scx_lavd` scheduler as a **toggle** (stock kernel) + `split_lock_detect=off` |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
 | `lutris`     | Lutris launcher (Epic / GOG / emulators / community install scripts) |
 | `heroic`     | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. Overlaps `lutris`: Heroic is store-first, Lutris is the full platform |
-| `gametweaks` | `scx_lavd` scheduler as a **toggle** (stock kernel) + `split_lock_detect=off` |
-| `gaming`     | Steam, `steam-devices`, gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, **Faugus** (minimal UMU/Proton launcher, native COPR), `vm.max_map_count` tweak |
+| `aurora`     | **Aurora**, a Steam-style game launcher, installed from the latest GitHub release with SHA-256 verification from the release API. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or `gaming`. You accept the risk of whatever the latest beta tag ships |
+| `heronite`   | **Heronite**, a multi-store game library and launcher, installed from the latest Fedora RPM on GitHub Releases and verified against that release's `SHA256SUMS`. Opt-in only, not part of `gaming` |
+| `fastclient` | **FastClient**, a Minecraft launcher installed from the official Linux RPM at `https://files.fastclient.net/`. Upstream publishes no checksum, so this is the one install in the catalog that cannot be digest-verified |
+| `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
+| `nexus`      | **Nexus Launcher**, an unofficial Xodus-based client for **Microsoft Store / Xbox (PC Game Pass)** games. Latest GitHub release AppImage with SHA-256 verification, installed under `~/.local` so its in-app updater can replace it; the desktop entry and icon come from the verified AppImage. On first run it downloads the Nexus backend and its Wine-based runtime. Opt-in only, not part of `gaming`; a valid Microsoft Store purchase or PC Game Pass subscription is required |
+| `anvildroid` | **AnvilDroid** + Waydroid for Android games, including **COD Mobile**. Opt-in only: the installer adds Waydroid from Fedora's repos, enables its container service and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification. AMD + Mesa is the default; NVIDIA requires answering `s` to an interactive prompt. See [AnvilDroid / COD Mobile](#anvildroid--cod-mobile-optional-anvildroid-section) for the manual validation gates, GUI steps and account-risk warning |
+
+#### Media & creativity
+
+| Section      | What it does |
+|--------------|--------------|
 | `streaming` | OBS Studio + virtual camera (`v4l2loopback`) — screen capture and streaming. Split out of `media` on purpose: OBS is a niche tool and drags a kernel module with it, so it belongs behind an opt-in, while mpv/yt-dlp stay in the defaults |
 | `creative`   | GIMP, Inkscape, Kdenlive, **Drift**, Audacity, Blender, draw.io. All Flatpaks: every one is published on Flathub by its own upstream and tracks releases immediately, while Fedora's builds trail (Blender and Kdenlive worst of all), and none of them needs host integration. Drift is the quick-export counterpart to Kdenlive (Qt6/FFmpeg, Reels/Shorts, no subscription); draw.io Desktop is the web editor with the network side cut out — no account, no upload, files stay local as diffable `.drawio` XML |
+| `photos`     | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
+| `upscayl`    | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
+| `limusic`    | **limusic**, a music player installed as `~/AppImages/limusic.AppImage` from the latest GitHub release AppImage with SHA-256 verification from the release API. Its desktop entry and icon are taken from the verified AppImage and installed in the user's app menu; the AppImage updates itself in place, so no RPM Fusion or `mpv-libs` is needed. FUSE 2 is installed when needed |
+| `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the `media` section already installs the `yt-dlp` CLI |
+
+#### Productivity
+
+| Section      | What it does |
+|--------------|--------------|
 | `communication` | **Discord** from the official stable RPM, Telegram and ZapZap (WhatsApp — the platform has no Linux client and no API, so every option wraps WhatsApp Web; ZapZap is the one with tray icon, native notifications and multi-account). Telegram and ZapZap come from Flathub |
 | `reading`    | Foliate PDF/EPUB reader (PDF, EPUB, MOBI, FB2, CBZ, dark mode, notes) plus **free offline voice** (`speech-dispatcher` + `speech-dispatcher-espeak-ng` / eSpeak NG, no account or paid API), and **NewsFlash** RSS reader (Flathub). Foliate is native for sandbox-free access to mounted drives; NewsFlash complements it for feeds/articles. |
 | `browser`    | Brave (Chromium-based, Flathub build from Brave itself). Fedora's default browser stays Firefox; this section only installs an alternative. **No vendor RPM repo, deliberately** — Brave ships one channel with no per-Fedora chroots, the same upgrade risk that keeps ONLYOFFICE off its vendor repo |
 | `filesharing`| LocalSend (AirDrop-style device-to-device transfer over the LAN, no account — Flathub), FreeFileSync + RealTimeSync (comparison-first sync, Flathub), and Syncthing (continuous, private sync across your own devices — from Fedora's own repos, enabled per-user at boot, web UI at `localhost:8384`) |
-| `photos`     | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
-| `upscayl`    | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
-| `aurora`     | **Aurora**, a Steam-style game launcher, installed from the latest GitHub release with SHA-256 verification from the release API. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or `gaming`. You accept the risk of whatever the latest beta tag ships |
-| `heronite`   | **Heronite**, a multi-store game library and launcher, installed from the latest Fedora RPM on GitHub Releases and verified against that release's `SHA256SUMS`. Opt-in only, not part of `gaming` |
-| `mousam`     | **Mousam**, a weather desktop widget from verified Flathub (`io.github.amit9838.mousam`) |
-| `gsconnect`  | **GSConnect**, the KDE Connect implementation for GNOME — notifications, clipboard, file transfer, media and volume control with your phone. Installed from Fedora's own package (`gnome-shell-extension-gsconnect` + `nautilus-gsconnect`) and enabled for your user. GNOME only: Plasma already ships KDE Connect, and the two must not run together. Pairing needs the KDE Connect service allowed in your Wi-Fi firewall zone, for example `sudo firewall-cmd --permanent --zone=home --add-service=kdeconnect && sudo firewall-cmd --reload` |
-| `fastclient` | **FastClient**, a Minecraft launcher installed from the official Linux RPM at `https://files.fastclient.net/`. Upstream publishes no checksum, so this is the one install in the catalog that cannot be digest-verified |
-| `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
-| `limusic`    | **limusic**, a music player installed as `~/AppImages/limusic.AppImage` from the latest GitHub release AppImage with SHA-256 verification from the release API. Its desktop entry and icon are taken from the verified AppImage and installed in the user's app menu; the AppImage updates itself in place, so no RPM Fusion or `mpv-libs` is needed. FUSE 2 is installed when needed |
-| `nexus`      | **Nexus Launcher**, an unofficial Xodus-based client for **Microsoft Store / Xbox (PC Game Pass)** games. Latest GitHub release AppImage with SHA-256 verification, installed under `~/.local` so its in-app updater can replace it; the desktop entry and icon come from the verified AppImage. On first run it downloads the Nexus backend and its Wine-based runtime. Opt-in only, not part of `gaming`; a valid Microsoft Store purchase or PC Game Pass subscription is required |
-| `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the `media` section already installs the `yt-dlp` CLI |
+| `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
 | `morrow`     | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API, a `/usr/local/bin/morrow` shortcut and its own desktop entry/icon copied from the verified AppImage; FUSE 2 is installed when needed |
 | `quoth`      | **Quoth**, offline private voice dictation for Linux: press a key, speak, and the text is pasted into the focused app. Installed from the signed upstream flatpakref (`dev.quoth.Quoth`), which adds Quoth's signed update remote; `update-all` keeps it current through `flatpak update`. Requires x86_64 and a Wayland session — X11 is not supported. The sandbox runs host commands for text insertion, so use it only from this trusted upstream source |
-| `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
-| `anvildroid` | **AnvilDroid** + Waydroid for Android games, including **COD Mobile**. Opt-in only: the installer adds Waydroid from Fedora's repos, enables its container service and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification. AMD + Mesa is the default; NVIDIA requires answering `s` to an interactive prompt. See [AnvilDroid / COD Mobile](#anvildroid--cod-mobile-optional-anvildroid-section) for the manual validation gates, GUI steps and account-risk warning |
-| `tailscale`  | **Tailscale** mesh VPN from Fedora's own repos (no vendor repo), with the official **systray** configured for your desktop user. Login stays a manual browser flow. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
-| `protonvpn`  | **Proton VPN** GUI + CLI from Proton's **official per-Fedora RPM repo**, with the signing-key fingerprint verified before import. Includes Stealth/Smart Protocol on Linux; adds a vendor repo that needs checking before a Fedora upgrade. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
 
 ### AnvilDroid / COD Mobile (optional `anvildroid` section)
 

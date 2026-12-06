@@ -678,7 +678,8 @@ declare -A SECTION_NOTICE=(
 # Category order used only by the interactive picker. Execution order stays in
 # DEFAULT_SECTIONS/OPTIONAL_SECTIONS; every section must appear exactly once.
 MENU_CATEGORY_NAMES=(
-    "System & hardware"
+    "System"
+    "Hardware"
     "Desktop & info"
     "Development"
     "Gaming"
@@ -686,7 +687,8 @@ MENU_CATEGORY_NAMES=(
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
-    "privacy base codecs nvidia snapper virt automount battery legion asus peripherals openmouse tailscale protonvpn"
+    "privacy base codecs snapper virt tailscale protonvpn"
+    "nvidia automount battery legion asus peripherals openmouse"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "gaming gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"

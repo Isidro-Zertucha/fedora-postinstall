@@ -13,12 +13,20 @@ assert_contains() {
 # The picker must walk named categories instead of one flat list.
 assert_contains "$SCRIPT" 'MENU_CATEGORY_NAMES=('
 assert_contains "$SCRIPT" 'MENU_CATEGORY_MEMBERS=('
-assert_contains "$SCRIPT" '"System & hardware"'
+assert_contains "$SCRIPT" '"System"'
+assert_contains "$SCRIPT" '"Hardware"'
 assert_contains "$SCRIPT" '"Desktop & info"'
 assert_contains "$SCRIPT" '"Development"'
 assert_contains "$SCRIPT" '"Gaming"'
 assert_contains "$SCRIPT" '"Media & creativity"'
 assert_contains "$SCRIPT" '"Productivity"'
+
+# The README's optional-section table must be grouped the same way, so the
+# documentation and the picker cannot drift apart.
+for heading in "System" "Hardware" "Desktop & info" "Development" "Gaming" \
+               "Media & creativity" "Productivity"; do
+    assert_contains "$README" "#### $heading"
+done
 
 # Category navigation and the final review are part of the promised flow.
 assert_contains "$SCRIPT" '←/→ categories'
@@ -32,7 +40,8 @@ assert_contains "$SCRIPT" 'vis=$(( vis - 8 ))'
 
 # Every catalog section must have a picker step, including the new apps.
 assert_contains "$SCRIPT" '"flatpak qol mycomputer mousam gsconnect"'
-assert_contains "$SCRIPT" '"privacy base codecs nvidia snapper virt automount battery legion asus peripherals openmouse tailscale protonvpn"'
+assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn"'
+assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse"'
 assert_contains "$SCRIPT" '"gaming gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
 assert_contains "$SCRIPT" '"media streaming creative photos upscayl limusic ytdlgui"'
 assert_contains "$SCRIPT" '"communication reading browser filesharing onlyoffice morrow quoth"'

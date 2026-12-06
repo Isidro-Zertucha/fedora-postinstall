@@ -16,12 +16,12 @@ assert_in() {
     grep -Fq -- "$2" <<<"$1" || fail "expected '$2' in text"
 }
 
-# Both VPN clients are opt-in catalog sections in the System & hardware step.
+# Both VPN clients are opt-in catalog sections in the System step.
 assert_contains "$SCRIPT" 'section_tailscale() {'
 assert_contains "$SCRIPT" 'section_protonvpn() {'
 assert_contains "$SCRIPT" '[tailscale]="'
 assert_contains "$SCRIPT" '[protonvpn]="'
-assert_contains "$SCRIPT" '"privacy base codecs nvidia snapper virt automount battery legion asus peripherals openmouse tailscale protonvpn"'
+assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn"'
 if grep -Eq '^DEFAULT_SECTIONS=.*(tailscale|protonvpn)' "$SCRIPT"; then
     fail 'VPN sections must not be defaults'
 fi

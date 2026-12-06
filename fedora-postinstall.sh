@@ -686,10 +686,10 @@ MENU_CATEGORY_NAMES=(
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
-    "privacy base codecs nvidia snapper virt automount battery legion asus peripherals openmouse gametweaks tailscale protonvpn"
+    "privacy base codecs nvidia snapper virt automount battery legion asus peripherals openmouse tailscale protonvpn"
     "flatpak qol mycomputer mousam gsconnect"
     "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
-    "gaming wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
+    "gaming gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
 )

@@ -34,10 +34,9 @@ STUBS
     printf '%s\n' 'run_menu'
 } > "$tmp/harness.sh"
 
-# Thirteen downs put the cursor on tailscale (index 13 of 15 members). The
-# extra keys are the ones a terminal driver can emit: none may change the
-# selection.
-KEYS='\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e\e[5~\e[6~\e[H\e[F\e[1;5A\e[1;5Bq'
+# Twelve downs put the cursor on tailscale (index 12 of 14 members). The extra
+# keys are the ones a terminal driver can emit: none may change the selection.
+KEYS='\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e\e[5~\e[6~\e[H\e[F\e[1;5A\e[1;5Bq'
 
 for rows in 30 24 16; do
     printf '%b' "$KEYS" > "$tmp/in"
@@ -52,7 +51,7 @@ for rows in 30 24 16; do
 
     rows_drawn=$(grep -Ec '^[[:space:]]*[0-9]+\) \[[ x]\]' "$tmp/frame" || true)
     case "$rows" in
-        30|24) expected_rows=15 ;;
+        30|24) expected_rows=14 ;;
         16)    expected_rows=8 ;;
     esac
     [[ "$rows_drawn" == "$expected_rows" ]] ||
@@ -61,11 +60,11 @@ for rows in 30 24 16; do
     total_lines=$(wc -l < "$tmp/frame")
     (( total_lines <= rows )) || fail "frame overflows $rows rows: $total_lines lines"
 
-    grep -Fq '14) [ ] tailscale' "$tmp/frame" ||
+    grep -Fq '13) [ ] tailscale' "$tmp/frame" ||
         fail "at $rows rows the cursor row (tailscale) is not visible"
 
     # Reverse video must be on that row, not on a row scrolled out of view.
-    grep -Fq $'\e[7m  14) [ ] tailscale' "$tmp/out" ||
+    grep -Fq $'\e[7m  13) [ ] tailscale' "$tmp/out" ||
         fail "at $rows rows the highlighted row is not tailscale"
 
     if (( rows == 16 )); then
@@ -81,7 +80,7 @@ grep -Fq 'step 3/6: Development' "$tmp/out" || fail 'right arrow did not advance
 [[ $(grep -Fc 'Cancelled.' "$tmp/out") -eq 1 ]] || fail 'ESC or arrows quit the picker early'
 
 # Selecting anvildroid surfaces its risk notice before the install is confirmed.
-printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B \e[C\e[C\nq' > "$tmp/in"
+printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B \e[C\e[C\nq' > "$tmp/in"
 TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
     < "$tmp/in" > "$tmp/out" || fail 'pty review run failed'
 grep -Fq '==> Review selection' "$tmp/out" || fail 'review screen was not reached'

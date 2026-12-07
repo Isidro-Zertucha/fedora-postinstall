@@ -31,6 +31,9 @@
 #               kernel modules
 #   openmouse   OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+
 #               mice, including ODM receivers Solaar/Piper do not reach
+#   appearance  KDE polish — Papirus-Dark icons, Darkly style and window buttons
+#               (Material-minimal), square maximised corners, Dolphin look.
+#               KDE-only; the Caelestia shell is documented in CAELESTIA.md
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
 #   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go, VS Code,
 #               DBeaver Community, Orca (Agent Development Environment), OpenCode
@@ -122,7 +125,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse appearance distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -352,6 +355,22 @@ REAL_USER="${SUDO_USER:-$(logname 2>/dev/null || echo root)}"
 REAL_HOME=$(getent passwd "$REAL_USER" | cut -d: -f6)
 
 as_user() { sudo -u "$REAL_USER" bash -c "$1"; }
+
+# Write one key in a user's KDE config. kwriteconfig6 is part of kf6-kconfig,
+# which every Plasma desktop pulls in. The absolute path is deliberate: this
+# runs as root, so HOME alone would aim the write somewhere else. Creating
+# ~/.config only when missing keeps an existing directory's permissions intact.
+kde_write() {
+    local file="$1" group="$2" key="$3" value="$4" user_group
+    [[ -n "$REAL_HOME" && -d "$REAL_HOME" ]] || return 1
+    if [[ ! -d "$REAL_HOME/.config" ]]; then
+        user_group=$(id -gn "$REAL_USER") || return 1
+        install -d -o "$REAL_USER" -g "$user_group" -m 0755 "$REAL_HOME/.config" || return 1
+    fi
+    runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" \
+        kwriteconfig6 --file "$REAL_HOME/.config/$file" \
+        --group "$group" --key "$key" "$value"
+}
 
 # Major version of the OpenCode installed for the real user, or nothing when it
 # is absent. V1 and V2 both write ~/.opencode/bin/opencode, so presence alone
@@ -639,6 +658,7 @@ declare -A SECTION_DESC=(
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
     [openmouse]="OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+ mice"
+    [appearance]="KDE polish — Papirus-Dark icons, Darkly buttons, translucent Dolphin"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
     [wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"
     [lutris]="launcher for Epic/GOG/emulators/install scripts"
@@ -689,7 +709,7 @@ MENU_CATEGORY_NAMES=(
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs snapper virt tailscale protonvpn"
     "nvidia automount battery legion asus peripherals openmouse"
-    "flatpak qol mycomputer mousam gsconnect"
+    "flatpak qol appearance mycomputer mousam gsconnect"
     "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "gaming gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
@@ -3014,6 +3034,105 @@ lock_per_connection_dns() {
         return 0
     fi
     ok "Locked DNS on $locked profile(s); revert: bash $revert_file"
+}
+
+# Darkly's shape and title-bar options. 8 px on floating windows; Darkly drops
+# the radius on the edges a maximised window touches, so a fully maximised
+# window is square while its title bar stays visible.
+write_darkly_decoration() {
+    kde_write darklyrc Common CornerRadius 8
+    kde_write darklyrc Common FloatingTitlebar true
+    kde_write darklyrc Common OutlineCloseButton true
+    kde_write darklyrc Common ShadowStrength 60
+    kde_write darklyrc Windeco ButtonSize ButtonLarge
+    kde_write darklyrc Windeco DrawBorderOnMaximizedWindows false
+    kde_write darklyrc Windeco DrawHighlight true
+    kde_write darklyrc Windeco MatchInactiveTitleBar true
+    kde_write darklyrc Windeco RoundedCorners true
+    kde_write darklyrc Windeco TitleAlignment AlignCenter
+}
+
+# Translucent surfaces, a calmer selection and a flat breadcrumb. These are
+# Darkly [Style] options, not new packages: Dolphin keeps its stock widgets and
+# only the painting changes.
+write_darkly_dolphin_style() {
+    kde_write darklyrc Style DisableDolphinUrlNavigatorBackground true
+    kde_write darklyrc Style DolphinAltRowOpacity 100
+    kde_write darklyrc Style DolphinSidebarOpacity 78
+    kde_write darklyrc Style DolphinViewOpacity 92
+    kde_write darklyrc Style NewDolphinSelectionStyle true
+    kde_write darklyrc Style OpaqueInactiveWindows true
+    kde_write darklyrc Style ToolBarOpacity 90
+}
+
+# Places 26 px, details 22 px, previews 48 px, menu bar hidden: the same visual
+# weight as the shell's sidebar and dock, without a plugin.
+write_dolphin_layout() {
+    kde_write dolphinrc PlacesPanel IconSize 26
+    kde_write dolphinrc "KFileDialog Settings" "Places Icons Auto-resize" false
+    kde_write dolphinrc "KFileDialog Settings" "Places Icons Static Size" 26
+    kde_write dolphinrc DetailsMode IconSize 22
+    kde_write dolphinrc DetailsMode PreviewSize 48
+    kde_write dolphinrc MainWindow MenuBar Disabled
+}
+
+# KDE look that the settings panels cannot express in one pass: Papirus-Dark,
+# the Darkly style, Material-minimal window buttons, square maximised corners
+# and a Dolphin that matches the rest of the desktop. Caelestia's own shell is
+# deliberately out of scope here — it is a separate installer and lives in
+# CAELESTIA.md. Every value is written per key, so a re-run updates only these
+# settings and leaves anything else in the same config file alone.
+section_appearance() {
+    header "APPEARANCE — KDE polish (icons, window buttons, Dolphin)"
+
+    if ! has_kde; then
+        warn "No KDE Plasma session found — the appearance section only applies to KDE."
+        return 0
+    fi
+
+    step "Papirus icon theme" dnf -y install papirus-icon-theme
+
+    # Darkly is the Qt style and KWin decoration behind the large outlined
+    # buttons and the translucent Dolphin panes. Fedora carries it in a COPR:
+    # guard the repo like asus-linux so a missing build for this release leaves
+    # the rest of the section usable instead of wedging later dnf runs.
+    local darkly=0
+    if rpm -q darkly >/dev/null 2>&1; then
+        darkly=1
+    elif copr_enable_guarded deltacopy/darkly darkly darkly-qt6; then
+        step "Darkly style + window decoration" dnf -y install darkly darkly-qt6
+        rpm -q darkly >/dev/null 2>&1 && darkly=1
+    else
+        warn "Darkly COPR unusable on Fedora $FEDORA_VER — stock KDE style stays."
+    fi
+
+    step "Papirus-Dark for KDE apps" \
+        kde_write kdeglobals Icons Theme Papirus-Dark
+
+    # Buttons work with any decoration, so keep the minimal set even when the
+    # Darkly COPR was unavailable: minimise, maximise, close, on the right.
+    step "Window buttons (minimise / maximise / close)" \
+        kde_write kwinrc org.kde.kdecoration2 ButtonsOnRight IAX
+    step "No window buttons on the left" \
+        kde_write kwinrc org.kde.kdecoration2 ButtonsOnLeft ""
+
+    if [[ $darkly -eq 1 ]]; then
+        step "Darkly widget style" \
+            kde_write kdeglobals KDE widgetStyle darkly
+        step "Darkly plasma style" \
+            kde_write plasmarc Theme name darkly
+        step "Darkly window decoration" \
+            kde_write kwinrc org.kde.kdecoration2 library org.kde.darkly
+        step "Darkly decoration theme" \
+            kde_write kwinrc org.kde.kdecoration2 theme @darkly
+        step "Window decoration shape and title" write_darkly_decoration
+        step "Dolphin translucency and selection" write_darkly_dolphin_style
+    fi
+
+    # Dolphin's own keys do not depend on the style, so they land either way.
+    step "Dolphin icon sizes and menu bar" write_dolphin_layout
+
+    ok "Log out and back in (or restart Dolphin/KWin) for every window to pick this up."
 }
 
 # Proton VPN creates a NetworkManager link named proton0 (both its WireGuard and

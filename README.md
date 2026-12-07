@@ -78,6 +78,7 @@ order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
+| `appearance` | **KDE-only polish.** Papirus-Dark icons, the **Darkly** application style and window decoration from its COPR (guarded: if the repo has no build for your Fedora release the section leaves the stock style alone), **Material-minimal window buttons** (minimise / maximise / close on the right, large, centred title, outlined close), **square maximised corners** with the title bar kept, and a **Dolphin** that matches the rest of the desktop (26 px Places icons, 22 px details, 48 px previews, hidden menu bar, translucent panes, calmer selection). Every key is written individually, so re-running preserves any other setting in the same file. Skipped on GNOME and COSMIC. The Caelestia shell itself is a separate installer — see [CAELESTIA.md](CAELESTIA.md) |
 | `mycomputer` | **My Computer**, a drives/volumes panel for GNOME Files (Nautilus) from upstream's own COPR. Optional because it hooks Nautilus internals rather than the stable extension API, and the COPR only builds for Fedora 43+. GNOME-only: it does nothing if Nautilus is absent |
 | `mousam`     | **Mousam**, a weather desktop widget from verified Flathub (`io.github.amit9838.mousam`) |
 | `gsconnect`  | **GSConnect**, the KDE Connect implementation for GNOME — notifications, clipboard, file transfer, media and volume control with your phone. Installed from Fedora's own package (`gnome-shell-extension-gsconnect` + `nautilus-gsconnect`) and enabled for your user. GNOME only: Plasma already ships KDE Connect, and the two must not run together. Pairing needs the KDE Connect service allowed in your Wi-Fi firewall zone, for example `sudo firewall-cmd --permanent --zone=home --add-service=kdeconnect && sudo firewall-cmd --reload` |
@@ -691,6 +692,21 @@ the script checks that `plasmashell` answers and refuses to start otherwise.
 Settings that could not be verified from a script — the Plasma panel API, the Overview shortcut
 format, the Cantarell package name — are written and then **read back**, so anything that did not
 land is reported with the GUI path to fix it by hand, instead of failing quietly.
+
+---
+
+## Companion: `CAELESTIA.md`
+
+Caelestia is a separate desktop shell for Plasma 6 (Quickshell, Matugen colours, its own bar, dock,
+launcher and wallpaper pipeline). It is **not** part of the post-install run: it has its own
+installer, and `caelestia update` replaces the shell tree, so its patches have to be re-applied on
+every update.
+
+The `appearance` section above covers the KDE half (icons, Darkly, window buttons, Dolphin).
+[CAELESTIA.md](CAELESTIA.md) documents the other half end to end: the installer, Matugen 4.2.0, the
+shell config (`shell.json`), the launcher-left and logo-size patches, turning off the power bar
+entry, the video-wallpaper fix, the Orca dock icon, and the restart/update workflow after
+`caelestia update`.
 
 ---
 

@@ -1,0 +1,952 @@
+# Caelestia on KDE Plasma 6 — a reproducible setup
+
+This is the companion to the `appearance` section in `fedora-postinstall.sh`. That section covers
+the KDE half of the desktop (icons, Darkly, window buttons, Dolphin). This file covers the
+**Caelestia shell**: installation, Matugen, the shell configuration, the local patches, the
+video-wallpaper fix, the Orca dock icon, and what to do after every update.
+
+Caelestia is not installed by the post-install script. It has its own installer, writes outside
+`~/.config` and replaces its shell tree on update, so it is documented separately on purpose.
+
+Tested on **Fedora 45**, **Plasma 6.8.4 Wayland**, **Caelestia v2.7.6**, **Dolphin 26.08.3** and
+**Matugen 4.2.0**. Paths below use `$HOME`; the one place that needs an absolute path (the systemd
+drop-in) says so explicitly.
+
+---
+
+## Contents
+
+1. [What you get](#1-what-you-get)
+2. [Requirements](#2-requirements)
+3. [Install Caelestia](#3-install-caelestia)
+4. [Matugen 4.2.0 and the colour pipeline](#4-matugen-420-and-the-colour-pipeline)
+5. [KDE integration: Darkly, square maximised corners, local plugin](#5-kde-integration-darkly-square-maximised-corners-local-plugin)
+6. [Shell configuration (`shell.json`)](#6-shell-configuration-shelljson)
+7. [Patch: launcher on the left](#7-patch-launcher-on-the-left)
+8. [Patch: logo sized like the bar](#8-patch-logo-sized-like-the-bar)
+9. [Fix: video wallpapers that change the palette but not the backdrop](#9-fix-video-wallpapers-that-change-the-palette-but-not-the-backdrop)
+10. [Orca dock icon](#10-orca-dock-icon)
+11. [Restart and update workflow](#11-restart-and-update-workflow)
+12. [Verification checklist](#12-verification-checklist)
+13. [Revert / uninstall](#13-revert--uninstall)
+14. [Patch scripts (full source)](#14-patch-scripts-full-source)
+
+---
+
+## 1. What you get
+
+| Piece | Result |
+|-------|--------|
+| **Caelestia shell** | Quickshell bar, dock, launcher, dashboard, sidebar, overview and wallpaper picker, replacing the stock Plasma panels |
+| **Matugen 4.2.0** | Dynamic Material You palette from the wallpaper, written to KDE/Qt/GTK/Kvantum/Konsole and the shell |
+| **Darkly** | Qt application style and KWin decoration used by the shell, with Material-minimal window buttons |
+| **Square maximised corners** | Floating windows keep the 8 px radius; a maximised window loses it on the edges it touches, and the title bar stays visible |
+| **Left launcher** | `Meta` opens the launcher on the left edge; it fades/scales in place instead of sliding from the centre |
+| **Bar-sized logo** | The Caelestia mark is sized off the bar thickness, the same visual weight as the workspace and dock glyphs |
+| **Power entry off** | The power button is disabled in the bar but remains available in the Nexus widget library |
+| **Video wallpapers** | Picking a video from Nexus changes both the palette and the real backdrop |
+| **Orca dock icon** | The dock shows the Orca mark instead of the accessibility icon |
+
+---
+
+## 2. Requirements
+
+- Fedora 45 with **KDE Plasma 6 on Wayland** and **Qt 6.9+**.
+- A normal user with `sudo`. Caelestia's installer asks for the privileged steps itself.
+- `git`, `curl`, `dnf`.
+- The KDE appearance from the post-install script (recommended, not required for the shell itself):
+
+  ```bash
+  sudo ./fedora-postinstall.sh --with appearance
+  ```
+
+  Or run the script with no flags and tick **Appearance** under **Desktop & info** in the picker.
+  On GNOME/COSMIC the section skips itself.
+
+The shell reads `~/.config/caelestia/shell.json`. The shell tree lives in
+`~/.config/quickshell/caelestia`. The CLI is `caelestia`; the colour/wallpaper helper is
+`caelestia-color`, deployed to `~/.local/bin`.
+
+---
+
+## 3. Install Caelestia
+
+Use the upstream installer. It handles the Fedora package groups, the shell build, the KDE deploy
+step and the user services:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/caelestia-kde/caelestia/main/install.sh | sh
+```
+
+The script clones the checkout to `~/caelestia` and runs `scripts/setup.sh` from there. In the
+installer TUI choose the **Install** path (not Update) and accept the package step. When it asks
+about the KDE session, leave the defaults: it deploys the shell, applies the Darkly theme and writes
+the user units.
+
+From an existing checkout the equivalent is:
+
+```bash
+bash ~/caelestia/scripts/setup.sh
+```
+
+What the installer leaves behind:
+
+| Path | Purpose |
+|------|---------|
+| `~/caelestia` | Source checkout; `src/bin/caelestia-color` is the source copy of the CLI |
+| `~/.config/quickshell/caelestia` | Deployed shell tree (QML, assets, services) |
+| `~/.local/lib/caelestia` | Runtime library: version file, Matugen templates, helper scripts |
+| `~/.local/bin/caelestia` | CLI (v2.7.6 in this setup) |
+| `~/.local/bin/caelestia-color` | Palette/wallpaper helper (also contains the `caelestia wallpaper` command) |
+| `~/.config/caelestia/shell.json` | User settings; hot-reloads |
+| `~/.config/environment.d/caelestia.conf` | `QML2_IMPORT_PATH`, `CAELESTIA_LIB_DIR`, `CAELESTIA_BIN_DIR` |
+| `~/.config/systemd/user/caelestia-shell.service` | Runs `caelestia-autostart.sh` |
+
+Start or restart the shell at any time:
+
+```bash
+systemctl --user restart caelestia-shell.service
+# or, when the unit is not in use:
+caelestia shell -d
+```
+
+Check the version and the IPC surface:
+
+```bash
+caelestia --version
+caelestia shell -s
+```
+
+> **Do not** run the post-install `appearance` section as the same step as a live Caelestia install
+> if you are testing window decorations; finish one, log out, then run the other. Both write
+> `kwinrc`/`darklyrc`, and seeing which one won is easier with a clean session.
+
+---
+
+## 4. Matugen 4.2.0 and the colour pipeline
+
+Caelestia needs **Matugen 4.2.0**. Fedora 45 ships 3.1.0, which is too old for the current templates,
+so Caelestia's installer fetches the pinned 4.2.0 release into `~/.local/bin`:
+
+```bash
+~/.local/bin/matugen --version     # matugen 4.2.0
+command -v matugen                 # /home/<you>/.local/bin/matugen
+```
+
+Make sure `~/.local/bin` comes before `/usr/bin` in the session `PATH`. The installer normally
+handles this; if `command -v matugen` prints `/usr/bin/matugen`, fix the ordering in your shell rc
+or log out and back in.
+
+How a wallpaper becomes a palette:
+
+1. The wallpaper is applied through Caelestia (`caelestia wallpaper -f <file>`), not through the
+   stock KDE wallpaper dialog. The stock dialog does not drive the colour scheme.
+2. `caelestia-color` writes `~/.local/state/caelestia/matugen/config.toml` and runs Matugen over the
+   templates in `~/.local/lib/caelestia/matugen/templates/`.
+3. The same run writes the KDE/Qt/GTK/Kvantum/Konsole outputs and the shell colours. The KDE
+   palette appears as **Matugen Alt** in `kdeglobals [General] ColorScheme`.
+4. `skwd-walld` owns the actual backdrop (images and videos); the palette is derived from it.
+
+Useful commands:
+
+```bash
+caelestia scheme get                 # JSON: name, flavour, mode, variant, colours
+caelestia scheme set -n dynamic      # re-derive from the current wallpaper
+caelestia wallpaper -f ~/Pictures/Wallpapers/example.jpg
+skwd-helm current                    # per-output current wallpaper (image or video)
+```
+
+The generated config is disposable: it is rewritten on every colour change. Do not hand-edit
+`~/.local/state/caelestia/matugen/config.toml`; edit the templates in
+`~/.local/lib/caelestia/matugen/templates/` if you need a different output.
+
+The KDE-specific template used by the `skwd-wall-v2` path lives at
+`~/.config/skwd-wall-v2/matugen/templates/kde-colors.colors`; it is what keeps Dolphin, Kvantum and
+the rest of Qt on the same palette as the shell.
+
+---
+
+## 5. KDE integration: Darkly, square maximised corners, local plugin
+
+Caelestia's deploy step (`scripts/04-deploy-kde.sh`) selects Darkly, then the `appearance` section of
+`fedora-postinstall.sh` installs it (guarded COPR) and writes the look:
+
+| File | Keys |
+|------|------|
+| `~/.config/kdeglobals` | `[KDE] widgetStyle=darkly`, `[Icons] Theme=Papirus-Dark` |
+| `~/.config/plasmarc` | `[Theme] name=darkly` |
+| `~/.config/kwinrc` | `[org.kde.kdecoration2] library=org.kde.darkly`, `theme=@darkly`, `ButtonsOnRight=IAX`, `ButtonsOnLeft=` |
+| `~/.config/darklyrc` | `[Common]`, `[Windeco]`, `[Style]` values below |
+| `~/.config/dolphinrc` | `[PlacesPanel] IconSize=26`, `[DetailsMode] IconSize=22`, `PreviewSize=48`, `[MainWindow] MenuBar=Disabled` |
+
+The complete Darkly block used here:
+
+```ini
+[Common]
+CornerRadius=8
+FloatingTitlebar=true
+OutlineCloseButton=true
+ShadowStrength=60
+
+[Style]
+DisableDolphinUrlNavigatorBackground=true
+DolphinAltRowOpacity=100
+DolphinSidebarOpacity=78
+DolphinViewOpacity=92
+NewDolphinSelectionStyle=true
+OpaqueInactiveWindows=true
+ToolBarOpacity=90
+
+[Windeco]
+ButtonSize=ButtonLarge
+DrawBorderOnMaximizedWindows=false
+DrawHighlight=true
+MatchInactiveTitleBar=true
+RoundedCorners=true
+TitleAlignment=AlignCenter
+```
+
+### Square when maximised, rounded when floating
+
+`RoundedCorners=true` keeps the 8 px radius on floating windows. With
+`DrawBorderOnMaximizedWindows=false`, Darkly treats the screen edges as borderless; on KWin 6.6+
+(KDecoration 6.6 border-radius API) it then reports a zero radius for the edges a maximised window
+touches. A fully maximised window is square, and the title bar is still drawn. No separate
+"maximized corner" switch is involved.
+
+Verify with a maximised Dolphin: the four screen corners should be square and the title bar text
+should still be there. If the corners stay rounded, the packaged Darkly is older than the KWin
+border-radius API; use the local build below.
+
+### Optional: a newer Darkly in the user plugin path
+
+The Fedora package (0.5.49 here) is normally enough. This setup also runs a current Darkly build from
+`~/.local`, which is what lets the decoration be updated without waiting for the COPR; it is only
+required when the packaged build leaves maximised corners rounded. In that case build current Darkly
+into `~/.local` and force KWin to load it. This is the same approach Caelestia's deploy script
+recognises when it looks for a user-local decoration plugin.
+
+```bash
+sudo dnf install cmake gcc-c++ extra-cmake-modules \
+    qt6-qtbase-devel kf6-kconfig-devel kf6-kcoreaddons-devel \
+    kf6-kguiaddons-devel kf6-kwindowsystem-devel kf6-ki18n-devel \
+    kdecoration-devel
+
+git clone https://github.com/Bali10050/Darkly.git ~/darkly-src
+cmake -S ~/darkly-src -B ~/darkly-src/build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$HOME/.local"
+cmake --build ~/darkly-src/build -j"$(nproc)"
+cmake --install ~/darkly-src/build
+```
+
+The plugin normally lands in one of:
+
+```
+~/.local/lib64/qt6/plugins/org.kde.kdecoration3/org.kde.darkly.so
+~/.local/lib/qt6/plugins/org.kde.kdecoration3/org.kde.darkly.so
+```
+
+Use the directory that actually exists in the next two files.
+
+**KWin shim** — `~/.local/bin/kwin_wayland` (executable):
+
+```sh
+#!/bin/sh
+# Load the locally patched Darkly decoration plugin, which draws square
+# corners for maximized windows while keeping the title bar.
+if [ -d "$HOME/.local/lib64/qt6/plugins/org.kde.kdecoration3" ]; then
+    QT_PLUGIN_PATH="$HOME/.local/lib64/qt6/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+    export QT_PLUGIN_PATH
+fi
+exec /usr/bin/kwin_wayland "$@"
+```
+
+```bash
+chmod +x ~/.local/bin/kwin_wayland
+```
+
+**systemd drop-in** — `~/.config/systemd/user/plasma-kwin_wayland.service.d/90-darkly-user-plugin.conf`:
+
+```ini
+[Service]
+Environment=QT_PLUGIN_PATH=/home/REPLACE_ME/.local/lib64/qt6/plugins
+```
+
+Replace `/home/REPLACE_ME` with your real home directory. systemd's `Environment=` does not expand
+`$HOME` here, so an absolute path is required. Then:
+
+```bash
+systemctl --user daemon-reload
+```
+
+Log out and back in; do not restart KWin mid-session on Wayland unless you intend to close every
+window.
+
+> **Note:** `border.rounding=0` and `border.thickness=0` in `shell.json` are Caelestia's own screen
+> edge border, not the KDE window decoration. The 8 px window radius and the maximised-corner rule
+> come from Darkly.
+
+---
+
+## 6. Shell configuration (`shell.json`)
+
+The file is `~/.config/caelestia/shell.json`. It is JSON, not a KConfig file: never point
+`kwriteconfig6` at it. Most changes are easier in **Nexus** (`Meta`, then the settings icon); the
+snippets here are for a reproducible setup or for scripting.
+
+The relevant keys are:
+
+```json
+{
+  "background": {
+    "disableQuickshellDesktop": false,
+    "videoWallpaperPaused": false,
+    "wallpaperEnabled": false
+  },
+  "bar": {
+    "dock": {
+      "iconSize": 40,
+      "pinnedApps": [
+        "com.brave.Browser",
+        "org.kde.dolphin",
+        "steam",
+        "com.rtosta.zapzap",
+        "discord",
+        "Morrow"
+      ]
+    },
+    "entries": [
+      { "enabled": true,  "id": "logo",            "zone": "left"   },
+      { "enabled": true,  "id": "workspaces",      "zone": "left"   },
+      { "enabled": true,  "id": "greeter",         "zone": "left"   },
+      { "enabled": true,  "id": "dock",            "zone": "middle" },
+      { "enabled": true,  "id": "tray",            "zone": "right"  },
+      { "enabled": true,  "id": "updateIndicator", "zone": "right"  },
+      { "enabled": true,  "id": "clock",           "zone": "right"  },
+      { "enabled": true,  "id": "statusIcons",     "zone": "right"  },
+      { "enabled": false, "id": "power",           "zone": "right"  }
+    ],
+    "islands": false,
+    "popouts": { "greeter": false },
+    "position": "bottom",
+    "showOnHover": true
+  },
+  "border": {
+    "rounding": 0,
+    "thickness": 0
+  },
+  "dockPanel": { "enabled": false, "position": "bottom" },
+  "general": { "logo": "caelestia" },
+  "launcher": {
+    "favouriteApps": ["firefox"],
+    "showOnHover": false
+  },
+  "sidebar": { "pinned": false }
+}
+```
+
+What each bit does:
+
+- **`bar.position: "bottom"`** — bar at the bottom; the dock is an entry in the middle zone.
+- **`bar.dock.iconSize: 40`** — dock icons are slightly larger than the stock size, so the bottom
+  row reads at a glance. Pinned apps are the entries in `pinnedApps`; pin more from the dock's
+  context menu.
+- **`bar.entries`** — order is left-to-right. `logo` is the bottom-left start button, `greeter` is
+  the greeting island, `workspaces` the workspace pills.
+- **`id: "power"`** — the entry stays in the list with `enabled: false`. Removing it from the list
+  also removes it from the bar, but keeping the disabled entry is what leaves the widget available in
+  the **Nexus → Panels** widget library, ready to re-enable without rebuilding the list.
+- **`general.logo`** — `"caelestia"` draws the Caelestia mark. A distro icon name (for example
+  `"fedora"`) or an absolute path draws that instead; for a custom/distro logo, Nexus → Launcher
+  exposes **Logo size (%)** (`customLogoSize`, 50–200). The size patch below applies to the
+  Caelestia mark; distro/custom logos keep the font-sized box unless you change that percentage.
+- **`bar.islands: false`** — one continuous bar instead of separated islands. Set `true` for the
+  floating-island look; the launcher-left patch below uses the same 28 px spacing either way.
+- **`bar.popouts.greeter: false`** — the greeting opens on hover, not as a stuck popout.
+- **`background.wallpaperEnabled: false`** — leave it false when `skwd-walld` owns the wallpaper.
+  `true` adds the Quickshell wallpaper layer on top; that layer covers the skwd backdrop (including
+  videos) and hides desktop widgets behind it.
+- **`background.disableQuickshellDesktop: false`** — keep the Quickshell desktop/context menu.
+- **`border.rounding: 0`, `border.thickness: 0`** — no coloured outline around the screen edges.
+- **`sidebar.pinned: false`** — the notification sidebar opens on demand.
+- **`launcher.showOnHover: false`** — `Meta`/click opens the launcher; it does not pop out from the
+  screen edge on hover.
+
+### Apply the values from a script
+
+`shell.json` hot-reloads on save. This snippet is idempotent: it merges the keys and leaves
+everything else (calendar URL, weather location, extra entries) alone.
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+path = Path.home() / ".config/caelestia/shell.json"
+cfg = json.loads(path.read_text())
+
+bg = cfg.setdefault("background", {})
+bg["disableQuickshellDesktop"] = False
+bg["videoWallpaperPaused"] = False
+bg["wallpaperEnabled"] = False
+
+bar = cfg.setdefault("bar", {})
+bar["position"] = "bottom"
+bar["islands"] = False
+bar["showOnHover"] = True
+bar.setdefault("dock", {})["iconSize"] = 40
+bar.setdefault("popouts", {})["greeter"] = False
+
+for entry in bar.setdefault("entries", []):
+    if entry.get("id") == "power":
+        entry["enabled"] = False
+
+cfg.setdefault("border", {})["rounding"] = 0
+cfg.setdefault("border", {})["thickness"] = 0
+cfg.setdefault("general", {})["logo"] = "caelestia"
+cfg.setdefault("sidebar", {})["pinned"] = False
+
+path.write_text(json.dumps(cfg, indent=4) + "\n")
+print(f"updated {path}")
+PY
+```
+
+To start over with the shipped defaults, move the file aside and restart the shell; Caelestia
+recreates it on the next start:
+
+```bash
+mv ~/.config/caelestia/shell.json ~/.config/caelestia/shell.json.bak
+systemctl --user restart caelestia-shell.service
+```
+
+---
+
+## 7. Patch: launcher on the left
+
+**Problem.** The launcher is a card anchored to the bottom centre. While it opens it morphs out of
+the bottom dock/bar, so it appears to fly in from the centre of the screen. Anchoring it to the left
+for the whole transition makes it fade and scale in place on the left edge.
+
+**File.** `~/.config/quickshell/caelestia/modules/launcher/Wrapper.qml`
+
+**Patch.** Add a `leftAlignMargin`/`restingCenterOffset` pair after the `lampScaleX` line and replace
+the animated `horizontalCenterOffset` binding with the resting offset. The full script is in
+[§14](#14-patch-scripts-full-source); the installed copy is
+`~/.local/share/caelestia-patches/apply-launcher-left.py`.
+
+```bash
+python3 ~/.local/share/caelestia-patches/apply-launcher-left.py
+systemctl --user restart caelestia-shell.service
+```
+
+Verify the marker landed:
+
+```bash
+grep -n 'restingCenterOffset' \
+  ~/.config/quickshell/caelestia/modules/launcher/Wrapper.qml
+```
+
+The patch is idempotent: a second run prints `already patched`. Re-run it after `caelestia update`,
+which replaces the shell tree.
+
+The margin is `Tokens.spacing.extraLarge` (28 px), the same spacing the bar islands use on top of
+the panel margin. If you change the bar's panel margin, adjust `leftAlignMargin` to match.
+
+---
+
+## 8. Patch: logo sized like the bar
+
+**Problem.** `OsIcon.qml` sizes every logo from a font metric: `1.2` body-large points for a
+distro/custom icon and `1.6` for the Caelestia mark. The Caelestia mark is not square —
+`Logo.qml` draws it at `128 × 90.4` — so a 26 px box leaves the visible swoosh only about 18 px tall,
+next to ~24 px icon glyphs and a 32 px active workspace. It reads as a small sticker in the corner
+of the bar.
+
+**File.** `~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml`
+
+**Patch.** Size the mark off the bar thickness (`bar.thickness × 0.9`, the same basis the greeter and
+workspaces use), give the layout the same box so spacing stays even, and keep the old font-sized
+behaviour for distro/custom logos.
+
+```bash
+python3 ~/.local/share/caelestia-patches/apply-logo-size.py
+# or resize the already-patched mark, e.g. 0.8 or 1.0:
+python3 ~/.local/share/caelestia-patches/apply-logo-size.py 0.8
+systemctl --user restart caelestia-shell.service
+```
+
+Verify:
+
+```bash
+grep -n 'Caelestia-mark size' \
+  ~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml
+```
+
+On the default 40 px bar, `0.9` gives a 36 px box and a ~25 px mark — the same visual weight as the
+other glyphs. The patch only touches `SysInfo.isDefaultLogo` (the Caelestia mark); a distro or
+custom logo stays font-sized, and its size is the **Logo size (%)** control in Nexus.
+
+Idempotent; re-run after `caelestia update`.
+
+---
+
+## 9. Fix: video wallpapers that change the palette but not the backdrop
+
+**Symptom.** Picking a video in Nexus changes the colours (the palette is regenerated from the first
+frame) but the real wallpaper never changes. Picking the same video from the skwd widget works.
+
+**Cause.** `caelestia-color wallpaper` skips the final `skwd-helm apply` when it believes it was
+called back by `skwd-walld` (the post-processing hook), to avoid an infinite loop. That check also
+returned true whenever an apply path (`-a`/`--apply-path`) was passed, which is exactly what Nexus'
+wallpaper picker does for videos:
+
+```bash
+caelestia wallpaper -f <first-frame.png> --apply-path <video.mp4>
+```
+
+The palette was regenerated from the frame while the real backdrop was skipped. The skwd widget path
+set `SKWD_WALLD=1` instead, which is why it worked.
+
+**Fix.** Drop the apply-path shortcut. The ancestor-process scan and `SKWD_WALLD` already detect the
+re-entrant call; `--apply-path` is only a hint about which file is the wallpaper and says nothing
+about who invoked the command.
+
+**Targets.** The script patches both copies:
+
+- `~/.local/bin/caelestia-color` (deployed CLI)
+- `~/caelestia/src/bin/caelestia-color` (source checkout, so a later deploy keeps the fix)
+
+```bash
+python3 ~/.local/share/caelestia-patches/apply-cli-apply-path.py
+systemctl --user restart caelestia-shell.service
+```
+
+Verify the marker:
+
+```bash
+grep -n 'An apply path' ~/.local/bin/caelestia-color
+```
+
+Then pick a video in Nexus → Appearance → Wallpaper and confirm:
+
+```bash
+skwd-helm current          # must show the .mp4 path, not the old image
+caelestia scheme get       # colours must change with the video
+```
+
+The patch is idempotent; `caelestia update` redeploys `src/bin` and overwrites
+`~/.local/bin/caelestia-color`, so **re-run it after every update**.
+
+---
+
+## 10. Orca dock icon
+
+The installed Orca IDE can show the GNOME accessibility icon if its desktop entry has no icon.
+Create or fix the entry in the user application directory:
+
+`~/.local/share/applications/orca.desktop`
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Orca IDE
+GenericName=IDE
+Comment=Next-gen IDE for parallel agentic development
+Exec=/opt/Orca/orca-ide %U
+Icon=orca-ide
+Terminal=false
+StartupWMClass=orca
+Keywords=IDE;agent;agents;AI;coding;terminal;git;worktree;
+MimeType=text/markdown;text/csv;text/tab-separated-values;x-scheme-handler/orca;
+Categories=Development;IDE;
+NoDisplay=true
+```
+
+Why these fields:
+
+- `Icon=orca-ide` uses the icon Orca ships. The accessibility icon comes from the generic fallback
+  when the name does not resolve.
+- `StartupWMClass=orca` groups the running window under the same entry as the launcher.
+- `NoDisplay=true` keeps it out of the application grid; it is still pinnable from the dock.
+- `Exec` must match the installed path. Verify with `command -v orca-ide` or
+  `ls /opt/Orca/orca-ide`.
+
+Refresh the desktop database and restart the shell so the dock reloads the icon:
+
+```bash
+update-desktop-database ~/.local/share/applications
+systemctl --user restart caelestia-shell.service
+```
+
+If the dock still shows the old icon, remove the pinned tile and pin it again from the launcher.
+
+---
+
+## 11. Restart and update workflow
+
+### After a QML/config change
+
+- `shell.json` **hot-reloads**. No restart is needed after editing it.
+- QML patches (launcher, logo, `OsIcon.qml`, `Wrapper.qml`, any file under
+  `~/.config/quickshell/caelestia`) need the shell restarted:
+
+  ```bash
+  systemctl --user restart caelestia-shell.service
+  ```
+
+- Darkly/KWin keys need the application restarted (Dolphin) or a log out / log in (window
+  decorations and the compositor).
+
+- Logs:
+
+  ```bash
+  caelestia shell -l
+  journalctl --user -u caelestia-shell.service -f
+  ```
+
+### After `caelestia update`
+
+`caelestia update [REF]` (or `bash ~/caelestia/update.sh`) stashes uncommitted changes, updates the
+checkout, redeploys the shell tree and `src/bin`, and replaces the generated files. The user settings
+in `shell.json` survive; the local patches do **not**. After every update:
+
+```bash
+# 1. Re-apply the three patches.
+python3 ~/.local/share/caelestia-patches/apply-launcher-left.py
+python3 ~/.local/share/caelestia-patches/apply-logo-size.py
+python3 ~/.local/share/caelestia-patches/apply-cli-apply-path.py
+
+# 2. Re-check shell.json (a migration may have added keys).
+python3 -m json.tool ~/.config/caelestia/shell.json >/dev/null && echo 'shell.json is valid'
+
+# 3. Restart the shell.
+systemctl --user restart caelestia-shell.service
+
+# 4. Verify the wallpapers and colours still work.
+skwd-helm current
+caelestia scheme get | head -c 200; echo
+```
+
+If update stashed something you meant to keep, recover it with `git -C ~/caelestia stash list` and
+`git -C ~/caelestia stash pop`. The patch scripts are deliberately separate from the checkout, so
+they are never stashed.
+
+---
+
+## 12. Verification checklist
+
+```bash
+# Caelestia and its CLI
+caelestia --version                 # v2.7.6 (or newer)
+caelestia shell -s                  # lists IPC commands
+
+# Matugen
+~/.local/bin/matugen --version      # matugen 4.2.0
+command -v matugen                  # ~/.local/bin/matugen
+
+# Shell patches
+grep -n 'restingCenterOffset' ~/.config/quickshell/caelestia/modules/launcher/Wrapper.qml
+grep -n 'Caelestia-mark size'  ~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml
+grep -n 'An apply path'        ~/.local/bin/caelestia-color
+
+# Wallpaper and palette
+skwd-helm current                   # path to the current image/video
+caelestia scheme get | head -c 200; echo
+
+# KDE half (from the appearance section)
+kreadconfig6 --file kdeglobals --group Icons --key Theme              # Papirus-Dark
+kreadconfig6 --file kdeglobals --group KDE   --key widgetStyle        # darkly
+kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key library # org.kde.darkly
+kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight # IAX
+kreadconfig6 --file darklyrc --group Windeco --key ButtonSize         # ButtonLarge
+kreadconfig6 --file darklyrc --group Windeco --key TitleAlignment     # AlignCenter
+kreadconfig6 --file darklyrc --group Windeco --key DrawBorderOnMaximizedWindows # false
+```
+
+Visual checks:
+
+- `Meta` opens the launcher on the **left** and it fades/scales in place.
+- The bar logo has the same visual weight as the workspace pills and dock glyphs.
+- The power button is absent from the bar; it is still listed in Nexus → Panels.
+- A video picked from Nexus changes both the backdrop and the palette.
+- A maximised Dolphin is square at the screen corners and keeps its title bar.
+- The Orca tile in the dock shows the Orca mark.
+
+---
+
+## 13. Revert / uninstall
+
+**Remove Caelestia:**
+
+```bash
+# Settings -> About -> Uninstall Caelestia, or:
+bash ~/caelestia/uninstall.sh
+```
+
+The uninstaller asks for confirmation and restores the theme backup the installer took. If you only
+want to stop the shell without removing files:
+
+```bash
+systemctl --user disable --now caelestia-shell.service
+```
+
+**Restore the KDE look:** the `appearance` section writes individual keys into existing files, so
+the clean rollback is the backup your desktop took before the change, or by hand:
+
+```bash
+kwriteconfig6 --file kdeglobals --group Icons --key Theme breeze-dark
+kwriteconfig6 --file kdeglobals --group KDE   --key widgetStyle breeze
+kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze
+kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme Breeze
+systemctl --user restart plasma-kwin_wayland.service   # or log out and back in
+```
+
+**Remove the local Darkly plugin:** delete `~/.local/lib64/qt6/plugins/org.kde.kdecoration3/`,
+`~/.local/bin/kwin_wayland`, and the `plasma-kwin_wayland.service.d/90-darkly-user-plugin.conf`
+drop-in, then `systemctl --user daemon-reload`. The packaged Darkly stays installed and is used
+again.
+
+**Remove the patches:** `caelestia update` redeploys the shell tree from upstream, which is the
+cleanest way to get back to stock QML. If you want to keep the update but drop one patch, revert the
+specific file from the checkout:
+
+```bash
+cp ~/caelestia/src/quickshell/... ~/.config/quickshell/caelestia/...   # if you have the upstream copy
+# or simply reinstall the shell:
+caelestia update main
+```
+
+---
+
+## 14. Patch scripts (full source)
+
+These are the files installed under `~/.local/share/caelestia-patches/`. Keep them outside the
+checkout: `caelestia update` stashes and redeploys the checkout, but never touches this directory.
+Re-run all three after every update.
+
+### `apply-launcher-left.py`
+
+```python
+#!/usr/bin/env python3
+"""Keep the Caelestia launcher on the left instead of centred.
+
+The launcher is a card anchored to the bottom centre and, while it opens, it
+morphs out of the bottom dock/bar. This patch pins its horizontal position to
+the left for the whole transition, so it fades/scales in place instead of
+sliding across from the centre.
+
+Idempotent: re-run after `caelestia update`, which replaces the shell tree.
+"""
+from pathlib import Path
+import sys
+
+path = Path.home() / ".config/quickshell/caelestia/modules/launcher/Wrapper.qml"
+
+lamp_line = (
+    "    readonly property real lampScaleX: "
+    "(isLampActive && implicitWidth > 0) ? (width / implicitWidth) : 1\n"
+)
+
+block = (
+    "    // Open, the card settles against the left edge instead of the centre.\n"
+    "    // Anchoring it there for the whole transition keeps it in place while it\n"
+    "    // fades and grows, instead of sliding across from the centred dock.\n"
+    "    // 28px matches the spacing the bar islands use, on top of the panel margin.\n"
+    "    readonly property real leftAlignMargin: Tokens.spacing.extraLarge\n"
+    "    readonly property real restingCenterOffset: {\n"
+    "        const parentWidth = root.parent ? root.parent.width : screen.width;\n"
+    "        return root.leftAlignMargin + root.width / 2 - parentWidth / 2;\n"
+    "    }\n"
+)
+
+old_bindings = (
+    "    anchors.horizontalCenterOffset: isLampActive ? ((edgePanelCenterX - screenCenterX) * offsetScale) : 0\n",
+    "    anchors.horizontalCenterOffset: (isLampActive ? ((edgePanelCenterX - screenCenterX) * offsetScale) : 0) + root.restingCenterOffset * (1 - offsetScale)\n",
+)
+
+new_binding = "    anchors.horizontalCenterOffset: root.restingCenterOffset\n"
+
+if not path.exists():
+    sys.exit(f"not found: {path}")
+
+text = path.read_text()
+if new_binding in text and "restingCenterOffset: {" in text:
+    print("already patched")
+    sys.exit(0)
+
+if lamp_line not in text:
+    sys.exit("could not find the lampScaleX anchor")
+
+text = text.replace(lamp_line, lamp_line + block)
+
+for old in old_bindings:
+    if old in text:
+        text = text.replace(old, new_binding)
+        break
+else:
+    sys.exit("could not find the horizontalCenterOffset binding")
+
+path.write_text(text)
+print("patched", path)
+```
+
+### `apply-logo-size.py`
+
+```python
+#!/usr/bin/env python3
+"""Size the bar's Caelestia logo like the rest of the bar glyphs.
+
+OsIcon.qml sizes every logo from a font metric: 1.2 body-large points for the
+distro/custom icon and 1.6 for the Caelestia mark. The Caelestia mark is not a
+square icon, though: Logo.qml draws it at 128 x 90.4, so a 26 px box leaves the
+visible swoosh only ~18 px tall, next to ~24 px icon glyphs and a 32 px active
+workspace. It reads as a small sticker in the corner of the bar.
+
+This patch sizes the mark off the bar thickness (the same basis the greeter and
+workspaces use), gives the layout the same box so spacing stays even, and keeps
+the old font-sized behaviour for distro and custom logos.
+
+Idempotent: re-run after `caelestia update`, which replaces the shell tree.
+"""
+from pathlib import Path
+import re
+import sys
+
+# Fraction of the bar thickness used as the logo box. 0.9 gives a 36 px box on
+# the default 40 px bar: a ~25 px mark, the same weight as the other glyphs.
+DEFAULT_FACTOR = 0.9
+factor = float(sys.argv[1]) if len(sys.argv) > 1 else None
+
+path = Path.home() / ".config/quickshell/caelestia/modules/bar/components/OsIcon.qml"
+marker = "// Caelestia-mark size:"
+
+old_root = (
+    "    implicitWidth: Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
+    "    implicitHeight: Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
+)
+new_root = (
+    "    // Caelestia-mark size: the bar's own thickness, scaled a little down so\n"
+    "    // the mark's stroke weight sits with the workspace and dock glyphs. A\n"
+    "    // distro/custom icon stays font-sized, as before.\n"
+    f"    readonly property real logoBox: Math.round((root.bar?.thickness ?? Tokens.sizes.bar.innerWidth) * {DEFAULT_FACTOR if factor is None else factor:g})\n"
+    "    implicitWidth: SysInfo.isDefaultLogo ? root.logoBox : Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
+    "    implicitHeight: SysInfo.isDefaultLogo ? root.logoBox : Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
+)
+
+old_logo = (
+    "        Logo {\n"
+    "            implicitWidth: Math.round(Tokens.font.body.large.pointSize * 1.6)\n"
+    "            implicitHeight: Math.round(Tokens.font.body.large.pointSize * 1.6)\n"
+    "        }\n"
+)
+new_logo = (
+    "        Logo {\n"
+    "            implicitWidth: root.logoBox\n"
+    "            implicitHeight: root.logoBox\n"
+    "        }\n"
+)
+
+if not path.exists():
+    sys.exit(f"not found: {path}")
+
+def update_factor(current: str, new: float) -> tuple[str, int]:
+    pattern = re.compile(
+        r"(readonly property real logoBox: Math\.round\(\(root\.bar\?\.thickness \?\? "
+        r"Tokens\.sizes\.bar\.innerWidth\) \* )[0-9.]+(\))"
+    )
+    return pattern.subn(rf"\g<1>{new:g}\g<2>", current, count=1)
+
+
+text = path.read_text()
+if marker in text:
+    if factor is None:
+        print("already patched (pass a factor to resize, e.g. apply-logo-size.py 0.8)")
+        sys.exit(0)
+    text, count = update_factor(text, factor)
+    if count != 1:
+        sys.exit("could not update the logoBox factor")
+    path.write_text(text)
+    print(f"logo factor set to {factor:g}")
+    sys.exit(0)
+
+if old_root not in text:
+    sys.exit("could not find the root implicitWidth/implicitHeight block")
+if old_logo not in text:
+    sys.exit("could not find the caelestiaLogo implicit size block")
+
+text = text.replace(old_root, new_root, 1)
+text = text.replace(old_logo, new_logo, 1)
+path.write_text(text)
+print("patched", path)
+```
+
+### `apply-cli-apply-path.py`
+
+```python
+#!/usr/bin/env python3
+"""Let Caelestia's own wallpaper picker actually apply video wallpapers.
+
+`caelestia-color wallpaper` skips the final `skwd-helm apply` when it believes it
+was called back by skwd-walld (the post-processing hook), to avoid an infinite
+loop. That check also returned true whenever an apply path (-a/--apply-path) was
+passed, which is exactly what Nexus' wallpaper picker does for videos:
+
+    caelestia wallpaper -f <first-frame.png> --apply-path <video.mp4>
+
+The palette was therefore regenerated from the frame while the real backdrop
+never changed. Picking the same video from the skwd widget worked because that
+path sets SKWD_WALLD=1 instead.
+
+The ancestor-process scan and SKWD_WALLD already detect the re-entrant call, so
+drop the apply-path shortcut. `--apply-path` is only a hint about which file is
+the wallpaper; it says nothing about who invoked us.
+
+Idempotent: re-run after `caelestia update`, which re-deploys the CLI from
+src/bin and overwrites ~/.local/bin/caelestia-color.
+"""
+from pathlib import Path
+
+OLD = (
+    "# Return 0 (true) if any ancestor process in the current process tree is skwd-walld,\n"
+    "# if SKWD_WALLD is set in the environment, or if an apply path (-a) was passed from skwd-wall.\n"
+    "# This detects the re-entrant call skwd-walld -> caelestia-color and is used to skip\n"
+    "# the skwd-helm apply that would feed back into skwd-walld, creating an infinite loop.\n"
+    "_called_from_skwd_walld() {\n"
+    '    [[ -n "${SKWD_WALLD:-}" ]] && return 0\n'
+    '    [[ -n "${apply_file:-}" ]] && return 0\n'
+)
+
+NEW = (
+    "# Return 0 (true) if any ancestor process in the current process tree is skwd-walld\n"
+    "# or if SKWD_WALLD is set in the environment.\n"
+    "# This detects the re-entrant call skwd-walld -> caelestia-color and is used to skip\n"
+    "# the skwd-helm apply that would feed back into skwd-walld, creating an infinite loop.\n"
+    "# An apply path (-a) alone must not count: the Caelestia UI passes --apply-path for\n"
+    "# videos, and treating that as a re-entrant call left the real backdrop unchanged.\n"
+    "_called_from_skwd_walld() {\n"
+    '    [[ -n "${SKWD_WALLD:-}" ]] && return 0\n'
+)
+
+TARGETS = [
+    Path.home() / ".local/bin/caelestia-color",
+    Path.home() / "caelestia/src/bin/caelestia-color",
+]
+
+for path in TARGETS:
+    if not path.is_file():
+        print(f"skip (missing): {path}")
+        continue
+
+    text = path.read_text(encoding="utf-8")
+    if NEW in text and OLD not in text:
+        print(f"already patched: {path}")
+        continue
+    if OLD not in text:
+        print(f"skip (pattern not found, upstream changed?): {path}")
+        continue
+
+    path.write_text(text.replace(OLD, NEW), encoding="utf-8")
+    path.chmod(0o755)
+    print(f"patched: {path}")
+```

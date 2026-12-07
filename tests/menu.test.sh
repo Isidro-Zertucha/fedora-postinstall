@@ -39,7 +39,7 @@ assert_contains "$SCRIPT" '(( top + vis > ${#members[@]} )) && top=$(( ${#member
 assert_contains "$SCRIPT" 'vis=$(( vis - 8 ))'
 
 # Every catalog section must have a picker step, including the new apps.
-assert_contains "$SCRIPT" '"flatpak qol mycomputer mousam gsconnect"'
+assert_contains "$SCRIPT" '"flatpak qol appearance mycomputer mousam gsconnect"'
 assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn"'
 assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse"'
 assert_contains "$SCRIPT" '"gaming gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'

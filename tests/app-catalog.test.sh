@@ -130,8 +130,8 @@ fi
 assert_contains "$README" '| `gsconnect`'
 assert_contains "$README" 'GSConnect'
 
-# Morrow replaces Obsidian as the notes/PKM app; latest AppImage with SHA-256.
-# It is opt-in: it inherits Obsidian's role, not its old default-section slot.
+# Morrow replaces Obsidian as the notes/PKM app; self-updating AppImage with
+# SHA-256. It is opt-in: it inherits Obsidian's role, not its old default slot.
 assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)'
 if grep -Eq '^DEFAULT_SECTIONS=.*morrow' "$SCRIPT"; then
     fail 'morrow must not be a default section'
@@ -140,8 +140,13 @@ if ! grep -Eq '^OPTIONAL_SECTIONS=.*morrow' "$SCRIPT"; then
     fail 'morrow must be an optional section'
 fi
 assert_contains "$SCRIPT" 'section_morrow() {'
-assert_contains "$SCRIPT" 'install_latest_github_appimage "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"'
-assert_contains "$SCRIPT" '/usr/local/bin/morrow'
+# Its Tauri updater renames <name>.AppImage.update over the running file, so a
+# root-owned /opt copy (the old layout) would fail to update itself.
+assert_contains "$SCRIPT" 'install_latest_github_appimage_user "Aarav2709/Morrow" "_amd64.AppImage"'
+assert_contains "$SCRIPT" '"$REAL_HOME/AppImages/Morrow.AppImage"'
+assert_contains "$SCRIPT" '"$REAL_HOME/.local/bin/morrow"'
+assert_not_contains "$SCRIPT" '"/opt/morrow/Morrow.AppImage"'
+assert_contains "$SCRIPT" 'Morrow updates itself from its AppImage'
 assert_contains "$SCRIPT" 'local-first notes/PKM workspace'
 if awk '/^### Default sections/{p=1} /^### Optional sections/{p=0} p && /\| `morrow`/ {found=1} END {exit !found}' "$README"; then
     fail 'README must not list morrow among the default sections'
@@ -282,7 +287,7 @@ header=$(sed -n '1,70p' "$SCRIPT")
 if grep -Eqi 'pinned v?[0-9]' <<<"$header"; then
     fail 'header overview must not advertise pinned GitHub asset versions'
 fi
-assert_contains "$SCRIPT" '#            existing Obsidian Markdown vaults; latest release AppImage, SHA-256 verified'
+assert_contains "$SCRIPT" '#            existing Obsidian Markdown vaults; self-updating AppImage in the'
 assert_contains "$SCRIPT" '#   aurora      Aurora game launcher — BETA, latest release Fedora RPM.'
 assert_contains "$SCRIPT" '#   limusic     limusic audio player — self-updating latest-release AppImage.'
 assert_contains "$SCRIPT" '#   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest'
@@ -291,11 +296,20 @@ assert_contains "$SCRIPT" '#   ytdlgui     Open Video Downloader (youtube-dl-gui
 # does not refresh these assets, so the notice points to the project release page.
 assert_contains "$SCRIPT" 'UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."'
 assert_contains "$SCRIPT" '# A file-based RPM install does not leave dnf managing future updates.'
-for name in ytdlgui aurora anvildroid morrow heronite; do
+for name in ytdlgui aurora anvildroid heronite; do
     body=$(awk -v start="section_${name}() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
     [[ -n "$body" ]] || fail "could not extract section_${name}"
     grep -Fq 'ok "$UPDATE_NOTICE"' <<<"$body" ||
         fail "section_${name} must print the update notice"
 done
+
+# Morrow is a self-updating AppImage: it must not send the user back to the
+# release page, and it must be installed where that update can write.
+morrow_body=$(awk -v start="section_morrow() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'Morrow updates itself from its AppImage' <<<"$morrow_body" ||
+    fail 'morrow must say that it updates itself'
+if grep -Fq 'UPDATE_NOTICE' <<<"$morrow_body"; then
+    fail 'morrow must not print the manual-reinstall notice'
+fi
 
 echo 'PASS: requested applications are represented in installer and catalog'

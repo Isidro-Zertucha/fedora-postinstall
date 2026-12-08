@@ -119,7 +119,7 @@ order; the headings below only make the choices easier to scan.
 | `creative`   | GIMP, Inkscape, Kdenlive, **Drift**, Audacity, Blender, draw.io. All Flatpaks: every one is published on Flathub by its own upstream and tracks releases immediately, while Fedora's builds trail (Blender and Kdenlive worst of all), and none of them needs host integration. Drift is the quick-export counterpart to Kdenlive (Qt6/FFmpeg, Reels/Shorts, no subscription); draw.io Desktop is the web editor with the network side cut out — no account, no upload, files stay local as diffable `.drawio` XML |
 | `photos`     | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
 | `upscayl`    | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
-| `limusic`    | **limusic**, a music player installed as `~/AppImages/limusic.AppImage` from the latest GitHub release AppImage with SHA-256 verification from the release API. Its desktop entry and icon are taken from the verified AppImage and installed in the user's app menu; the AppImage updates itself in place, so no RPM Fusion or `mpv-libs` is needed. FUSE 2 is installed when needed |
+| `limusic`    | **limusic**, a music player installed as `~/AppImages/limusic.AppImage` from the latest GitHub release AppImage with SHA-256 verification from the release API. Its desktop entry and icon are taken from the verified AppImage and installed in the user's app menu; it is a self-updating AppImage that replaces itself in place, so no RPM Fusion or `mpv-libs` is needed. FUSE 2 is installed when needed |
 | `ytdlgui`    | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the `media` section already installs the `yt-dlp` CLI |
 
 #### Productivity
@@ -131,7 +131,7 @@ order; the headings below only make the choices easier to scan.
 | `browser`    | Brave (Chromium-based, Flathub build from Brave itself). Fedora's default browser stays Firefox; this section only installs an alternative. **No vendor RPM repo, deliberately** — Brave ships one channel with no per-Fedora chroots, the same upgrade risk that keeps ONLYOFFICE off its vendor repo |
 | `filesharing`| LocalSend (AirDrop-style device-to-device transfer over the LAN, no account — Flathub), FreeFileSync + RealTimeSync (comparison-first sync, Flathub), and Syncthing (continuous, private sync across your own devices — from Fedora's own repos, enabled per-user at boot, web UI at `localhost:8384`) |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
-| `morrow`     | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API, a `/usr/local/bin/morrow` shortcut and its own desktop entry/icon copied from the verified AppImage; FUSE 2 is installed when needed |
+| `morrow`     | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API, installed as `~/AppImages/Morrow.AppImage` with a `~/.local/bin/morrow` shortcut and its own desktop entry/icon in your user directories. The AppImage updates itself in place from Settings → About, so it lives in a user-writable folder; FUSE 2 is installed when needed |
 | `quoth`      | **Quoth**, offline private voice dictation for Linux: press a key, speak, and the text is pasted into the focused app. Installed from the signed upstream flatpakref (`dev.quoth.Quoth`), which adds Quoth's signed update remote; `update-all` keeps it current through `flatpak update`. Requires x86_64 and a Wayland session — X11 is not supported. The sandbox runs host commands for text insertion, so use it only from this trusted upstream source |
 
 ### AnvilDroid / COD Mobile (optional `anvildroid` section)
@@ -646,14 +646,15 @@ managed `update-all` helper on existing installations.
 
 Discord is deliberately different: its official RPM is a small bootstrapper, and
 **Discord updates itself** from the user session, so `update-all` does not need a
-special Discord step. `limusic` is installed as a self-updating AppImage in the
-user's app folder, and Open Video Downloader updates itself too. `ytdlgui`,
-`morrow`, AnvilDroid and Aurora come from local RPM files or AppImages without a
+special Discord step. `limusic` and `morrow` are installed as self-updating
+AppImages in the user's app folder, and Open Video Downloader updates itself too.
+`ytdlgui`, AnvilDroid and Aurora come from local RPM files or AppImages without a
 repository, so `dnf upgrade` cannot refresh them. `update-all` deliberately does
 not refresh them either: install the latest release from each project's GitHub
 releases page in the browser. Morrow checks for updates when enabled in Settings
-→ About; AnvilDroid checks them in Settings → Updates. Aurora is explicitly opt-in
-and BETA; its latest-tag risk is accepted by the user when installed.
+→ About, and the limusic AppImage updates itself in place; AnvilDroid checks them
+in Settings → Updates. Aurora is explicitly opt-in and BETA; its latest-tag risk
+is accepted by the user when installed.
 
 The installer's release lookup uses GitHub's unauthenticated API by default. A
 403/429 response reports the rate limit and asks you to retry in an hour instead

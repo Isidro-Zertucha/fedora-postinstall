@@ -15,7 +15,8 @@
 #   qol      archives, fonts (incl. MS core fonts), monitors (htop/btop/Mission
 #            Center), Aura live wallpapers, tldr, desktop extras
 #   morrow   Morrow — local-first notes/PKM workspace replacing Obsidian. Reads
-#            existing Obsidian Markdown vaults; latest release AppImage, SHA-256 verified
+#            existing Obsidian Markdown vaults; self-updating AppImage in the
+#            user's app folder, SHA-256 verified
 #   automount Labeled internal BTRFS/ext4 drives mounted at boot under
 #            /run/media/system/<LABEL> — Bazzite model, Fedora-native service
 #
@@ -270,17 +271,21 @@ install_latest_github_appimage() (
     ln -sfn "$target" "$link"
 )
 
-# A self-updating AppImage must live in a user-writable directory: Tauri
-# replaces the executable in place, and a root-owned /opt copy would make that
-# update fail. Keep the final file owned by the real user for that reason.
+# A self-updating AppImage must live in a user-writable directory: Tauri writes
+# a "<name>.update" file next to the running AppImage and renames it over the
+# original, so both the file and its directory have to belong to the real user.
+# A root-owned /opt copy, or a directory created by `install -D` as root, would
+# make the in-app update fail with a permission error.
 install_latest_github_appimage_user() (
     set -euo pipefail
     local repo="$1" suffix="$2" target="$3"
-    local url sha tmp app group
+    local url sha tmp app group dir
 
     IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
     [[ -n "$url" && -n "$sha" ]]
     group=$(id -gn "$REAL_USER")
+    dir=$(dirname "$target")
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir"
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     app="$tmp/${url##*/}"
@@ -678,7 +683,7 @@ declare -A SECTION_DESC=(
     [mousam]="Mousam — weather desktop widget (Flathub)"
     [gsconnect]="GSConnect — KDE Connect for GNOME, phone integration (Fedora package)"
     [fastclient]="FastClient — Minecraft launcher (official Linux RPM)"
-    [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (latest AppImage)"
+    [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (self-updating AppImage)"
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [limusic]="limusic — music player (latest self-updating AppImage)"
     [nexus]="Nexus Launcher — Microsoft Store / Xbox games (latest AppImage)"
@@ -4939,36 +4944,62 @@ section_fastclient() {
 }
 
 section_morrow() {
-    header "MORROW — local-first notes/PKM workspace (latest AppImage)"
+    header "MORROW — local-first notes/PKM workspace (self-updating AppImage)"
 
     # Morrow replaces Obsidian here: it opens existing Obsidian Markdown vaults
     # and keeps every page as a plain file in a folder of the user's choosing.
+    # Version 2 is a Tauri app: its updater writes Morrow.AppImage.update next to
+    # the running AppImage and renames it over the original, so the file and its
+    # directory must belong to the user. A root-owned /opt copy cannot update
+    # itself, which is why this installs into ~/AppImages like limusic.
     # Type-2 AppImages need FUSE 2 on Fedora 43+, which is no longer guaranteed
     # on a minimal install. Resolve the latest release and verify its API digest
     # before the AppImage becomes executable.
     step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
-    step "Morrow notes workspace (latest AppImage, SHA-256 verified)" \
-        install_latest_github_appimage "Aarav2709/Morrow" "_amd64.AppImage" "/opt/morrow/Morrow.AppImage" "/usr/local/bin/morrow"
 
-    # The AppImage ships its .desktop and icon but a bare symlink does not expose
-    # them to the application menu, so copy those assets out of the same verified
-    # archive instead of inventing a launcher with an unchecked icon.
-    local tmp
+    local group
+    group=$(id -gn "$REAL_USER")
+    step "Morrow app directories" install -d -o "$REAL_USER" -g "$group" -m 0755 \
+        "$REAL_HOME/AppImages" "$REAL_HOME/.local/bin" \
+        "$REAL_HOME/.local/share/applications"
+
+    step "Morrow notes workspace (latest AppImage, SHA-256 verified)" \
+        install_latest_github_appimage_user "Aarav2709/Morrow" "_amd64.AppImage" \
+        "$REAL_HOME/AppImages/Morrow.AppImage"
+
+    step "Morrow command link" ln -sfn \
+        "$REAL_HOME/AppImages/Morrow.AppImage" "$REAL_HOME/.local/bin/morrow"
+
+    # The AppImage ships its .desktop and icon, but a bare symlink does not
+    # expose them to the application menu, so copy those assets out of the same
+    # verified archive and point Exec at the installed file. The copied entry
+    # must not launch the AppImage's internal AppRun: an in-place update would
+    # leave it pointing at a stale mount.
+    local tmp desktop icon
     tmp=$(mktemp -d)
     if step "Morrow desktop assets (from the AppImage)" \
         bash -c "cd \"\$1\" && \"\$2\" --appimage-extract >/dev/null 2>&1" bash "$tmp" \
-        "/opt/morrow/Morrow.AppImage"; then
-        step "Morrow desktop entry" install -Dm644 \
-            "$tmp/squashfs-root/usr/share/applications/Morrow.desktop" \
-            /usr/share/applications/Morrow.desktop
-        step "Morrow icon" install -Dm644 \
-            "$tmp/squashfs-root/usr/share/icons/hicolor/128x128/apps/morrow.png" \
-            /usr/share/icons/hicolor/128x128/apps/morrow.png
+        "$REAL_HOME/AppImages/Morrow.AppImage"; then
+        desktop=$(find "$tmp/squashfs-root" -maxdepth 4 -name '*.desktop' | head -n1)
+        icon=$(find "$tmp/squashfs-root/usr/share/icons" -type f -path '*/apps/*' -iname '*.png' | head -n1)
+        if [[ -n "$desktop" ]]; then
+            awk -v exe="$REAL_HOME/AppImages/Morrow.AppImage %F" \
+                '$0 ~ /^Exec=/ { print "Exec=" exe; next } { print }' \
+                "$desktop" > "$tmp/Morrow.desktop"
+            step "Morrow desktop entry" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                "$tmp/Morrow.desktop" "$REAL_HOME/.local/share/applications/Morrow.desktop"
+        else
+            warn "Morrow AppImage did not expose a desktop entry; launch it from $REAL_HOME/AppImages/Morrow.AppImage."
+        fi
+        if [[ -n "$icon" ]]; then
+            step "Morrow icon" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                "$icon" "$REAL_HOME/.local/share/icons/hicolor/128x128/apps/morrow.png"
+        fi
     else
-        warn "Morrow AppImage did not expose its desktop assets; launch it from /usr/local/bin/morrow."
+        warn "Morrow AppImage did not expose its desktop assets; launch it from $REAL_HOME/AppImages/Morrow.AppImage."
     fi
     rm -rf "$tmp"
-    ok "$UPDATE_NOTICE"
+    ok "Morrow updates itself from its AppImage (Settings → About); update-all does not refresh it."
 }
 
 section_quoth() {

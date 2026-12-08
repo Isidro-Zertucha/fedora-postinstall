@@ -213,6 +213,10 @@ The pack is **Willow Light** (`~/.local/share/icons/willow-icons-light`). Papiru
 packaged fallback, used automatically when Willow is not installed. Both inherit
 `Papirus-Light,breeze`, so they cover KDE/Plasma/system icons but not every third-party logo.
 
+Papirus stays installed even when Willow is present: Willow only ships part of the artwork and
+declares `Papirus-Light` as its parent, which is where the icons it omits come from (Firefox,
+Discord, Steam, Kate, Ark). It is a dependency of the look, never the active theme.
+
 The section builds a small derived theme, `willow-brand`, that inherits the pack and adds the exact
 icon names of third-party desktop entries — including pinned `NoDisplay` entries such as Orca —
 copied from the hicolor roots (`/usr/share/icons/hicolor`, the user's icon directory and the Flatpak

@@ -3389,13 +3389,17 @@ section_appearance() {
         return 0
     fi
 
-    step "Papirus icon theme" dnf -y install papirus-icon-theme
+    step "Icon pack parent (Papirus)" dnf -y install papirus-icon-theme
 
-    # Papirus-Light is the packaged fallback; a Willow Light pack installed
-    # under the user's icon directory wins. The derived theme keeps the pack for
-    # KDE/Plasma/system icons and re-adds the vendor artwork for third-party
-    # applications, so an "orca-ide" cannot fuzzily resolve to the screen reader
-    # and the login screen can read the theme from /usr/share/icons.
+    # Papirus is not the active theme. Willow Light declares it as its parent
+    # (Inherits=Papirus-Light,breeze) and deliberately ships only part of the
+    # artwork, so Papirus supplies the icons Willow omits — Firefox, Discord,
+    # Steam, Kate, Ark. It is also the packaged fallback when Willow is absent.
+    # A Willow Light pack installed under the user's icon directory wins. The
+    # derived theme keeps the pack for KDE/Plasma/system icons and re-adds the
+    # vendor artwork for third-party applications, so an "orca-ide" cannot
+    # fuzzily resolve to the screen reader and the login screen can read the
+    # theme from /usr/share/icons.
     local icon_base icon_theme
     if icon_base=$(brand_base_theme); then
         icon_theme=$(brand_theme_id "$icon_base")

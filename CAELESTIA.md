@@ -40,6 +40,7 @@ drop-in) says so explicitly.
 | **Caelestia shell** | Quickshell bar, dock, launcher, dashboard, sidebar, overview and wallpaper picker, replacing the stock Plasma panels |
 | **Matugen 4.2.0** | Dynamic Material You palette from the wallpaper, written to KDE/Qt/GTK/Kvantum/Konsole and the shell |
 | **Darkly** | Qt application style and KWin decoration used by the shell, with Material-minimal window buttons |
+| **Icon theme** | Willow Light for KDE/Plasma/system icons; original vendor marks for third-party apps (Orca, Firefox, Steam, …), on the desktop and the login screen |
 | **Square maximised corners** | Floating windows keep the 8 px radius; a maximised window loses it on the edges it touches, and the title bar stays visible |
 | **Left launcher** | `Meta` opens the launcher on the left edge; it fades/scales in place instead of sliding from the centre |
 | **Bar-sized logo** | The Caelestia mark is sized off the bar thickness, the same visual weight as the workspace and dock glyphs |
@@ -173,7 +174,7 @@ Caelestia's deploy step (`scripts/04-deploy-kde.sh`) selects Darkly, then the `a
 
 | File | Keys |
 |------|------|
-| `~/.config/kdeglobals` | `[KDE] widgetStyle=darkly`, `[Icons] Theme=Papirus-Dark` |
+| `~/.config/kdeglobals` | `[KDE] widgetStyle=darkly`, `[Icons] Theme=willow-brand` (derived from Willow Light) |
 | `~/.config/plasmarc` | `[Theme] name=darkly` |
 | `~/.config/kwinrc` | `[org.kde.kdecoration2] library=org.kde.darkly`, `theme=@darkly`, `ButtonsOnRight=IAX`, `ButtonsOnLeft=` |
 | `~/.config/darklyrc` | `[Common]`, `[Windeco]`, `[Style]` values below |
@@ -205,6 +206,48 @@ MatchInactiveTitleBar=true
 RoundedCorners=true
 TitleAlignment=AlignCenter
 ```
+
+### Icon theme: pack artwork for KDE, original marks for apps
+
+The pack is **Willow Light** (`~/.local/share/icons/willow-icons-light`). Papirus Light is the
+packaged fallback, used automatically when Willow is not installed. Both inherit
+`Papirus-Light,breeze`, so they cover KDE/Plasma/system icons but not every third-party logo.
+
+The section builds a small derived theme, `willow-brand`, that inherits the pack and adds the exact
+icon names of third-party desktop entries — including pinned `NoDisplay` entries such as Orca —
+copied from the hicolor roots (`/usr/share/icons/hicolor`, the user's icon directory and the Flatpak
+exports). Names the pack already covers are skipped, so the overlay stays small. KDE names
+(`org.kde.*`, `system-*`, `preferences-*`, `utilities-*`, …) are never added: Dolphin, Kate, Ark and
+System Settings keep the pack's style.
+
+Why an exact entry matters: KIconLoader fuzzy-matches before falling back to `hicolor`. With the
+pack alone, `orca-ide` is stripped to `orca` inside Papirus Light and the Orca IDE tile shows the
+GNOME screen-reader icon. An exact `orca-ide` file in the active theme ends the search there.
+
+Both themes are installed system-wide because the greeter runs as the unprivileged `plasmalogin`
+user and a pack under a `0700` home is unreadable to it:
+
+```bash
+ls /usr/share/icons/willow-icons-light/index.theme   # base pack
+ls /usr/share/icons/willow-brand/index.theme         # derived theme
+sed -n '1,8p' /usr/share/icons/willow-brand/index.theme   # Inherits + Directories
+
+# The same theme key the Plasma Login KCM writes when synchronising settings:
+kreadconfig6 --file /var/lib/plasmalogin/.config/kdeglobals --group Icons --key Theme
+```
+
+Check the resolution from the user's session (the login screen uses the same key from its own
+`kdeglobals`):
+
+```bash
+QT_QPA_PLATFORM=offscreen kiconfinder6 orca-ide    # willow-brand/…/orca-ide.png
+QT_QPA_PLATFORM=offscreen kiconfinder6 system-shutdown  # willow-icons-light/…/system-shutdown.svg
+QT_QPA_PLATFORM=offscreen kiconfinder6 kate        # pack's kate icon
+```
+
+The section is idempotent: it refreshes the system copy when the user's pack is newer and rebuilds
+`willow-brand` from the current desktop entries on every run. A non-root run writes to
+`~/.local/share/icons` instead and skips the greeter key.
 
 ### Square when maximised, rounded when floating
 
@@ -542,8 +585,13 @@ The patch is idempotent; `caelestia update` redeploys `src/bin` and overwrites
 
 ## 10. Orca dock icon
 
-The installed Orca IDE can show the GNOME accessibility icon if its desktop entry has no icon.
-Create or fix the entry in the user application directory:
+The Orca IDE tile can show the GNOME accessibility icon even though the application ships its own
+mark. This is not a missing icon: KIconLoader fuzzy-matches `orca-ide` down to `orca` and finds the
+screen-reader icon in the pack before it ever falls back to `hicolor`. The derived `willow-brand`
+theme (section 5) fixes it by providing the exact `orca-ide` name, which ends the search.
+
+Keep the desktop entry as well: it pins the tile and groups the running window. Create or fix the
+entry in the user application directory:
 
 `~/.local/share/applications/orca.desktop`
 
@@ -565,16 +613,18 @@ NoDisplay=true
 
 Why these fields:
 
-- `Icon=orca-ide` uses the icon Orca ships. The accessibility icon comes from the generic fallback
-  when the name does not resolve.
+- `Icon=orca-ide` is the name Orca ships. `willow-brand` now carries that exact name, so the
+  accessibility fallback cannot win.
 - `StartupWMClass=orca` groups the running window under the same entry as the launcher.
 - `NoDisplay=true` keeps it out of the application grid; it is still pinnable from the dock.
 - `Exec` must match the installed path. Verify with `command -v orca-ide` or
   `ls /opt/Orca/orca-ide`.
 
-Refresh the desktop database and restart the shell so the dock reloads the icon:
+Confirm the name resolves to the brand artwork, then refresh the desktop database and restart the
+shell so the dock reloads the icon:
 
 ```bash
+QT_QPA_PLATFORM=offscreen kiconfinder6 orca-ide   # must be willow-brand/…/orca-ide.png
 update-desktop-database ~/.local/share/applications
 systemctl --user restart caelestia-shell.service
 ```
@@ -655,7 +705,10 @@ skwd-helm current                   # path to the current image/video
 caelestia scheme get | head -c 200; echo
 
 # KDE half (from the appearance section)
-kreadconfig6 --file kdeglobals --group Icons --key Theme              # Papirus-Dark
+kreadconfig6 --file kdeglobals --group Icons --key Theme              # willow-brand
+sudo kreadconfig6 --file /var/lib/plasmalogin/.config/kdeglobals \
+    --group Icons --key Theme                                         # willow-brand (greeter)
+QT_QPA_PLATFORM=offscreen kiconfinder6 orca-ide                       # brand icon, not "orca"
 kreadconfig6 --file kdeglobals --group KDE   --key widgetStyle        # darkly
 kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key library # org.kde.darkly
 kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight # IAX

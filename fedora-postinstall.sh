@@ -31,9 +31,10 @@
 #               kernel modules
 #   openmouse   OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+
 #               mice, including ODM receivers Solaar/Piper do not reach
-#   appearance  KDE polish — Papirus-Dark icons, Darkly style and window buttons
-#               (Material-minimal), square maximised corners, Dolphin look.
-#               KDE-only; the Caelestia shell is documented in CAELESTIA.md
+#   appearance  KDE polish — icon theme with original third-party brand icons,
+#               Darkly style and window buttons (Material-minimal), square
+#               maximised corners, Dolphin look. KDE-only; the Caelestia shell
+#               is documented in CAELESTIA.md
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
 #   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go, VS Code,
 #               DBeaver Community, Orca (Agent Development Environment), OpenCode
@@ -658,7 +659,7 @@ declare -A SECTION_DESC=(
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
     [openmouse]="OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+ mice"
-    [appearance]="KDE polish — Papirus-Dark icons, Darkly buttons, translucent Dolphin"
+    [appearance]="KDE polish — Willow Light icons with original app logos, Darkly buttons, translucent Dolphin"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
     [wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"
     [lutris]="launcher for Epic/GOG/emulators/install scripts"
@@ -3076,12 +3077,310 @@ write_dolphin_layout() {
     kde_write dolphinrc MainWindow MenuBar Disabled
 }
 
-# KDE look that the settings panels cannot express in one pass: Papirus-Dark,
-# the Darkly style, Material-minimal window buttons, square maximised corners
-# and a Dolphin that matches the rest of the desktop. Caelestia's own shell is
-# deliberately out of scope here — it is a separate installer and lives in
-# CAELESTIA.md. Every value is written per key, so a re-run updates only these
-# settings and leaves anything else in the same config file alone.
+# ---------------------------------------------------------------------------
+# Brand icons on top of an icon pack
+# ---------------------------------------------------------------------------
+# Papirus-derived packs ship their own artwork for system and KDE icons, but
+# they often lack third-party application logos, or carry a same-prefixed icon
+# that KIconLoader picks before hicolor ("orca-ide" fuzzily matches "orca", the
+# screen reader). A derived theme solves both: it inherits the pack untouched
+# and only adds the exact icon names of third-party desktop entries, copied
+# from the hicolor roots that already contain the vendor artwork.
+#
+# BRAND_ICON_ROOTS / BRAND_DESKTOP_DIRS are colon-separated test seams; the
+# defaults use the real desktop user's home, not root's.
+
+brand_icon_roots() {
+    local roots=${BRAND_ICON_ROOTS:-}
+    local -a parts
+    if [[ -z "$roots" ]]; then
+        roots="${REAL_HOME:-$HOME}/.local/share/icons"
+        roots+=":${REAL_HOME:-$HOME}/.icons"
+        roots+=":/usr/share/icons"
+        roots+=":${REAL_HOME:-$HOME}/.local/share/flatpak/exports/share/icons"
+        roots+=":/var/lib/flatpak/exports/share/icons"
+    fi
+    IFS=: read -ra parts <<<"$roots"
+    printf '%s\n' "${parts[@]}"
+}
+
+brand_desktop_dirs() {
+    local dirs=${BRAND_DESKTOP_DIRS:-}
+    local -a parts
+    if [[ -z "$dirs" ]]; then
+        dirs="${REAL_HOME:-$HOME}/.local/share/applications"
+        dirs+=":/usr/share/applications"
+        dirs+=":${REAL_HOME:-$HOME}/.local/share/flatpak/exports/share/applications"
+        dirs+=":/var/lib/flatpak/exports/share/applications"
+    fi
+    IFS=: read -ra parts <<<"$dirs"
+    printf '%s\n' "${parts[@]}"
+}
+
+# Willow Light is the pack this setup is built around; Papirus Light is the
+# packaged stand-in with the same inheritance chain, so a fresh Fedora still
+# gets a working derived theme.
+brand_base_theme() {
+    local name root
+    for name in willow-icons-light Papirus-Light Papirus-Dark Papirus; do
+        while IFS= read -r root; do
+            [[ -d "$root/$name" ]] && { printf '%s\n' "$name"; return 0; }
+        done < <(brand_icon_roots)
+    done
+    return 1
+}
+
+brand_theme_dir() {
+    local name="$1" root
+    while IFS= read -r root; do
+        [[ -d "$root/$name" ]] && { printf '%s\n' "$root/$name"; return 0; }
+    done < <(brand_icon_roots)
+    return 1
+}
+
+brand_theme_id() {
+    case "$1" in
+        willow*) printf 'willow-brand\n' ;;
+        *)       printf '%s-brand\n' "$1" ;;
+    esac
+}
+
+# Every directory in the inheritance chain, in lookup order. hicolor is the
+# brand-icon source, so it must never count as "the pack already covers this".
+brand_theme_chain() {
+    local -a queue=("$1")
+    local theme dir root inherits name seen=" "
+    while ((${#queue[@]})); do
+        theme=${queue[0]}
+        queue=("${queue[@]:1}")
+        [[ "$seen" == *" $theme "* ]] && continue
+        seen+="$theme "
+        dir=""
+        while IFS= read -r root; do
+            if [[ -f "$root/$theme/index.theme" ]]; then
+                dir="$root/$theme"
+                break
+            fi
+        done < <(brand_icon_roots)
+        [[ -n "$dir" ]] || continue
+        printf '%s\n' "$dir"
+        inherits=$(sed -n 's/^Inherits=//p' "$dir/index.theme" | head -n 1)
+        for name in ${inherits//,/ }; do
+            [[ -n "$name" ]] && queue+=("$name")
+        done
+    done
+}
+
+# KDE/Plasma/system names stay in the pack's own style. Third-party entries
+# such as org.telegram.desktop or com.brave.Browser pass through.
+brand_is_system_name() {
+    case "$1" in
+        org.kde.*|org.freedesktop.*|kde|kde-*|plasma|plasma-*|breeze|breeze-*)
+            return 0 ;;
+        preferences-*|system-*|utilities-*|applications-*|kcm_*|kcmshell*)
+            return 0 ;;
+        x-*|cs-*|input-*) return 0 ;;
+    esac
+    return 1
+}
+
+brand_is_system_package() {
+    local pkg="$1" url
+    case "$pkg" in
+        kf5-*|kf6-*|plasma*|breeze-*|hicolor-*|fedora-logos|generic-logos|kde-*)
+            return 0 ;;
+    esac
+    url=$(rpm -q --qf '%{URL}' "$pkg" 2>/dev/null || true)
+    case "$url" in
+        *kde.org*) return 0 ;;
+    esac
+    return 1
+}
+
+# Icon names referenced by desktop entries. NoDisplay entries are kept on
+# purpose: a pinned tile (Orca, for instance) still needs its brand icon even
+# when the entry itself is hidden from the application grid. Hidden=true means
+# the entry was deleted, so those are skipped along with absolute paths.
+brand_desktop_icon_names() {
+    local dir file icon type
+    while IFS= read -r dir; do
+        [[ -d "$dir" ]] || continue
+        for file in "$dir"/*.desktop; do
+            [[ -f "$file" ]] || continue
+            icon=$(sed -n 's/^Icon=//p' "$file" | head -n 1)
+            [[ -n "$icon" ]] || continue
+            [[ "$icon" == /* || "$icon" == */* ]] && continue
+            type=$(sed -n 's/^Type=//p' "$file" | head -n 1)
+            [[ -z "$type" || "$type" == Application ]] || continue
+            [[ $(sed -n 's/^Hidden=//p' "$file" | head -n 1 | tr '[:upper:]' '[:lower:]') == true ]] && continue
+            printf '%s\n' "$icon"
+        done
+    done < <(brand_desktop_dirs) | sort -u
+}
+
+# build_brand_icon_theme <base-theme> <output-dir>
+build_brand_icon_theme() {
+    local base="$1" out="$2" base_dir root file rel name dir pkg size
+    local -a chain=()
+    local -A pack=() dirs=() seen_rel=()
+
+    base_dir=$(brand_theme_dir "$base") || {
+        printf 'brand theme: base theme %s not found\n' "$base" >&2
+        return 1
+    }
+    mapfile -t chain < <(brand_theme_chain "$base" | grep -v '/hicolor$')
+
+    if ((${#chain[@]})); then
+        # -L because packs like Papirus-Light symlink whole size directories
+        # into Papirus; without it the pack would look empty and every hicolor
+        # icon would be copied over unnecessarily.
+        while IFS= read -r file; do
+            name=${file##*/}
+            pack[${name%.*}]=1
+        done < <(find -L "${chain[@]}" -type f -path '*/apps/*' \
+            ! -path '*/symbolic/*' -printf '%p\n' 2>/dev/null)
+    fi
+
+    mkdir -p "$out"
+
+    while IFS= read -r name; do
+        brand_is_system_name "$name" && continue
+        [[ -n "${pack[$name]:-}" ]] && continue
+
+        local -a files=()
+        while IFS= read -r root; do
+            for file in "$root"/hicolor/*/apps/"$name".*; do
+                [[ -f "$file" ]] && files+=("$file")
+            done
+        done < <(brand_icon_roots)
+        ((${#files[@]})) || continue
+
+        local system=0
+        for file in "${files[@]}"; do
+            pkg=$(rpm -qf --qf '%{NAME}' "$file" 2>/dev/null | head -n 1 || true)
+            if [[ -n "$pkg" ]] && brand_is_system_package "$pkg"; then
+                system=1
+                break
+            fi
+        done
+        ((system)) && continue
+
+        while IFS= read -r root; do
+            for file in "$root"/hicolor/*/apps/"$name".*; do
+                [[ -f "$file" ]] || continue
+                rel=${file#"$root/hicolor/"}
+                [[ "$rel" == symbolic/* ]] && continue
+                [[ -n "${seen_rel[$rel]:-}" ]] && continue
+                seen_rel[$rel]=1
+                dir=${rel%/*}
+                dirs[$dir]=1
+                install -D -m 0644 "$file" "$out/$rel"
+            done
+        done < <(brand_icon_roots)
+    done < <(brand_desktop_icon_names)
+
+    local dir_list
+    dir_list=$(printf '%s\n' "${!dirs[@]}" | sort | paste -sd, -)
+    {
+        printf '[Icon Theme]\n'
+        printf 'Name=%s (brand icons)\n' "$(sed -n 's/^Name=//p' "$base_dir/index.theme" | head -n 1)"
+        printf 'Comment=%s plus the original icons of third-party applications\n' "$base"
+        printf 'Inherits=%s,hicolor\n' "$base"
+        printf 'Directories=%s\n' "$dir_list"
+    } > "$out/index.theme"
+
+    while IFS= read -r dir; do
+        [[ -d "$out/$dir" ]] || continue
+        printf '\n[%s]\nContext=Applications\n' "$dir" >> "$out/index.theme"
+        size=${dir%%/*}
+        if [[ "$size" =~ ^([0-9]+)x([0-9]+)@([0-9]+)$ ]]; then
+            printf 'Size=%d\nScale=%d\nType=Fixed\n' \
+                "$((10#${BASH_REMATCH[1]}))" "$((10#${BASH_REMATCH[3]}))" \
+                >> "$out/index.theme"
+        elif [[ "$size" =~ ^([0-9]+)x([0-9]+)$ ]]; then
+            printf 'Size=%d\nType=Fixed\n' "$((10#${BASH_REMATCH[1]}))" >> "$out/index.theme"
+        else
+            printf 'Size=128\nMinSize=16\nMaxSize=512\nType=Scalable\n' >> "$out/index.theme"
+        fi
+    done < <(printf '%s\n' "${!dirs[@]}" | sort)
+    return 0
+}
+
+# The greeter runs as the unprivileged plasmalogin user and cannot read a pack
+# stored under a 0700 home, so the pack and the derived theme have to live in
+# /usr/share/icons. A non-root run (unusual: the installer expects root) still
+# works for the current session by writing to the user's icon directory.
+icon_theme_install_root() {
+    if [[ $(id -u) -eq 0 ]]; then
+        printf '/usr/share/icons\n'
+    else
+        printf '%s\n' "${REAL_HOME:-$HOME}/.local/share/icons"
+    fi
+}
+
+install_brand_icon_theme() {
+    local base="$1" brand="$2" src root dst tmp
+    src=$(brand_theme_dir "$base") || return 1
+    root=$(icon_theme_install_root)
+    install -d -m 0755 "$root" || return 1
+
+    dst="$root/$base"
+    if [[ $(id -u) -eq 0 && "$src" != "$dst" ]] &&
+        { [[ ! -d "$dst" ]] || [[ "$src/index.theme" -nt "$dst/index.theme" ]]; }; then
+        if command -v rsync >/dev/null 2>&1; then
+            rsync -a "$src/" "$dst/" || return 1
+        else
+            rm -rf "$dst" && cp -a "$src" "$dst" || return 1
+        fi
+        # The pack comes from the user's home; the system copy must be readable
+        # by every session, greeter included.
+        chown -R root:root "$dst" 2>/dev/null || true
+        chmod -R a+rX "$dst" 2>/dev/null || true
+    fi
+
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/brand-icons.XXXXXX") || return 1
+    if ! build_brand_icon_theme "$base" "$tmp/theme"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    if ! rm -rf "$root/$brand" || ! cp -a "$tmp/theme" "$root/$brand"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    rm -rf "$tmp"
+    chmod -R a+rX "$root/$brand" 2>/dev/null || true
+
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -q -t -f "$root/$brand" >/dev/null 2>&1 || true
+        [[ -d "$root/$base" ]] &&
+            gtk-update-icon-cache -q -t -f "$root/$base" >/dev/null 2>&1 || true
+    fi
+}
+
+# plasma-login-manager's greeter applies the user's Plasma look-and-feel as
+# *defaults*, so the only thing missing for its power buttons is the icon theme
+# key in the greeter's own kdeglobals — the same key the KCM's "synchronise
+# Plasma settings" writes. Skip silently when plasma-login-manager is absent.
+sync_greeter_icon_theme() {
+    local theme="$1" home cfg
+    getent passwd plasmalogin >/dev/null 2>&1 || return 0
+    [[ $(id -u) -eq 0 ]] || return 0
+    home=$(getent passwd plasmalogin | cut -d: -f6)
+    [[ -n "$home" && -d "$home" ]] || return 0
+
+    install -d -o plasmalogin -g plasmalogin -m 0700 "$home/.config" || return 1
+    cfg="$home/.config/kdeglobals"
+    kwriteconfig6 --file "$cfg" --group Icons --key Theme "$theme" || return 1
+    chown plasmalogin:plasmalogin "$cfg" && chmod 0600 "$cfg"
+}
+
+# KDE look that the settings panels cannot express in one pass: the Willow
+# Light icon pack (with original third-party brand icons), the Darkly style,
+# Material-minimal window buttons, square maximised corners and a Dolphin that
+# matches the rest of the desktop. Caelestia's own shell is deliberately out of
+# scope here — it is a separate installer and lives in CAELESTIA.md. Every value
+# is written per key, so a re-run updates only these settings and leaves
+# anything else in the same config file alone.
 section_appearance() {
     header "APPEARANCE — KDE polish (icons, window buttons, Dolphin)"
 
@@ -3091,6 +3390,24 @@ section_appearance() {
     fi
 
     step "Papirus icon theme" dnf -y install papirus-icon-theme
+
+    # Papirus-Light is the packaged fallback; a Willow Light pack installed
+    # under the user's icon directory wins. The derived theme keeps the pack for
+    # KDE/Plasma/system icons and re-adds the vendor artwork for third-party
+    # applications, so an "orca-ide" cannot fuzzily resolve to the screen reader
+    # and the login screen can read the theme from /usr/share/icons.
+    local icon_base icon_theme
+    if icon_base=$(brand_base_theme); then
+        icon_theme=$(brand_theme_id "$icon_base")
+        step "Icon theme with original app icons ($icon_theme)" \
+            install_brand_icon_theme "$icon_base" "$icon_theme"
+        step "Icon theme for KDE apps" \
+            kde_write kdeglobals Icons Theme "$icon_theme"
+        step "Icon theme for the login screen" \
+            sync_greeter_icon_theme "$icon_theme"
+    else
+        warn "No icon pack found (Willow Light or Papirus) — icons left untouched."
+    fi
 
     # Darkly is the Qt style and KWin decoration behind the large outlined
     # buttons and the translucent Dolphin panes. Fedora carries it in a COPR:
@@ -3105,9 +3422,6 @@ section_appearance() {
     else
         warn "Darkly COPR unusable on Fedora $FEDORA_VER — stock KDE style stays."
     fi
-
-    step "Papirus-Dark for KDE apps" \
-        kde_write kdeglobals Icons Theme Papirus-Dark
 
     # Buttons work with any decoration, so keep the minimal set even when the
     # Darkly COPR was unavailable: minimise, maximise, close, on the right.

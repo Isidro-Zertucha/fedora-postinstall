@@ -18,6 +18,12 @@ assert_not_contains() {
 assert_contains "$SCRIPT" 'section_appearance() {'
 assert_contains "$SCRIPT" '[appearance]="KDE polish'
 assert_contains "$SCRIPT" '"flatpak qol appearance mycomputer mousam gsconnect"'
+assert_contains "$SCRIPT" 'build_brand_icon_theme() {'
+assert_contains "$SCRIPT" 'install_brand_icon_theme() {'
+assert_contains "$SCRIPT" 'sync_greeter_icon_theme() {'
+assert_contains "$SCRIPT" 'willow-icons-light Papirus-Light Papirus-Dark Papirus'
+assert_contains "$SCRIPT" 'Inherits=%s,hicolor'
+assert_not_contains "$SCRIPT" 'kde_write kdeglobals Icons Theme Papirus-Dark'
 if grep -Eq '^DEFAULT_SECTIONS=.*appearance' "$SCRIPT"; then
     fail 'appearance must not be a default section'
 fi
@@ -25,8 +31,10 @@ if ! grep -Eq '^OPTIONAL_SECTIONS=.*appearance' "$SCRIPT"; then
     fail 'appearance must be an optional section'
 fi
 assert_contains "$README" '| `appearance`'
+assert_contains "$README" 'Willow Light'
 assert_contains "$README" 'CAELESTIA.md'
 assert_contains "$GUIDE" 'Caelestia'
+assert_contains "$GUIDE" 'willow-brand'
 assert_contains "$GUIDE" 'apply-launcher-left.py'
 assert_contains "$GUIDE" 'apply-logo-size.py'
 assert_contains "$GUIDE" 'apply-cli-apply-path.py'
@@ -61,7 +69,8 @@ grep -Fq 'write_dolphin_layout() {' "$tmp/section.sh" ||
 run_case() {
     local kde_rc="$1" rpm_rc="$2" copr_rc="$3"
     : > "$ACTION_LOG"
-    KDE_RC="$kde_rc" RPM_RC="$rpm_rc" COPR_RC="$copr_rc" ACTION_LOG="$ACTION_LOG" \
+    KDE_RC="$kde_rc" RPM_RC="$rpm_rc" COPR_RC="$copr_rc" \
+        BRAND_RC="${BRAND_RC:-0}" ACTION_LOG="$ACTION_LOG" \
         bash -c '
             source "$1"
             header() { :; }
@@ -75,6 +84,17 @@ run_case() {
             copr_enable_guarded() {
                 printf "COPR %s\n" "$*" >>"$ACTION_LOG"
                 return "$COPR_RC"
+            }
+            brand_base_theme() {
+                [[ "$BRAND_RC" -eq 0 ]] || return 1
+                printf "willow-icons-light\n"
+            }
+            brand_theme_id() { printf "willow-brand\n"; }
+            install_brand_icon_theme() {
+                printf "BRAND %s %s\n" "$1" "$2" >>"$ACTION_LOG"
+            }
+            sync_greeter_icon_theme() {
+                printf "GREETER %s\n" "$1" >>"$ACTION_LOG"
             }
             kde_write() {
                 printf "WRITE %s %s %s %s\n" "$1" "$2" "$3" "$4" >>"$ACTION_LOG"
@@ -102,7 +122,9 @@ fi
 # KDE with Darkly already installed: every look key lands.
 run_case 0 0 1
 for line in \
-    'WRITE kdeglobals Icons Theme Papirus-Dark' \
+    'BRAND willow-icons-light willow-brand' \
+    'WRITE kdeglobals Icons Theme willow-brand' \
+    'GREETER willow-brand' \
     'WRITE kwinrc org.kde.kdecoration2 ButtonsOnRight IAX' \
     'WRITE kwinrc org.kde.kdecoration2 ButtonsOnLeft ' \
     'WRITE kdeglobals KDE widgetStyle darkly' \
@@ -119,17 +141,131 @@ for line in \
     grep -Fq "$line" "$ACTION_LOG" || fail "missing key write: $line"
 done
 
+# KDE without any icon pack: warn and leave the icon theme alone, but keep the
+# Darkly and Dolphin work usable.
+BRAND_RC=1 run_case 0 0 1
+grep -Fq 'WARN No icon pack found' "$ACTION_LOG" ||
+    fail 'a missing icon pack must be reported'
+if grep -Eq '^(BRAND|GREETER) ' "$ACTION_LOG"; then
+    fail 'no brand theme should be installed without an icon pack'
+fi
+if grep -Fq 'WRITE kdeglobals Icons Theme' "$ACTION_LOG"; then
+    fail 'the icon theme must not be guessed without an icon pack'
+fi
+grep -Fq 'WRITE darklyrc Windeco ButtonSize ButtonLarge' "$ACTION_LOG" ||
+    fail 'Darkly must still be applied without an icon pack'
+
 # KDE without Darkly and with an unusable COPR: Papirus, the button layout and
 # Dolphin still land; Darkly-only keys must not be written.
 run_case 0 1 1
 grep -Fq 'WARN Darkly COPR unusable' "$ACTION_LOG" ||
     fail 'an unusable Darkly COPR must be reported'
-grep -Fq 'WRITE kdeglobals Icons Theme Papirus-Dark' "$ACTION_LOG" ||
-    fail 'Papirus must still be applied without Darkly'
+grep -Fq 'WRITE kdeglobals Icons Theme willow-brand' "$ACTION_LOG" ||
+    fail 'the icon theme must still be applied without Darkly'
 grep -Fq 'WRITE dolphinrc MainWindow MenuBar Disabled' "$ACTION_LOG" ||
     fail 'Dolphin layout must still be applied without Darkly'
 if grep -Fq 'WRITE darklyrc ' "$ACTION_LOG"; then
     fail 'Darkly-only keys must not be written when Darkly is unavailable'
 fi
+
+# Behaviour: the derived theme keeps the pack for KDE/system icons and adds the
+# exact names of third-party desktop entries from hicolor. Extract the helpers
+# and run them on a synthetic tree so the check does not depend on the host's
+# installed icon packs.
+awk '/^brand_icon_roots\(\) \{/ { p=1 } p { print } /^section_appearance\(\) \{/ { exit }' \
+    "$SCRIPT" | sed '$d' > "$tmp/brand.sh"
+grep -Fq 'build_brand_icon_theme() {' "$tmp/brand.sh" ||
+    fail 'could not extract the brand icon helpers'
+
+gen="$tmp/gen"
+mkdir -p "$gen/user/icons/willow-icons-light/48/apps" \
+         "$gen/user/icons/Papirus-Light/48/apps" \
+         "$gen/user/icons/test-parent/16x16/apps" \
+         "$gen/user/icons/shared16/apps" \
+         "$gen/share/icons/hicolor/16x16/apps" \
+         "$gen/share/icons/hicolor/scalable/apps" \
+         "$gen/share/icons/hicolor/64x64@2/apps" \
+         "$gen/applications" \
+         "$gen/bin"
+printf '[Icon Theme]\nName=Willow Light\nInherits=test-parent\n' \
+    > "$gen/user/icons/willow-icons-light/index.theme"
+printf '[Icon Theme]\nName=Papirus Light\n' > "$gen/user/icons/Papirus-Light/index.theme"
+printf '[Icon Theme]\nName=Test Parent\n' > "$gen/user/icons/test-parent/index.theme"
+: > "$gen/user/icons/willow-icons-light/48/apps/orca.svg"           # accessibility icon
+: > "$gen/user/icons/willow-icons-light/48/apps/pack-only.svg"      # covered, must not be copied
+: > "$gen/user/icons/test-parent/16x16/apps/inherited.svg"          # covered through Inherits
+: > "$gen/user/icons/shared16/apps/linked-only.svg"                 # covered via a symlinked size dir
+ln -s ../shared16 "$gen/user/icons/willow-icons-light/16x16"
+: > "$gen/user/icons/Papirus-Light/48/apps/papirus-only.svg"        # decoy for base detection
+: > "$gen/share/icons/hicolor/16x16/apps/orca-ide.png"
+: > "$gen/share/icons/hicolor/scalable/apps/firefox.svg"
+: > "$gen/share/icons/hicolor/64x64@2/apps/firefox.png"
+: > "$gen/share/icons/hicolor/16x16/apps/pack-only.png"
+: > "$gen/share/icons/hicolor/16x16/apps/inherited.png"
+: > "$gen/share/icons/hicolor/16x16/apps/linked-only.png"
+: > "$gen/share/icons/hicolor/16x16/apps/pinned-app.png"
+: > "$gen/share/icons/hicolor/16x16/apps/gone-app.png"
+: > "$gen/share/icons/hicolor/16x16/apps/org.kde.kate.png"
+: > "$gen/share/icons/hicolor/16x16/apps/kf6-kio.png"
+: > "$gen/share/icons/hicolor/16x16/apps/mystery.png"
+
+desktop_entry() {
+    printf '[Desktop Entry]\nType=Application\nIcon=%s\n' "$1" \
+        > "$gen/applications/$2.desktop"
+}
+desktop_entry orca-ide orca-ide
+desktop_entry firefox firefox
+desktop_entry pack-only pack-only
+desktop_entry inherited inherited
+desktop_entry linked-only linked-only
+desktop_entry org.kde.kate kate
+desktop_entry kf6-kio kio
+desktop_entry mystery mystery
+printf '[Desktop Entry]\nType=Application\nIcon=pinned-app\nNoDisplay=true\n' \
+    > "$gen/applications/pinned.desktop"
+printf '[Desktop Entry]\nType=Application\nIcon=gone-app\nHidden=true\n' \
+    > "$gen/applications/gone.desktop"
+
+cat > "$gen/bin/rpm" <<'RPM'
+#!/usr/bin/env bash
+case "$*" in
+    *'%{NAME}'*kf6-kio.png*) echo kf6-kio ;;
+    *'%{NAME}'*mystery.png*) echo mystery-app ;;
+    *mystery-app*) echo https://kde.org/ ;;
+    *) exit 1 ;;
+esac
+RPM
+chmod +x "$gen/bin/rpm"
+
+PATH="$gen/bin:$PATH" \
+BRAND_ICON_ROOTS="$gen/user/icons:$gen/share/icons" \
+BRAND_DESKTOP_DIRS="$gen/applications" \
+    bash -c '
+        source "$1"
+        REAL_HOME=/nonexistent
+        base=$(brand_base_theme)
+        [[ $base == willow-icons-light ]] || { echo "base=$base"; exit 1; }
+        [[ $(brand_theme_id "$base") == willow-brand ]] || { echo id-fail; exit 1; }
+        build_brand_icon_theme "$base" "$2" || exit 1
+    ' _ "$tmp/brand.sh" "$gen/out" || fail 'brand theme generation failed'
+
+for f in 16x16/apps/orca-ide.png scalable/apps/firefox.svg \
+         64x64@2/apps/firefox.png 16x16/apps/pinned-app.png; do
+    [[ -f "$gen/out/$f" ]] || fail "expected brand icon $f"
+done
+for f in 16x16/apps/pack-only.png 16x16/apps/inherited.png 16x16/apps/linked-only.png \
+         16x16/apps/gone-app.png 16x16/apps/org.kde.kate.png 16x16/apps/kf6-kio.png \
+         16x16/apps/mystery.png; do
+    [[ ! -e "$gen/out/$f" ]] || fail "did not expect $f in the brand theme"
+done
+assert_contains "$gen/out/index.theme" 'Name=Willow Light (brand icons)'
+assert_contains "$gen/out/index.theme" 'Inherits=willow-icons-light,hicolor'
+assert_contains "$gen/out/index.theme" 'Directories=16x16/apps,64x64@2/apps,scalable/apps'
+assert_contains "$gen/out/index.theme" 'Scale=2'
+# Declared directories must exist: Willow's own index.theme lists stale ones and
+# the derived theme must not copy that mistake.
+while IFS= read -r d; do
+    [[ -d "$gen/out/$d" ]] || fail "declared icon directory missing: $d"
+done < <(sed -n 's/^Directories=//p' "$gen/out/index.theme" | tr ',' '\n')
 
 echo 'PASS: KDE appearance section is opt-in, KDE-only and idempotent per key'

@@ -141,11 +141,11 @@ if ! grep -Eq '^OPTIONAL_SECTIONS=.*morrow' "$SCRIPT"; then
 fi
 assert_contains "$SCRIPT" 'section_morrow() {'
 # Its Tauri updater renames <name>.AppImage.update over the running file, so a
-# root-owned /opt copy (the old layout) would fail to update itself.
+# root-owned /opt copy would fail to update itself.
 assert_contains "$SCRIPT" 'install_latest_github_appimage_user "Aarav2709/Morrow" "_amd64.AppImage"'
 assert_contains "$SCRIPT" '"$REAL_HOME/AppImages/Morrow.AppImage"'
 assert_contains "$SCRIPT" '"$REAL_HOME/.local/bin/morrow"'
-assert_not_contains "$SCRIPT" '"/opt/morrow/Morrow.AppImage"'
+assert_not_contains "$SCRIPT" '/opt/morrow'
 assert_contains "$SCRIPT" 'Morrow updates itself from its AppImage'
 assert_contains "$SCRIPT" 'local-first notes/PKM workspace'
 if awk '/^### Default sections/{p=1} /^### Optional sections/{p=0} p && /\| `morrow`/ {found=1} END {exit !found}' "$README"; then

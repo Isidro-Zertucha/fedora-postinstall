@@ -11,19 +11,9 @@ assert_contains() {
 
 # Morrow's Tauri updater writes Morrow.AppImage.update beside the running
 # AppImage and renames it over the original, so the app file and its directory
-# must belong to the user. The old /opt + /usr/local/bin layout was root-owned.
+# must belong to the user; a root-owned copy cannot update itself.
 assert_contains "$SCRIPT" 'install_latest_github_appimage_user "Aarav2709/Morrow"'
 assert_contains "$SCRIPT" 'install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir"'
-
-# Upgrading from the old layout has to remove the root-owned copy and its
-# /usr/local/bin link; otherwise the stale binary shadows the new one on PATH.
-legacy=$(awk '/^remove_legacy_morrow\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
-[[ -n "$legacy" ]] || fail 'Morrow must clean up its old /opt layout'
-assert_contains <(printf '%s\n' "$legacy") '/opt/morrow/Morrow.AppImage'
-assert_contains <(printf '%s\n' "$legacy") '/usr/local/bin/morrow'
-assert_contains <(printf '%s\n' "$legacy") '/usr/share/applications/Morrow.desktop'
-assert_contains <(printf '%s\n' "$legacy") '/usr/share/icons/hicolor/128x128/apps/morrow.png'
-assert_contains "$SCRIPT" 'step "Morrow legacy /opt layout (cannot self-update)" remove_legacy_morrow'
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -61,7 +51,6 @@ err()    { printf 'ERR %s\n' "\$*" >> "\$ACTION_LOG"; }
 log()    { :; }
 ok()     { printf 'OK %s\n' "\$*" >> "\$ACTION_LOG"; }
 dnf()    { :; }
-remove_legacy_morrow() { :; }
 step()   {
     local desc="\$1"; shift
     printf 'STEP %s\n' "\$desc" >> "\$ACTION_LOG"

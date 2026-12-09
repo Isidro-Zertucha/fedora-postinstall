@@ -4927,34 +4927,8 @@ section_fastclient() {
     '
 }
 
-# Earlier versions of this section installed a root-owned AppImage in /opt with
-# a /usr/local/bin link, a system-wide desktop entry and a system icon. That
-# layout cannot update itself, so remove exactly those artifacts before laying
-# down the user-writable copy. Anything owned by an RPM is left alone.
-remove_legacy_morrow() {
-    if [[ -f /opt/morrow/Morrow.AppImage ]] &&
-        ! rpm -qf /opt/morrow/Morrow.AppImage >/dev/null 2>&1; then
-        rm -f /opt/morrow/Morrow.AppImage
-        rmdir /opt/morrow 2>/dev/null || true
-    fi
-    if [[ -L /usr/local/bin/morrow ]] &&
-        [[ "$(readlink /usr/local/bin/morrow)" == /opt/morrow/Morrow.AppImage ]]; then
-        rm -f /usr/local/bin/morrow
-    fi
-    if [[ -f /usr/share/applications/Morrow.desktop ]] &&
-        ! rpm -qf /usr/share/applications/Morrow.desktop >/dev/null 2>&1; then
-        rm -f /usr/share/applications/Morrow.desktop
-    fi
-    if [[ -f /usr/share/icons/hicolor/128x128/apps/morrow.png ]] &&
-        ! rpm -qf /usr/share/icons/hicolor/128x128/apps/morrow.png >/dev/null 2>&1; then
-        rm -f /usr/share/icons/hicolor/128x128/apps/morrow.png
-    fi
-}
-
 section_morrow() {
     header "MORROW — local-first notes/PKM workspace (self-updating AppImage)"
-
-    step "Morrow legacy /opt layout (cannot self-update)" remove_legacy_morrow
 
     # Morrow replaces Obsidian here: it opens existing Obsidian Markdown vaults
     # and keeps every page as a plain file in a folder of the user's choosing.

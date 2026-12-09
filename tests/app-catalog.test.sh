@@ -314,6 +314,16 @@ for name in ytdlgui aurora anvildroid heronite; do
         fail "section_${name} must print the update notice"
 done
 
+# Codec/creative/overlay additions in the same catalog pass.
+assert_contains "$SCRIPT" 'dnf -y install pipewire-codec-aptx'
+assert_contains "$SCRIPT" 'rpmfusion-free-release-${FEDORA_VER}.noarch.rpm'
+assert_contains "$SCRIPT" '[media]="mpv video player, yt-dlp downloads, EasyEffects EQ + RNNoise, aptX"'
+assert_contains "$README" 'aptX'
+assert_contains "$SCRIPT" 'mangohud.i686'
+assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub org.kde.krita'
+assert_contains "$SCRIPT" '[creative]="GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io"'
+assert_contains "$README" '**Krita**'
+
 # Morrow is a self-updating AppImage: it must not send the user back to the
 # release page, and it must be installed where that update can write.
 morrow_body=$(awk -v start="section_morrow() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")

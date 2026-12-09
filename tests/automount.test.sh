@@ -19,7 +19,7 @@ fi
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*automount' "$SCRIPT"; then
     fail 'automount must be an optional section'
 fi
-assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse"'
+assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse printing"'
 assert_contains "$README" '| `automount`'
 
 # The Fedora adaptation keeps Bazzite's safety filters but never edits fstab.

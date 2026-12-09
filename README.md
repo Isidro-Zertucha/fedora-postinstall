@@ -25,9 +25,10 @@ curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/
 
 That is all. With **no arguments**, the script opens a step-by-step picker: it walks through seven
 categories — System, Hardware, Desktop & info, Development, Gaming, Media & creativity and
-Productivity — one screen at a time. Defaults come pre-checked, optionals start unchecked.
-Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip), `←`/`→` to change category,
-`a`/`n` to select or clear the current category, and `ENTER` to advance. The last screen shows the
+Productivity — one screen at a time. Nothing starts checked: you mark the sections to install, so
+nothing runs unseen. Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip),
+`←`/`→` to change category, `a`/`n` to select or clear the current category, `d` to restore the
+default set, and `ENTER` to advance. The last screen shows the
 full selection before installing; `q` cancels at any point. You do not need to learn any options:
 everything is chosen on screen. The picker reads the controlling terminal, so it still works when the
 script arrives on stdin. Without a real terminal (an unattended script, for example) the defaults run
@@ -46,7 +47,7 @@ by themselves, so nothing ever hangs waiting for a prompt.
 | `nvidia`  | Proprietary driver (akmod) + CUDA/NVENC, **driver branch matched to the GPU** (legacy `580xx`/`470xx`/`390xx` for pre-Turing cards), **open kernel modules** (needed for RTX 50-series), and **Secure Boot module signing** (MOK enrollment) — *auto-detected* |
 | `flatpak` | Flathub (unfiltered) + Flatseal, Warehouse (rollback, runtimes, leftover user data) and Gear Lever (AppImage integration), plus Extension Manager on GNOME |
 | `snapper` | Btrfs snapshots **around every dnf transaction** (dnf5 actions hook, verified at install time), **Btrfs Assistant** GUI, and a **GRUB snapshot submenu** (`grub-btrfs`) so a broken system can boot back into an older snapshot. Skipped if root isn't Btrfs. See [Snapshots and rollback](#snapshots-and-rollback-default-snapper-section) |
-| `media`   | mpv + yt-dlp (the player and the downloader everyone appreciates), + **EasyEffects** (per-device EQ and mic noise reduction via RNNoise, a PipeWire effect chain) |
+| `media`   | mpv + yt-dlp (the player and the downloader everyone appreciates), **aptX** Bluetooth audio (the patent-encumbered PipeWire codec, from RPM Fusion), + **EasyEffects** (per-device EQ and mic noise reduction via RNNoise, a PipeWire effect chain) |
 | `virt`    | KVM/QEMU + virt-manager |
 | `qol`     | Archive formats, fonts, monitors (htop/btop/fastfetch + **Mission Center** for per-process GPU, VRAM and encoder load, which the terminal ones can't see), **Aura** live wallpapers (GNOME support experimental), tldr, desktop-matched extras |
 
@@ -73,6 +74,7 @@ order; the headings below only make the choices easier to scan.
 | `battery`    | Charge threshold, default 80%, persisted across reboot **and** resume. Vendor-neutral: detected from the `power_supply` sysfs class, so Lenovo, ASUS, ThinkPad, Huawei and Framework are one code path. Installs the `battery-limit` tool |
 | `peripherals`| Solaar (Logitech HID++ — pairing, battery, per-device settings), Piper + `ratbagd` (gaming mice — DPI, buttons and LEDs written to the mouse's onboard memory), OpenRGB, input-remapper. All from Fedora's own repos: no COPR, no out-of-tree module. None of them is a driver — `hid-logitech-hidpp` is in-tree and already handles the device — they are configuration front-ends |
 | `openmouse`  | **OpenMouse Desktop**, a native GPUI/Rust configurator for 100+ gaming mice and keyboards (Logitech, Razer, plus ODM brands such as Ajazz, Attack Shark, VXE and ATK that Solaar/Piper do not reach). Latest Linux tarball from GitHub with SHA-256 verification, installed under `~/.local` so its in-app updater can replace it; a mouse-only `udev` rule opens the vendor `hidraw` collection without exposing a combo receiver's keyboard. It is not a driver, and it needs no Chromium/WebHID or Bridge. Opt-in only; autostart stays off by default |
+| `printing`   | **Printers and scanners with no vendor drivers.** CUPS + `ipp-usb` handle IPP Everywhere printers (USB and network), `sane-airscan` finds network scanners over eSCL/AirPrint, and mDNS discovery is enabled. A GUI per desktop: Plasma Print Manager + Skanlite on KDE, printer settings + Simple Scan elsewhere. No PPD, no proprietary driver, nothing to rebuild when CUPS moves |
 
 #### Desktop & info
 
@@ -99,7 +101,7 @@ order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
-| `gaming`     | Steam, `steam-devices`, gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, `vm.max_map_count` tweak |
+| `gaming`     | Steam, `steam-devices`, gamescope, MangoHud (64- and 32-bit, so the overlay also shows in old titles), GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, `vm.max_map_count` tweak |
 | `faugus`     | **Faugus Launcher**, a minimal native UMU/Proton launcher (the Bottles replacement), installed from its own COPR (`faugus/faugus-launcher`). It integrates with gamescope, MangoHud and GameMode and works without Steam, so it stays separate from `gaming` |
 | `gametweaks` | `scx_lavd` scheduler as a **toggle** (stock kernel) + `split_lock_detect=off` |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
@@ -117,7 +119,7 @@ order; the headings below only make the choices easier to scan.
 | Section      | What it does |
 |--------------|--------------|
 | `streaming` | OBS Studio + virtual camera (`v4l2loopback`) — screen capture and streaming. Split out of `media` on purpose: OBS is a niche tool and drags a kernel module with it, so it belongs behind an opt-in, while mpv/yt-dlp stay in the defaults |
-| `creative`   | GIMP, Inkscape, Kdenlive, **Drift**, Audacity, Blender, draw.io. All Flatpaks: every one is published on Flathub by its own upstream and tracks releases immediately, while Fedora's builds trail (Blender and Kdenlive worst of all), and none of them needs host integration. Drift is the quick-export counterpart to Kdenlive (Qt6/FFmpeg, Reels/Shorts, no subscription); draw.io Desktop is the web editor with the network side cut out — no account, no upload, files stay local as diffable `.drawio` XML |
+| `creative`   | GIMP, Inkscape, **Krita**, Kdenlive, **Drift**, Audacity, Blender, draw.io. All Flatpaks: every one is published on Flathub by its own upstream and tracks releases immediately, while Fedora's builds trail (Blender and Kdenlive worst of all), and none of them needs host integration. Krita is the tablet-first painting/animation app (Inkscape is vector, GIMP is retouching); Drift is the quick-export counterpart to Kdenlive (Qt6/FFmpeg, Reels/Shorts, no subscription); draw.io Desktop is the web editor with the network side cut out — no account, no upload, files stay local as diffable `.drawio` XML |
 | `photos`     | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
 | `upscayl`    | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
 | `limusic`    | **limusic**, a music player installed as `~/AppImages/limusic.AppImage` from the latest GitHub release AppImage with SHA-256 verification from the release API. Its desktop entry and icon are taken from the verified AppImage and installed in the user's app menu; it is a self-updating AppImage that replaces itself in place, so no RPM Fusion or `mpv-libs` is needed. FUSE 2 is installed when needed |

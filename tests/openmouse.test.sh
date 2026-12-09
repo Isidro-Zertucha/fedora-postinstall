@@ -22,7 +22,7 @@ fi
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*openmouse' "$SCRIPT"; then
     fail 'openmouse must be an optional section'
 fi
-assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse"'
+assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse printing"'
 assert_contains "$README" '| `openmouse`'
 assert_contains "$README" 'OpenMouse Desktop'
 assert_contains "$README" 'no Chromium/WebHID'

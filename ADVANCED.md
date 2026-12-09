@@ -6,8 +6,8 @@ few settings that are easier to express as flags than on screen.
 
 ## Interactive picker and flags
 
-- A terminal with **no arguments** opens the category picker. Defaults start checked, optional
-  sections start unchecked, and the final screen reviews the selection before anything is installed.
+- A terminal with **no arguments** opens the category picker. Nothing starts checked, so you mark
+  exactly the sections you want, and the final screen reviews the selection before anything is installed.
 - Adding any flag skips the picker. `--menu` forces it when you want the picker alongside other flags.
 - The picker reads the controlling TTY, so `curl … | sudo bash` works interactively; no flags opens
   the picker.

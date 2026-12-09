@@ -73,6 +73,15 @@ for rows in 30 24 16; do
     fi
 done
 
+# Nothing starts checked: the first frame must show every row blank, so a user
+# who just presses ENTER cannot install defaults they never saw.
+printf 'q' > "$tmp/in"
+TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
+    < "$tmp/in" > "$tmp/out" || fail 'pty default-state run failed'
+grep -Fq 'total: 0' "$tmp/out" || fail 'picker must start with nothing selected'
+grep -Fq '2) [ ] base' "$tmp/out" || fail 'base must start unchecked'
+grep -Fq '2) [x] base' "$tmp/out" && fail 'base must not start pre-checked'
+
 # Arrow right still changes category; an ESC-only press must not quit.
 printf '%b' '\e[C\e[C\e[Cq' > "$tmp/in"
 TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \

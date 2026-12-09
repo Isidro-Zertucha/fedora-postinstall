@@ -41,7 +41,7 @@ assert_contains "$SCRIPT" 'vis=$(( vis - 8 ))'
 # Every catalog section must have a picker step, including the new apps.
 assert_contains "$SCRIPT" '"flatpak qol appearance mycomputer mousam gsconnect"'
 assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn"'
-assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse"'
+assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse printing"'
 assert_contains "$SCRIPT" '"gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
 assert_contains "$SCRIPT" '"media streaming creative photos upscayl limusic ytdlgui"'
 assert_contains "$SCRIPT" '"communication reading browser filesharing onlyoffice morrow quoth"'

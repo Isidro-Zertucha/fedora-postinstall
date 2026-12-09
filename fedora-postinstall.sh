@@ -10,7 +10,8 @@
 #            + Extension Manager (GNOME)
 #   snapper  Btrfs snapshots per dnf transaction + GRUB rollback submenu
 #            + Btrfs Assistant GUI
-#   media    mpv (lightweight player), yt-dlp, EasyEffects (EQ + mic de-noising)
+#   media    mpv (lightweight player), yt-dlp, EasyEffects (EQ + mic de-noising),
+#            aptX Bluetooth codec
 #   virt     KVM/QEMU + virt-manager
 #   qol      archives, fonts (incl. MS core fonts), monitors (htop/btop/Mission
 #            Center), Aura live wallpapers, tldr, desktop extras
@@ -32,6 +33,8 @@
 #               kernel modules
 #   openmouse   OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+
 #               mice, including ODM receivers Solaar/Piper do not reach
+#   printing    printers and scanners over IPP/eSCL — CUPS, AirScan and a GUI
+#               for each, with mDNS discovery; no vendor drivers
 #   appearance  KDE polish — icon theme with original third-party brand icons,
 #               Darkly style and window buttons (Material-minimal), square
 #               maximised corners, Dolphin look. KDE-only; the Caelestia shell
@@ -50,11 +53,12 @@
 #   heroic      Heroic Games Launcher — GOG/Epic/Amazon libraries (Flatpak)
 #   photos      Ente Photos — end-to-end encrypted photo backup (verified Flathub)
 #   gametweaks  scx_lavd scheduler as a TOGGLE (stock kernel), split_lock_detect=off
-#   gaming      Steam, gamescope, MangoHud, GOverlay, vkBasalt, GameMode,
-#               protontricks, ProtonPlus, vm.max_map_count tweak
+#   gaming      Steam, gamescope, MangoHud (64- and 32-bit overlay), GOverlay,
+#               vkBasalt, GameMode, protontricks, ProtonPlus,
+#               vm.max_map_count tweak
 #   faugus      Faugus Launcher — minimal UMU/Proton launcher (native COPR)
 #   streaming   OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming
-#   creative    GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
+#   creative    GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
 #   communication Discord (official RPM), Telegram, ZapZap (WhatsApp)
 #   reading       Foliate PDF/e-book reader + free offline voice — native dnf
 #   browser       Brave — Flathub (Brave's own build; their vendor RPM repo
@@ -128,7 +132,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse appearance distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming faugus streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse printing appearance distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming faugus streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -651,7 +655,7 @@ declare -A SECTION_DESC=(
     [faugus]="Faugus Launcher — minimal UMU/Proton launcher (native COPR)"
     [heronite]="Heronite game library and launcher (latest Fedora RPM, SHA-256 verified)"
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
-    [media]="mpv video player, yt-dlp downloads, EasyEffects per-device EQ + RNNoise"
+    [media]="mpv video player, yt-dlp downloads, EasyEffects EQ + RNNoise, aptX"
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
     [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, VS Code, DBeaver, Orca, OpenCode"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
@@ -666,6 +670,7 @@ declare -A SECTION_DESC=(
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
     [openmouse]="OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+ mice"
+    [printing]="CUPS printers + AirScan scanners (IPP/eSCL), with a GUI for each"
     [appearance]="KDE polish — Willow Light icons with original app logos, Darkly buttons, translucent Dolphin"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
     [wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"
@@ -673,7 +678,7 @@ declare -A SECTION_DESC=(
     [heroic]="GOG/Epic/Amazon library launcher (Flathub)"
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
     [gametweaks]="scx_lavd game-mode toggle, split-lock off"
-    [creative]="GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io"
+    [creative]="GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io"
     [communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"
     [reading]="Foliate PDF/e-book reader + NewsFlash RSS + free offline voice (native)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
@@ -716,7 +721,7 @@ MENU_CATEGORY_NAMES=(
 )
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs snapper virt tailscale protonvpn"
-    "nvidia automount battery legion asus peripherals openmouse"
+    "nvidia automount battery legion asus peripherals openmouse printing"
     "flatpak qol appearance mycomputer mousam gsconnect"
     "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
@@ -766,7 +771,7 @@ USAGE
 
 Notes:
   With no flags on a terminal, the picker walks categories one step at a time;
-  defaults come pre-checked and optionals start unchecked.
+  nothing starts checked, so you install exactly what you mark.
   Every step is idempotent — re-running only does what is still missing.
   Package-based Fedora only: image-based variants (Silverblue, Kinoite, COSMIC
   Atomic, Bazzite) are refused, they layer with rpm-ostree instead of dnf.
@@ -861,9 +866,9 @@ read_menu_key() {
     return 0
 }
 
-# Interactive, step-by-step category picker. Defaults start checked and
-# optionals unchecked; ENTER advances a step, then reviews before installing.
-# The result is written into ONLY_SECTIONS so exactly the checked set runs.
+# Interactive, step-by-step category picker. Nothing starts checked; ENTER
+# advances a step, then reviews before installing. The result is written into
+# ONLY_SECTIONS so exactly the checked set runs.
 run_menu() {
     if [[ ! -t "$MENU_INPUT_FD" ]]; then
         err "--menu needs an interactive terminal (stdin is not a TTY)"
@@ -874,8 +879,9 @@ run_menu() {
     local all=("${DEFAULT_SECTIONS[@]}" "${OPTIONAL_SECTIONS[@]}")
     declare -A checked
     local s
-    for s in "${DEFAULT_SECTIONS[@]}";  do checked[$s]=1; done
-    for s in "${OPTIONAL_SECTIONS[@]}"; do checked[$s]=0; done
+    # Nothing starts checked: the picker installs exactly what the user marks,
+    # so a stray ENTER through the categories cannot install anything unseen.
+    for s in "${all[@]}"; do checked[$s]=0; done
 
     local cat=0 cur=0 key key_rc reviewing=0
     local total_categories=${#MENU_CATEGORY_NAMES[@]}
@@ -1575,8 +1581,10 @@ section_gaming() {
         steam steam-devices gamescope mangohud goverlay vkBasalt gamemode \
         protontricks
 
-    step_soft "32-bit graphics libraries" dnf -y install \
-        mesa-vulkan-drivers.i686 mesa-dri-drivers.i686
+    # MangoHud's Vulkan layer is arch-specific: without the i686 build the
+    # overlay silently never appears in 32-bit games (many older Steam titles).
+    step_soft "32-bit graphics stack (MangoHud overlay included)" dnf -y install \
+        mesa-vulkan-drivers.i686 mesa-dri-drivers.i686 mangohud.i686
 
     step "Flatpak + Flathub" ensure_flatpak
     step "ProtonPlus (GE-Proton manager)" \
@@ -1806,7 +1814,16 @@ GRUBPATH
 }
 
 section_media() {
-    header "MEDIA — mpv, yt-dlp, EasyEffects"
+    header "MEDIA — mpv, yt-dlp, EasyEffects, aptX"
+
+    # Fedora cannot ship aptX: the codec is patent-encumbered, so the PipeWire
+    # plugin lives in RPM Fusion. This section can run alone (--only media), so
+    # enable the free repo here instead of assuming `base` ran first.
+    if ! rpm -q rpmfusion-free-release >/dev/null 2>&1; then
+        step "Enable RPM Fusion (free)" dnf -y install \
+            "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm"
+    fi
+    step "aptX Bluetooth codec (PipeWire)" dnf -y install pipewire-codec-aptx
 
     step "mpv (lightweight media player)" dnf -y install mpv
 
@@ -4293,6 +4310,35 @@ EOF
     ok "$UPDATE_NOTICE"
 }
 
+section_printing() {
+    header "PRINTING — printers and scanners over IPP/eSCL (no vendor drivers)"
+
+    # Driverless is the whole point: CUPS speaks IPP Everywhere to modern
+    # printers and SANE speaks eSCL/AirScan to network scanners, so there is no
+    # vendor driver, no PPD and nothing to break on the next CUPS major. USB
+    # multifunction devices work over IPP too, through ipp-usb.
+    step "Printing stack (CUPS + IPP)" dnf -y install cups cups-filters ipp-usb
+    step "Scanner stack (SANE + AirScan/eSCL)" \
+        dnf -y install sane-backends sane-airscan
+
+    # A configuration GUI per desktop, not both: KDE already has Print Manager
+    # and Skanlite; everything else gets the GTK pair.
+    if has_kde; then
+        step "KDE Print Manager + Skanlite" \
+            dnf -y install plasma-print-manager skanlite
+    else
+        step "Printer settings + Simple Scan" \
+            dnf -y install system-config-printer simple-scan
+    fi
+
+    # cups.socket is what actually starts CUPS on demand, and avahi's socket is
+    # how AirScan/AirPrint find devices on the LAN; neither needs a reboot.
+    step "Enable CUPS (socket activation)" systemctl enable --now cups.socket
+    step "Enable mDNS discovery (Avahi)" systemctl enable --now avahi-daemon.socket
+
+    ok "Printers appear in system settings; scanners appear in the scanner app, no driver install needed."
+}
+
 section_wine() {
     header "WINE — Wine + winetricks CLI (not needed for Faugus or Steam)"
 
@@ -4437,6 +4483,11 @@ section_creative() {
         flatpak install -y --noninteractive flathub org.gimp.GIMP
     step "Inkscape" \
         flatpak install -y --noninteractive flathub org.inkscape.Inkscape
+    # Krita is the digital-painting gap: Inkscape draws vector shapes, GIMP
+    # retouches pixels, Krita is the one with a tablet-first brush engine and
+    # animation timeline. Same upstream Flathub build as the rest.
+    step "Krita (digital painting)" \
+        flatpak install -y --noninteractive flathub org.kde.krita
     step "Kdenlive" \
         flatpak install -y --noninteractive flathub org.kde.kdenlive
     # Drift is the fast-and-pretty counterpart to Kdenlive: Qt6/FFmpeg editor
@@ -5175,8 +5226,8 @@ header "Fedora post-install (v3) — log: $LOG_FILE"
 log "User: $REAL_USER | GPU(s): $(lspci -nn | grep -Ei 'vga|3d' | sed 's/^[0-9a-f:.]* //' | paste -sd ' | ')"
 
 # Interactive picker overrides section selection with exactly the checked set.
-# No flags + a keyboard -> the picker opens by default (defaults pre-checked;
-# uncheck what you do not want). A piped script still has a keyboard on
+# No flags + a keyboard -> the picker opens by default (nothing pre-checked;
+# mark what you want). A piped script still has a keyboard on
 # /dev/tty; files, /dev/null and piped jobs without a controlling terminal run
 # the defaults straight through so nothing hangs. Any explicit flag keeps the
 # script non-interactive, exactly as before.

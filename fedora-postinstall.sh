@@ -3289,15 +3289,6 @@ icon_theme_install_root() {
     fi
 }
 
-# XDG resolves ~/.local/share/icons before /usr/share/icons, so a copy left by
-# an earlier non-root run would keep shadowing the authoritative system theme.
-# Once the brand theme lives in /usr/share/icons, drop the per-user duplicate.
-drop_shadow_brand_theme() {
-    local root="$1" brand="$2" home="${3:-}"
-    [[ "$root" == /usr/share/icons && -n "$home" ]] || return 0
-    rm -rf "$home/.local/share/icons/$brand"
-}
-
 install_brand_icon_theme() {
     local base="$1" brand="$2" src root dst tmp
     src=$(brand_theme_dir "$base") || return 1
@@ -3335,12 +3326,6 @@ install_brand_icon_theme() {
         [[ -d "$root/$base" ]] &&
             gtk-update-icon-cache -q -t -f "$root/$base" >/dev/null 2>&1 || true
     fi
-
-    # XDG resolves ~/.local/share/icons before /usr/share/icons, so a leftover
-    # copy from an earlier non-root run would keep shadowing the fresh system
-    # theme. As root the system copy is authoritative: drop the stale per-user
-    # copy. A non-root run recreates it in its own location.
-    drop_shadow_brand_theme "$root" "$brand" "${REAL_HOME:-}"
 }
 
 # plasma-login-manager's greeter applies the user's Plasma look-and-feel as

@@ -258,22 +258,4 @@ while IFS= read -r d; do
     [[ -d "$gen/out/$d" ]] || fail "declared icon directory missing: $d"
 done < <(sed -n 's/^Directories=//p' "$gen/out/index.theme" | tr ',' '\n')
 
-# A leftover per-user copy would shadow the system theme under XDG precedence,
-# so a system install drops it; a user install keeps writing to its own copy.
-source "$tmp/brand.sh"
-shadow_home="$tmp/shadow/home"
-mkdir -p "$shadow_home/.local/share/icons/willow-brand"
-: > "$shadow_home/.local/share/icons/willow-brand/index.theme"
-drop_shadow_brand_theme /usr/share/icons willow-brand "$shadow_home"
-[[ ! -e "$shadow_home/.local/share/icons/willow-brand" ]] ||
-    fail 'a system install must remove the shadowing per-user brand theme'
-mkdir -p "$shadow_home/.local/share/icons/willow-brand"
-: > "$shadow_home/.local/share/icons/willow-brand/index.theme"
-drop_shadow_brand_theme "$shadow_home/.local/share/icons" willow-brand "$shadow_home"
-[[ -d "$shadow_home/.local/share/icons/willow-brand" ]] ||
-    fail 'a user install must keep its own brand theme'
-drop_shadow_brand_theme /usr/share/icons willow-brand ""
-[[ -d "$shadow_home/.local/share/icons/willow-brand" ]] ||
-    fail 'a run without a home directory must not touch anything'
-
 echo 'PASS: KDE appearance section is opt-in, KDE-only and idempotent per key'

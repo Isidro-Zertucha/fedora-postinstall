@@ -254,7 +254,7 @@ QT_QPA_PLATFORM=offscreen kiconfinder6 kate        # pack's kate icon
 The section is idempotent: it refreshes the system copy when the user's pack is newer and rebuilds
 `willow-brand` from the current desktop entries on every run. A non-root run writes to
 `~/.local/share/icons` instead and skips the greeter key. A root run keeps the authoritative copy in
-`/usr/share/icons` and removes a stale per-user copy, which XDG would otherwise resolve first.
+`/usr/share/icons`.
 
 ### Square when maximised, rounded when floating
 

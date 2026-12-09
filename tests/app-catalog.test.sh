@@ -40,14 +40,24 @@ if grep -Fq '[gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Bottles
     fail 'gaming description must not mention Heronite'
 fi
 if grep -Fq 'com.usebottles.bottles' "$SCRIPT"; then
-    fail 'Bottles must be replaced by Faugus in the gaming stack'
+    fail 'Bottles must be replaced by Faugus'
 fi
-if grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]faugus([[:space:]]|$|")' "$SCRIPT" || grep -Fq 'section_faugus()' "$SCRIPT"; then
-    fail 'Faugus must not have its own optional section; it belongs in gaming'
+# Faugus is a launcher in its own right, not part of the Steam stack: it gets
+# its own opt-in section so either can be installed without the other.
+if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]faugus([[:space:]]|\)|$)' "$SCRIPT"; then
+    fail 'faugus must be its own optional section'
 fi
-assert_contains "$SCRIPT" '[gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Faugus"'
+assert_contains "$SCRIPT" 'section_faugus() {'
+assert_contains "$SCRIPT" '[gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus"'
 gaming_body=$(awk -v start="section_gaming() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
-grep -Fq 'faugus-launcher' <<<"$gaming_body" || fail 'gaming section must install Faugus'
+if grep -Fq 'faugus' <<<"$gaming_body"; then
+    fail 'gaming section must not install Faugus'
+fi
+faugus_body=$(awk -v start="section_faugus() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'faugus-launcher' <<<"$faugus_body" || fail 'faugus section must install Faugus'
+grep -Fq 'copr_enable_guarded faugus/faugus-launcher' <<<"$faugus_body" ||
+    fail 'faugus section must install from its own COPR'
+assert_contains "$SCRIPT" 'gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid'
 assert_contains "$README" '| `heronite`'
 if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Heronite'; then
     fail 'README gaming row must not mention Heronite'
@@ -55,9 +65,10 @@ fi
 if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Bottles'; then
     fail 'README gaming row must not mention Bottles'
 fi
-if grep -Fq '| `faugus`' "$README"; then
-    fail 'README must not document a separate faugus section'
+if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Faugus'; then
+    fail 'README gaming row must not mention Faugus'
 fi
+assert_contains "$README" '| `faugus`'
 assert_contains "$README" 'Faugus'
 assert_contains "$SCRIPT" 'Aura'
 

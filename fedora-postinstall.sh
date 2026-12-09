@@ -51,7 +51,8 @@
 #   photos      Ente Photos — end-to-end encrypted photo backup (verified Flathub)
 #   gametweaks  scx_lavd scheduler as a TOGGLE (stock kernel), split_lock_detect=off
 #   gaming      Steam, gamescope, MangoHud, GOverlay, vkBasalt, GameMode,
-#               protontricks, ProtonPlus, Faugus, vm.max_map_count tweak
+#               protontricks, ProtonPlus, vm.max_map_count tweak
+#   faugus      Faugus Launcher — minimal UMU/Proton launcher (native COPR)
 #   streaming   OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming
 #   creative    GIMP, Inkscape, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
 #   communication Discord (official RPM), Telegram, ZapZap (WhatsApp)
@@ -127,7 +128,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse appearance distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse appearance distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming faugus streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -646,7 +647,8 @@ declare -A SECTION_DESC=(
     [codecs]="full ffmpeg, GStreamer, hardware video acceleration"
     [nvidia]="proprietary driver + CUDA/NVENC (auto-skips if no NVIDIA)"
     [flatpak]="Flathub + Flatseal + Warehouse + Gear Lever (+ Ext Manager on GNOME)"
-    [gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Faugus"
+    [gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus"
+    [faugus]="Faugus Launcher — minimal UMU/Proton launcher (native COPR)"
     [heronite]="Heronite game library and launcher (latest Fedora RPM, SHA-256 verified)"
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
     [media]="mpv video player, yt-dlp downloads, EasyEffects per-device EQ + RNNoise"
@@ -717,7 +719,7 @@ MENU_CATEGORY_MEMBERS=(
     "nvidia automount battery legion asus peripherals openmouse"
     "flatpak qol appearance mycomputer mousam gsconnect"
     "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
-    "gaming gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
+    "gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
     "communication reading browser filesharing onlyoffice morrow quoth"
 )
@@ -1563,7 +1565,7 @@ section_gsconnect() {
 }
 
 section_gaming() {
-    header "GAMING — Steam, gamescope, MangoHud, GOverlay, vkBasalt, ProtonPlus, Faugus"
+    header "GAMING — Steam, gamescope, MangoHud, GOverlay, vkBasalt, ProtonPlus"
 
     step "Enable RPM Fusion Steam repo" bash -c \
         'dnf config-manager setopt rpmfusion-nonfree-steam.enabled=1 2>/dev/null ||
@@ -1579,18 +1581,6 @@ section_gaming() {
     step "Flatpak + Flathub" ensure_flatpak
     step "ProtonPlus (GE-Proton manager)" \
         flatpak install -y --noninteractive flathub com.vysp3r.ProtonPlus
-
-    # Faugus replaces Bottles: a minimal native UMU/Proton launcher that
-    # integrates with gamescope/MangoHud/GameMode better than the Flatpak.
-    if rpm -q faugus-launcher >/dev/null 2>&1; then
-        ok "Faugus Launcher already installed"
-    elif copr_enable_guarded faugus/faugus-launcher faugus-launcher; then
-        step "Faugus Launcher (UMU/Proton, replaces Bottles)" \
-            dnf -y install faugus-launcher
-    else
-        err "Faugus COPR unusable on Fedora $FEDORA_VER — skipping Faugus install"
-        FAILED_STEPS+=("faugus-launcher — COPR has no packages for F$FEDORA_VER")
-    fi
 
     # SteamOS/Nobara-style: some titles exhaust the default mmap count.
     # Idempotent AND self-healing: fix the value even if the file already
@@ -1609,6 +1599,24 @@ section_gaming() {
 
     ok "Tip: launch options →  gamescope -f -- mangohud %command%"
     ok "Tip: configure MangoHud graphically with GOverlay"
+}
+
+# Faugus replaces Bottles: a minimal native UMU/Proton launcher that integrates
+# with gamescope/MangoHud/GameMode better than the Flatpak. It is its own
+# section because it is a launcher, not part of the Steam stack: you can run it
+# without Steam, and the rest of `gaming` without it.
+section_faugus() {
+    header "FAUGUS — minimal UMU/Proton launcher (native COPR)"
+
+    if rpm -q faugus-launcher >/dev/null 2>&1; then
+        ok "Faugus Launcher already installed"
+    elif copr_enable_guarded faugus/faugus-launcher faugus-launcher; then
+        step "Faugus Launcher (UMU/Proton, replaces Bottles)" \
+            dnf -y install faugus-launcher
+    else
+        err "Faugus COPR unusable on Fedora $FEDORA_VER — skipping Faugus install"
+        FAILED_STEPS+=("faugus-launcher — COPR has no packages for F$FEDORA_VER")
+    fi
 }
 
 # Upstream publishes a Fedora RPM on each GitHub release. Install that file

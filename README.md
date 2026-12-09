@@ -99,7 +99,8 @@ order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
-| `gaming`     | Steam, `steam-devices`, gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, **Faugus** (minimal UMU/Proton launcher, native COPR), `vm.max_map_count` tweak |
+| `gaming`     | Steam, `steam-devices`, gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, `vm.max_map_count` tweak |
+| `faugus`     | **Faugus Launcher**, a minimal native UMU/Proton launcher (the Bottles replacement), installed from its own COPR (`faugus/faugus-launcher`). It integrates with gamescope, MangoHud and GameMode and works without Steam, so it stays separate from `gaming` |
 | `gametweaks` | `scx_lavd` scheduler as a **toggle** (stock kernel) + `split_lock_detect=off` |
 | `wine`       | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
 | `lutris`     | Lutris launcher (Epic / GOG / emulators / community install scripts) |

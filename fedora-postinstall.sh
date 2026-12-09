@@ -3150,32 +3150,6 @@ brand_theme_id() {
     esac
 }
 
-# Every directory in the inheritance chain, in lookup order. hicolor is the
-# brand-icon source, so it must never count as "the pack already covers this".
-brand_theme_chain() {
-    local -a queue=("$1")
-    local theme dir root inherits name seen=" "
-    while ((${#queue[@]})); do
-        theme=${queue[0]}
-        queue=("${queue[@]:1}")
-        [[ "$seen" == *" $theme "* ]] && continue
-        seen+="$theme "
-        dir=""
-        while IFS= read -r root; do
-            if [[ -f "$root/$theme/index.theme" ]]; then
-                dir="$root/$theme"
-                break
-            fi
-        done < <(brand_icon_roots)
-        [[ -n "$dir" ]] || continue
-        printf '%s\n' "$dir"
-        inherits=$(sed -n 's/^Inherits=//p' "$dir/index.theme" | head -n 1)
-        for name in ${inherits//,/ }; do
-            [[ -n "$name" ]] && queue+=("$name")
-        done
-    done
-}
-
 # KDE/Plasma/system names stay in the pack's own style. Third-party entries
 # such as org.telegram.desktop or com.brave.Browser pass through.
 brand_is_system_name() {
@@ -3224,33 +3198,25 @@ brand_desktop_icon_names() {
 }
 
 # build_brand_icon_theme <base-theme> <output-dir>
+#
+# The active theme is the pack plus the original artwork of every application
+# that has a desktop entry. Only KDE/Plasma/system names (brand_is_system_name)
+# and icons owned by system packages (brand_is_system_package) stay in the
+# pack: a vendor logo belongs to the application and does not get restyled by
+# an icon pack, not even when the pack ships its own version of that name.
 build_brand_icon_theme() {
     local base="$1" out="$2" base_dir root file rel name dir pkg size
-    local -a chain=()
-    local -A pack=() dirs=() seen_rel=()
+    local -A dirs=() seen_rel=()
 
     base_dir=$(brand_theme_dir "$base") || {
         printf 'brand theme: base theme %s not found\n' "$base" >&2
         return 1
     }
-    mapfile -t chain < <(brand_theme_chain "$base" | grep -v '/hicolor$')
-
-    if ((${#chain[@]})); then
-        # -L because packs like Papirus-Light symlink whole size directories
-        # into Papirus; without it the pack would look empty and every hicolor
-        # icon would be copied over unnecessarily.
-        while IFS= read -r file; do
-            name=${file##*/}
-            pack[${name%.*}]=1
-        done < <(find -L "${chain[@]}" -type f -path '*/apps/*' \
-            ! -path '*/symbolic/*' -printf '%p\n' 2>/dev/null)
-    fi
 
     mkdir -p "$out"
 
     while IFS= read -r name; do
         brand_is_system_name "$name" && continue
-        [[ -n "${pack[$name]:-}" ]] && continue
 
         local -a files=()
         while IFS= read -r root; do
@@ -3323,6 +3289,15 @@ icon_theme_install_root() {
     fi
 }
 
+# XDG resolves ~/.local/share/icons before /usr/share/icons, so a copy left by
+# an earlier non-root run would keep shadowing the authoritative system theme.
+# Once the brand theme lives in /usr/share/icons, drop the per-user duplicate.
+drop_shadow_brand_theme() {
+    local root="$1" brand="$2" home="${3:-}"
+    [[ "$root" == /usr/share/icons && -n "$home" ]] || return 0
+    rm -rf "$home/.local/share/icons/$brand"
+}
+
 install_brand_icon_theme() {
     local base="$1" brand="$2" src root dst tmp
     src=$(brand_theme_dir "$base") || return 1
@@ -3360,6 +3335,12 @@ install_brand_icon_theme() {
         [[ -d "$root/$base" ]] &&
             gtk-update-icon-cache -q -t -f "$root/$base" >/dev/null 2>&1 || true
     fi
+
+    # XDG resolves ~/.local/share/icons before /usr/share/icons, so a leftover
+    # copy from an earlier non-root run would keep shadowing the fresh system
+    # theme. As root the system copy is authoritative: drop the stale per-user
+    # copy. A non-root run recreates it in its own location.
+    drop_shadow_brand_theme "$root" "$brand" "${REAL_HOME:-}"
 }
 
 # plasma-login-manager's greeter applies the user's Plasma look-and-feel as
@@ -3398,13 +3379,13 @@ section_appearance() {
 
     # Papirus is not the active theme. Willow Light declares it as its parent
     # (Inherits=Papirus-Light,breeze) and deliberately ships only part of the
-    # artwork, so Papirus supplies the icons Willow omits — Firefox, Discord,
-    # Steam, Kate, Ark. It is also the packaged fallback when Willow is absent.
-    # A Willow Light pack installed under the user's icon directory wins. The
-    # derived theme keeps the pack for KDE/Plasma/system icons and re-adds the
-    # vendor artwork for third-party applications, so an "orca-ide" cannot
-    # fuzzily resolve to the screen reader and the login screen can read the
-    # theme from /usr/share/icons.
+    # artwork, so Papirus fills the gaps Willow leaves (Kate, Ark and other
+    # names the overlay does not carry). It is also the packaged fallback when
+    # Willow is absent. The derived theme keeps the pack for KDE/Plasma/system
+    # icons and re-adds the original vendor artwork of every application, so a
+    # vendor logo is never restyled and an "orca-ide" cannot fuzzily resolve to
+    # the screen reader. The login screen can read the theme from
+    # /usr/share/icons.
     local icon_base icon_theme
     if icon_base=$(brand_base_theme); then
         icon_theme=$(brand_theme_id "$icon_base")

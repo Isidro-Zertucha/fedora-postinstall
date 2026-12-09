@@ -168,10 +168,10 @@ if grep -Fq 'WRITE darklyrc ' "$ACTION_LOG"; then
     fail 'Darkly-only keys must not be written when Darkly is unavailable'
 fi
 
-# Behaviour: the derived theme keeps the pack for KDE/system icons and adds the
-# exact names of third-party desktop entries from hicolor. Extract the helpers
-# and run them on a synthetic tree so the check does not depend on the host's
-# installed icon packs.
+# Behaviour: the derived theme keeps the pack for KDE/system icons and copies
+# the original hicolor artwork for every application, even when the pack ships
+# its own restyled version of the same name. Extract the helpers and run them
+# on a synthetic tree so the check does not depend on the host's icon packs.
 awk '/^brand_icon_roots\(\) \{/ { p=1 } p { print } /^section_appearance\(\) \{/ { exit }' \
     "$SCRIPT" | sed '$d' > "$tmp/brand.sh"
 grep -Fq 'build_brand_icon_theme() {' "$tmp/brand.sh" ||
@@ -180,29 +180,21 @@ grep -Fq 'build_brand_icon_theme() {' "$tmp/brand.sh" ||
 gen="$tmp/gen"
 mkdir -p "$gen/user/icons/willow-icons-light/48/apps" \
          "$gen/user/icons/Papirus-Light/48/apps" \
-         "$gen/user/icons/test-parent/16x16/apps" \
-         "$gen/user/icons/shared16/apps" \
          "$gen/share/icons/hicolor/16x16/apps" \
          "$gen/share/icons/hicolor/scalable/apps" \
          "$gen/share/icons/hicolor/64x64@2/apps" \
          "$gen/applications" \
          "$gen/bin"
-printf '[Icon Theme]\nName=Willow Light\nInherits=test-parent\n' \
+printf '[Icon Theme]\nName=Willow Light\n' \
     > "$gen/user/icons/willow-icons-light/index.theme"
 printf '[Icon Theme]\nName=Papirus Light\n' > "$gen/user/icons/Papirus-Light/index.theme"
-printf '[Icon Theme]\nName=Test Parent\n' > "$gen/user/icons/test-parent/index.theme"
 : > "$gen/user/icons/willow-icons-light/48/apps/orca.svg"           # accessibility icon
-: > "$gen/user/icons/willow-icons-light/48/apps/pack-only.svg"      # covered, must not be copied
-: > "$gen/user/icons/test-parent/16x16/apps/inherited.svg"          # covered through Inherits
-: > "$gen/user/icons/shared16/apps/linked-only.svg"                 # covered via a symlinked size dir
-ln -s ../shared16 "$gen/user/icons/willow-icons-light/16x16"
+: > "$gen/user/icons/willow-icons-light/48/apps/packed.svg"         # pack restyles an app; original wins
 : > "$gen/user/icons/Papirus-Light/48/apps/papirus-only.svg"        # decoy for base detection
 : > "$gen/share/icons/hicolor/16x16/apps/orca-ide.png"
 : > "$gen/share/icons/hicolor/scalable/apps/firefox.svg"
 : > "$gen/share/icons/hicolor/64x64@2/apps/firefox.png"
-: > "$gen/share/icons/hicolor/16x16/apps/pack-only.png"
-: > "$gen/share/icons/hicolor/16x16/apps/inherited.png"
-: > "$gen/share/icons/hicolor/16x16/apps/linked-only.png"
+: > "$gen/share/icons/hicolor/16x16/apps/packed.png"
 : > "$gen/share/icons/hicolor/16x16/apps/pinned-app.png"
 : > "$gen/share/icons/hicolor/16x16/apps/gone-app.png"
 : > "$gen/share/icons/hicolor/16x16/apps/org.kde.kate.png"
@@ -215,9 +207,7 @@ desktop_entry() {
 }
 desktop_entry orca-ide orca-ide
 desktop_entry firefox firefox
-desktop_entry pack-only pack-only
-desktop_entry inherited inherited
-desktop_entry linked-only linked-only
+desktop_entry packed packed
 desktop_entry org.kde.kate kate
 desktop_entry kf6-kio kio
 desktop_entry mystery mystery
@@ -250,12 +240,12 @@ BRAND_DESKTOP_DIRS="$gen/applications" \
     ' _ "$tmp/brand.sh" "$gen/out" || fail 'brand theme generation failed'
 
 for f in 16x16/apps/orca-ide.png scalable/apps/firefox.svg \
-         64x64@2/apps/firefox.png 16x16/apps/pinned-app.png; do
+         64x64@2/apps/firefox.png 16x16/apps/packed.png \
+         16x16/apps/pinned-app.png; do
     [[ -f "$gen/out/$f" ]] || fail "expected brand icon $f"
 done
-for f in 16x16/apps/pack-only.png 16x16/apps/inherited.png 16x16/apps/linked-only.png \
-         16x16/apps/gone-app.png 16x16/apps/org.kde.kate.png 16x16/apps/kf6-kio.png \
-         16x16/apps/mystery.png; do
+for f in 16x16/apps/gone-app.png 16x16/apps/org.kde.kate.png \
+         16x16/apps/kf6-kio.png 16x16/apps/mystery.png; do
     [[ ! -e "$gen/out/$f" ]] || fail "did not expect $f in the brand theme"
 done
 assert_contains "$gen/out/index.theme" 'Name=Willow Light (brand icons)'
@@ -267,5 +257,23 @@ assert_contains "$gen/out/index.theme" 'Scale=2'
 while IFS= read -r d; do
     [[ -d "$gen/out/$d" ]] || fail "declared icon directory missing: $d"
 done < <(sed -n 's/^Directories=//p' "$gen/out/index.theme" | tr ',' '\n')
+
+# A leftover per-user copy would shadow the system theme under XDG precedence,
+# so a system install drops it; a user install keeps writing to its own copy.
+source "$tmp/brand.sh"
+shadow_home="$tmp/shadow/home"
+mkdir -p "$shadow_home/.local/share/icons/willow-brand"
+: > "$shadow_home/.local/share/icons/willow-brand/index.theme"
+drop_shadow_brand_theme /usr/share/icons willow-brand "$shadow_home"
+[[ ! -e "$shadow_home/.local/share/icons/willow-brand" ]] ||
+    fail 'a system install must remove the shadowing per-user brand theme'
+mkdir -p "$shadow_home/.local/share/icons/willow-brand"
+: > "$shadow_home/.local/share/icons/willow-brand/index.theme"
+drop_shadow_brand_theme "$shadow_home/.local/share/icons" willow-brand "$shadow_home"
+[[ -d "$shadow_home/.local/share/icons/willow-brand" ]] ||
+    fail 'a user install must keep its own brand theme'
+drop_shadow_brand_theme /usr/share/icons willow-brand ""
+[[ -d "$shadow_home/.local/share/icons/willow-brand" ]] ||
+    fail 'a run without a home directory must not touch anything'
 
 echo 'PASS: KDE appearance section is opt-in, KDE-only and idempotent per key'

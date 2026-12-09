@@ -214,15 +214,16 @@ packaged fallback, used automatically when Willow is not installed. Both inherit
 `Papirus-Light,breeze`, so they cover KDE/Plasma/system icons but not every third-party logo.
 
 Papirus stays installed even when Willow is present: Willow only ships part of the artwork and
-declares `Papirus-Light` as its parent, which is where the icons it omits come from (Firefox,
-Discord, Steam, Kate, Ark). It is a dependency of the look, never the active theme.
+declares `Papirus-Light` as its parent, which fills the gaps the overlay does not carry (Kate, Ark
+and other names Willow omits). It is a dependency of the look, never the active theme.
 
 The section builds a small derived theme, `willow-brand`, that inherits the pack and adds the exact
-icon names of third-party desktop entries — including pinned `NoDisplay` entries such as Orca —
+icon names of application desktop entries — including pinned `NoDisplay` entries such as Orca —
 copied from the hicolor roots (`/usr/share/icons/hicolor`, the user's icon directory and the Flatpak
-exports). Names the pack already covers are skipped, so the overlay stays small. KDE names
-(`org.kde.*`, `system-*`, `preferences-*`, `utilities-*`, …) are never added: Dolphin, Kate, Ark and
-System Settings keep the pack's style.
+exports). The original artwork wins even when the pack ships its own restyled version of that name,
+so Firefox, Discord, Steam or LibreOffice keep their vendor mark. KDE/Plasma/system names
+(`org.kde.*`, `system-*`, `preferences-*`, `utilities-*`, …) and icons owned by system packages are
+never added: Dolphin, Kate, Ark and System Settings keep the pack's style.
 
 Why an exact entry matters: KIconLoader fuzzy-matches before falling back to `hicolor`. With the
 pack alone, `orca-ide` is stripped to `orca` inside Papirus Light and the Orca IDE tile shows the
@@ -245,13 +246,15 @@ Check the resolution from the user's session (the login screen uses the same key
 
 ```bash
 QT_QPA_PLATFORM=offscreen kiconfinder6 orca-ide    # willow-brand/…/orca-ide.png
+QT_QPA_PLATFORM=offscreen kiconfinder6 firefox     # willow-brand/…/firefox.png
 QT_QPA_PLATFORM=offscreen kiconfinder6 system-shutdown  # willow-icons-light/…/system-shutdown.svg
 QT_QPA_PLATFORM=offscreen kiconfinder6 kate        # pack's kate icon
 ```
 
 The section is idempotent: it refreshes the system copy when the user's pack is newer and rebuilds
 `willow-brand` from the current desktop entries on every run. A non-root run writes to
-`~/.local/share/icons` instead and skips the greeter key.
+`~/.local/share/icons` instead and skips the greeter key. A root run keeps the authoritative copy in
+`/usr/share/icons` and removes a stale per-user copy, which XDG would otherwise resolve first.
 
 ### Square when maximised, rounded when floating
 

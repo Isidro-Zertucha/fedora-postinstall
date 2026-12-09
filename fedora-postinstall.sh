@@ -4520,7 +4520,10 @@ section_limusic() {
 
     # limusic bundles libmpv in its AppImage, so no RPM Fusion or mpv-libs are
     # needed here. Tauri replaces the AppImage in place, so it has to live in
-    # the user's own app folder instead of a root-owned /opt path.
+    # the user's own app folder instead of a root-owned /opt path. Upstream also
+    # publishes an RPM, but that build does not update itself and there is no
+    # dnf repository for it (only a community COPR), so the self-updating
+    # AppImage is the better channel.
     step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
     step "limusic (latest AppImage, SHA-256 verified)" \
         install_latest_github_appimage_user "SimoHypers/limusic" "_amd64.AppImage" \
@@ -4943,15 +4946,43 @@ section_fastclient() {
     '
 }
 
+# Earlier versions of this section installed a root-owned AppImage in /opt with
+# a /usr/local/bin link, a system-wide desktop entry and a system icon. That
+# layout cannot update itself, so remove exactly those artifacts before laying
+# down the user-writable copy. Anything owned by an RPM is left alone.
+remove_legacy_morrow() {
+    if [[ -f /opt/morrow/Morrow.AppImage ]] &&
+        ! rpm -qf /opt/morrow/Morrow.AppImage >/dev/null 2>&1; then
+        rm -f /opt/morrow/Morrow.AppImage
+        rmdir /opt/morrow 2>/dev/null || true
+    fi
+    if [[ -L /usr/local/bin/morrow ]] &&
+        [[ "$(readlink /usr/local/bin/morrow)" == /opt/morrow/Morrow.AppImage ]]; then
+        rm -f /usr/local/bin/morrow
+    fi
+    if [[ -f /usr/share/applications/Morrow.desktop ]] &&
+        ! rpm -qf /usr/share/applications/Morrow.desktop >/dev/null 2>&1; then
+        rm -f /usr/share/applications/Morrow.desktop
+    fi
+    if [[ -f /usr/share/icons/hicolor/128x128/apps/morrow.png ]] &&
+        ! rpm -qf /usr/share/icons/hicolor/128x128/apps/morrow.png >/dev/null 2>&1; then
+        rm -f /usr/share/icons/hicolor/128x128/apps/morrow.png
+    fi
+}
+
 section_morrow() {
     header "MORROW — local-first notes/PKM workspace (self-updating AppImage)"
+
+    step "Morrow legacy /opt layout (cannot self-update)" remove_legacy_morrow
 
     # Morrow replaces Obsidian here: it opens existing Obsidian Markdown vaults
     # and keeps every page as a plain file in a folder of the user's choosing.
     # Version 2 is a Tauri app: its updater writes Morrow.AppImage.update next to
     # the running AppImage and renames it over the original, so the file and its
     # directory must belong to the user. A root-owned /opt copy cannot update
-    # itself, which is why this installs into ~/AppImages like limusic.
+    # itself, which is why this installs into ~/AppImages like limusic. Upstream
+    # ships a .deb and an .AppImage for Linux, and only the AppImage can update
+    # itself, so this is the format with the longest support window.
     # Type-2 AppImages need FUSE 2 on Fedora 43+, which is no longer guaranteed
     # on a minimal install. Resolve the latest release and verify its API digest
     # before the AppImage becomes executable.

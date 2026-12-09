@@ -14,9 +14,16 @@ assert_contains() {
 # must belong to the user. The old /opt + /usr/local/bin layout was root-owned.
 assert_contains "$SCRIPT" 'install_latest_github_appimage_user "Aarav2709/Morrow"'
 assert_contains "$SCRIPT" 'install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir"'
-if grep -Fq '/opt/morrow' "$SCRIPT"; then
-    fail 'Morrow must not live in a root-owned /opt directory'
-fi
+
+# Upgrading from the old layout has to remove the root-owned copy and its
+# /usr/local/bin link; otherwise the stale binary shadows the new one on PATH.
+legacy=$(awk '/^remove_legacy_morrow\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+[[ -n "$legacy" ]] || fail 'Morrow must clean up its old /opt layout'
+assert_contains <(printf '%s\n' "$legacy") '/opt/morrow/Morrow.AppImage'
+assert_contains <(printf '%s\n' "$legacy") '/usr/local/bin/morrow'
+assert_contains <(printf '%s\n' "$legacy") '/usr/share/applications/Morrow.desktop'
+assert_contains <(printf '%s\n' "$legacy") '/usr/share/icons/hicolor/128x128/apps/morrow.png'
+assert_contains "$SCRIPT" 'step "Morrow legacy /opt layout (cannot self-update)" remove_legacy_morrow'
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -38,6 +45,9 @@ chmod +x "$tmp/fake.AppImage"
 
 awk '/^section_morrow\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" |
     sed "s#\$REAL_HOME/AppImages/Morrow.AppImage#$tmp/fake.AppImage#g" > "$tmp/section.sh"
+if grep -Fq '/opt/morrow' "$tmp/section.sh"; then
+    fail 'the Morrow section must install into the user app folder, not /opt'
+fi
 
 {
     printf '%s\n' '#!/usr/bin/env bash' 'set -u'
@@ -51,6 +61,7 @@ err()    { printf 'ERR %s\n' "\$*" >> "\$ACTION_LOG"; }
 log()    { :; }
 ok()     { printf 'OK %s\n' "\$*" >> "\$ACTION_LOG"; }
 dnf()    { :; }
+remove_legacy_morrow() { :; }
 step()   {
     local desc="\$1"; shift
     printf 'STEP %s\n' "\$desc" >> "\$ACTION_LOG"

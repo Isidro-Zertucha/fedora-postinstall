@@ -680,7 +680,7 @@ declare -A SECTION_DESC=(
     [gametweaks]="scx_lavd game-mode toggle, split-lock off"
     [creative]="GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io"
     [communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"
-    [reading]="Foliate PDF/e-book reader + NewsFlash RSS + free offline voice (native)"
+    [reading]="Foliate PDF/e-book reader + NewsFlash RSS + natural voice (native)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
     [filesharing]="LocalSend (LAN transfer), FreeFileSync + RealTimeSync, Syncthing"
     [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
@@ -4660,17 +4660,270 @@ section_ytdlgui() {
     ok "$UPDATE_NOTICE"
 }
 
+# Online neural voice for Foliate: edge-tts through Speech Dispatcher's generic
+# module. edge-tts is not packaged for Fedora, so it lives in its own venv under
+# /opt; the helper picks a voice from the language of the text, streams the
+# audio through mpv, and falls back to the local eSpeak NG voice when the
+# service is unreachable. Only Foliate is switched to it (client config), so
+# Orca, spd-say and the rest of the desktop keep the stock module.
+install_edge_tts() {
+    local venv=/opt/edge-tts
+
+    python3 -m venv "$venv" >>"$LOG_FILE" 2>&1 || return 1
+    "$venv/bin/pip" install --quiet --disable-pip-version-check --upgrade \
+        edge-tts langdetect >>"$LOG_FILE" 2>&1 || return 1
+
+    cat > /usr/local/bin/edge-tts-say <<'EDGE_TTS_SAY'
+#!/opt/edge-tts/bin/python3
+"""Speech Dispatcher bridge to the online edge-tts neural voices.
+
+Called from the edge-tts-generic module as:
+
+    edge-tts-say VOICE RATE TEXT LANGUAGE PITCH
+
+With VOICE "auto" (or empty) the language is detected from the text and a
+matching neural voice is used, so a Spanish book is read in Spanish and an
+English one in English without any per-book setup. If the service is
+unreachable the local eSpeak NG voice reads the text instead.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import subprocess
+import sys
+import time
+
+import edge_tts
+
+# Language -> neural voice. Spanish defaults to the neutral Latin-American
+# voice; use es-ES-ElviraNeural for Castilian.
+VOICES = {
+    "es": "es-MX-DaliaNeural",
+    "en": "en-US-AriaNeural",
+    "ca": "ca-ES-JoanaNeural",
+    "gl": "gl-ES-SabelaNeural",
+    "pt": "pt-BR-FranciscaNeural",
+    "fr": "fr-FR-YvetteNeural",
+    "de": "de-DE-TanjaNeural",
+    "it": "it-IT-ElsaNeural",
+}
+FALLBACK = "en-US-AvaMultilingualNeural"
+CACHE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"),
+                     f"edge-tts-lang-{os.getuid()}")
+CACHE_TTL = 15 * 60
+
+
+def cached_lang() -> str | None:
+    try:
+        if time.time() - os.path.getmtime(CACHE) > CACHE_TTL:
+            return None
+        with open(CACHE, encoding="utf-8") as fh:
+            lang = fh.read().strip()
+        return lang or None
+    except OSError:
+        return None
+
+
+def store_lang(lang: str) -> None:
+    try:
+        with open(CACHE, "w", encoding="utf-8") as fh:
+            fh.write(lang + "\n")
+    except OSError:
+        pass
+
+
+def detect_lang(text: str, previous: str | None, default: str) -> str:
+    # Short chunks (headings, page numbers) are unreliable on their own; keep
+    # the language of the current reading session instead.
+    if len(text) < 40:
+        return previous or default
+    try:
+        from langdetect import DetectorFactory, detect_langs
+
+        DetectorFactory.seed = 0
+        guesses = detect_langs(text)
+        if guesses and guesses[0].prob >= 0.75:
+            lang = guesses[0].lang.lower()
+            store_lang(lang)
+            return lang
+    except Exception:
+        pass
+    return previous or default
+
+
+def parse_num(value: str, low: int, high: int) -> int:
+    if not re.match(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$", value.strip()):
+        return 0
+    return max(low, min(high, int(float(value))))
+
+
+def stream_audio(text: str, voice: str, rate: int, pitch: int) -> bool:
+    """Synthesize and play as the audio arrives.  False means no audio."""
+    async def run() -> bool:
+        communicate = edge_tts.Communicate(
+            text, voice, rate=f"{rate:+d}%", pitch=f"{pitch:+d}Hz")
+        proc = subprocess.Popen(
+            ["mpv", "--no-video", "--no-terminal", "--really-quiet", "-"],
+            stdin=subprocess.PIPE,
+        )
+        played = False
+        try:
+            assert proc.stdin is not None
+            async for chunk in communicate.stream():
+                if chunk.get("type") == "audio" and chunk.get("data"):
+                    proc.stdin.write(chunk["data"])
+                    proc.stdin.flush()
+                    played = True
+        except Exception:
+            if proc.poll() is None:
+                proc.kill()
+            return played
+        finally:
+            try:
+                if proc.stdin:
+                    proc.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass
+            proc.wait()
+        return played
+
+    try:
+        return asyncio.run(run())
+    except Exception:
+        return False
+
+
+def play_wav(data: bytes) -> None:
+    for cmd in (
+        ["mpv", "--no-video", "--no-terminal", "--really-quiet", "-"],
+        ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-"],
+        ["paplay"],
+        ["aplay", "-q"],
+    ):
+        try:
+            proc = subprocess.Popen(
+                cmd, stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            continue
+        try:
+            proc.communicate(data)
+        except Exception:
+            proc.kill()
+        if proc.returncode == 0:
+            return
+
+
+def speak_offline(text: str, language: str) -> None:
+    for lang in (language, "en"):
+        try:
+            synth = subprocess.run(
+                ["espeak-ng", "-v", lang, "--stdout"],
+                input=text.encode("utf-8"),
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except OSError:
+            return
+        if synth.returncode == 0 and synth.stdout:
+            play_wav(synth.stdout)
+            return
+
+
+def main() -> int:
+    voice = sys.argv[1] if len(sys.argv) > 1 else ""
+    rate = parse_num(sys.argv[2] if len(sys.argv) > 2 else "0", -50, 100)
+    text = sys.argv[3] if len(sys.argv) > 3 else ""
+    lang_arg = sys.argv[4] if len(sys.argv) > 4 else ""
+    pitch = parse_num(sys.argv[5] if len(sys.argv) > 5 else "0", -50, 50)
+
+    if not text:
+        return 0
+
+    default = (lang_arg.split("-", 1)[0] or "en").lower()
+    if voice and voice not in ("auto", "no_voice"):
+        chosen = voice
+        lang = voice.split("-", 1)[0].lower()
+    else:
+        lang = detect_lang(text, cached_lang(), default)
+        chosen = VOICES.get(lang, FALLBACK)
+
+    if not stream_audio(text, chosen, rate, pitch):
+        speak_offline(text, lang if lang in VOICES else default)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+EDGE_TTS_SAY
+    chmod 0755 /usr/local/bin/edge-tts-say
+
+    install -d -m 0755 /etc/speech-dispatcher/modules
+    cat > /etc/speech-dispatcher/modules/edge-tts-generic.conf <<'EDGE_TTS_MODULE'
+# Online neural voices (Microsoft Edge speech service) through the generic
+# module. The helper detects the language of each chunk and picks a matching
+# voice; if the service is unreachable it reads with the local eSpeak NG voice.
+Debug 0
+
+GenericDefaultCharset "utf-8"
+GenericExecuteSynth "/usr/local/bin/edge-tts-say '$VOICE' '$RATE' '$DATA' '$LANGUAGE' '$PITCH'"
+GenericMaxChunkLength 1200
+
+# "auto" lets the helper choose the voice from the text.
+AddVoice "en-US" "MALE1" "auto"
+AddVoice "en" "MALE1" "auto"
+AddVoice "es" "FEMALE1" "es-MX-DaliaNeural"
+AddVoice "es" "MALE1" "es-ES-AlvaroNeural"
+AddVoice "en" "FEMALE1" "en-US-AriaNeural"
+AddVoice "en" "MALE1" "en-US-GuyNeural"
+AddVoice "ca" "FEMALE1" "ca-ES-JoanaNeural"
+AddVoice "gl" "FEMALE1" "gl-ES-SabelaNeural"
+AddVoice "pt" "FEMALE1" "pt-BR-FranciscaNeural"
+AddVoice "fr" "FEMALE1" "fr-FR-YvetteNeural"
+AddVoice "de" "FEMALE1" "de-DE-TanjaNeural"
+AddVoice "it" "FEMALE1" "it-IT-ElsaNeural"
+
+DefaultVoice "auto"
+EDGE_TTS_MODULE
+
+    # Only Foliate is switched to the online voice; the rest of the desktop
+    # keeps the system default module. Foliate names its SSIP client
+    # "<user>:foliate:tts", so the pattern matches every user. This has to live
+    # in the main file: Fedora's speechd.conf Include "clients/*.conf" resolves
+    # relative to the working directory and matches nothing.
+    if ! grep -q 'fedora-postinstall: edge-tts' /etc/speech-dispatcher/speechd.conf 2>/dev/null; then
+        cat >> /etc/speech-dispatcher/speechd.conf <<'EDGE_TTS_MAIN'
+
+# --- fedora-postinstall: edge-tts ---
+AddModule "edge-tts-generic" "sd_generic" "edge-tts-generic.conf"
+BeginClient "*foliate*"
+    DefaultModule "edge-tts-generic"
+EndClient
+# Foliate runs `speech-dispatcher --spawn` on start; let the systemd user
+# socket own the daemon so a spawned copy cannot unlink the live socket.
+DisableAutoSpawn
+# --- fedora-postinstall: end edge-tts ---
+EDGE_TTS_MAIN
+    fi
+}
+
 section_reading() {
-    header "READING — PDF/EPUB reader + RSS + free offline narration"
+    header "READING — PDF/EPUB reader + RSS + natural narration"
 
     # Fedora ships Foliate 3.3, which reads PDF as well as EPUB/MOBI/FB2/CBZ.
     # Native avoids a second WebKitGTK and reads books straight off any mounted
-    # drive without sandbox permissions. Narration is Speech Dispatcher plus
-    # eSpeak NG: both come from Fedora repos, work fully offline, and need no
-    # account or paid voice API. Koodo Reader was only a comparison baseline;
-    # its natural voices are Pro/API, so it is not installed here.
-    step "Foliate + free offline voice (speech-dispatcher / eSpeak NG)" \
-        dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng
+    # drive without sandbox permissions. Narration is Speech Dispatcher; the
+    # online module installed below gives it natural neural voices, and eSpeak
+    # NG stays as the offline fallback so reading never goes silent. Koodo
+    # Reader was only a comparison baseline; its natural voices are Pro/API, so
+    # it is not installed here.
+    step "Foliate + Speech Dispatcher + eSpeak NG fallback" \
+        dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng mpv python3
+
+    # The online voice sends the read text to Microsoft's speech service, which
+    # is why the offline fallback exists. A failure here is reported but does
+    # not break the section: without the helper Foliate keeps eSpeak NG.
+    step "Online neural voice for Foliate (edge-tts)" install_edge_tts
 
     # Fedora ships the user socket but does not enable it by default. Native
     # Foliate can spawn the daemon itself; the socket also covers sandboxed
@@ -4679,6 +4932,11 @@ section_reading() {
     step_soft "Enable Speech Dispatcher for $REAL_USER" \
         runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$(id -u "$REAL_USER")" \
         systemctl --user enable --now speech-dispatcher.socket
+
+    # Reload the daemon so a previously running instance picks up the module.
+    step_soft "Load the online voice in Speech Dispatcher" \
+        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$(id -u "$REAL_USER")" \
+        systemctl --user restart speech-dispatcher.service
 
     # NewsFlash is the modern GTK RSS reader (Flathub). It complements Foliate
     # rather than replacing it: feeds/articles vs books/documents.

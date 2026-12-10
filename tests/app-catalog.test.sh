@@ -115,9 +115,13 @@ if grep -Fq 'Safe Disk Cleaner' "$SCRIPT" "$README"; then
     fail 'Safe Disk Cleaner is still out of scope'
 fi
 
-# Reading: PDF + EPUB in Foliate, RSS in NewsFlash, free offline narration.
-assert_contains "$SCRIPT" '[reading]="Foliate PDF/e-book reader + NewsFlash RSS + free offline voice (native)"'
-assert_contains "$SCRIPT" 'dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng'
+# Reading: PDF + EPUB in Foliate, RSS in NewsFlash, natural narration with an
+# offline fallback.
+assert_contains "$SCRIPT" '[reading]="Foliate PDF/e-book reader + NewsFlash RSS + natural voice (native)"'
+assert_contains "$SCRIPT" 'dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng mpv python3'
+assert_contains "$SCRIPT" 'step "Online neural voice for Foliate (edge-tts)" install_edge_tts'
+assert_contains "$SCRIPT" 'AddVoice "es" "FEMALE1" "es-MX-DaliaNeural"'
+assert_contains "$SCRIPT" 'BeginClient "*foliate*"'
 assert_contains "$SCRIPT" 'systemctl --user enable --now speech-dispatcher.socket'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.gitlab.news_flash.NewsFlash'
 assert_contains "$README" 'NewsFlash'

@@ -41,7 +41,7 @@ drop-in) says so explicitly.
 | **Matugen 4.2.0** | Dynamic Material You palette from the wallpaper, written to KDE/Qt/GTK/Kvantum/Konsole and the shell |
 | **Darkly** | Qt application style and KWin decoration used by the shell, with Material-minimal window buttons |
 | **Icon theme** | Willow Light for KDE/Plasma/system icons; original vendor marks for third-party apps (Orca, Firefox, Steam, …), on the desktop and the login screen |
-| **Square maximised corners** | Floating windows keep the 8 px radius; a maximised window loses it on the edges it touches, and the title bar stays visible |
+| **Square maximised/full-screen corners** | Floating windows keep the 8 px radius; a maximised or full-screen window loses the rounded corners on the edges it touches (a maximised window keeps the title bar) |
 | **Left launcher** | `Meta` opens the launcher on the left edge; it fades/scales in place instead of sliding from the centre |
 | **Bar-sized logo** | The Caelestia mark is sized off the bar thickness, the same visual weight as the workspace and dock glyphs |
 | **Power entry off** | The power button is disabled in the bar but remains available in the Nexus widget library |
@@ -256,13 +256,13 @@ The section is idempotent: it refreshes the system copy when the user's pack is 
 `~/.local/share/icons` instead and skips the greeter key. A root run keeps the authoritative copy in
 `/usr/share/icons`.
 
-### Square when maximised, rounded when floating
+### Square when maximised or full-screen, rounded when floating
 
 `RoundedCorners=true` keeps the 8 px radius on floating windows. With
 `DrawBorderOnMaximizedWindows=false`, Darkly treats the screen edges as borderless; on KWin 6.6+
 (KDecoration 6.6 border-radius API) it then reports a zero radius for the edges a maximised window
-touches. A fully maximised window is square, and the title bar is still drawn. No separate
-"maximized corner" switch is involved.
+touches. A fully maximised window is square, and the title bar is still drawn. A full-screen window
+has no decoration, so it is square as well. No separate "maximized corner" switch is involved.
 
 Verify with a maximised Dolphin: the four screen corners should be square and the title bar text
 should still be there. If the corners stay rounded, the packaged Darkly is older than the KWin
@@ -422,6 +422,21 @@ What each bit does:
 - **`sidebar.pinned: false`** — the notification sidebar opens on demand.
 - **`launcher.showOnHover: false`** — `Meta`/click opens the launcher; it does not pop out from the
   screen edge on hover.
+
+### Custom keybinds (`keybinds.json`)
+
+`~/.config/caelestia/keybinds.json` overrides the shell shortcuts and hot-reloads with the rest of
+the config. The only deliberate change in this setup is the screenshot key: it uses **Print Screen**
+alone (instead of the default key combination), while keeping the Caelestia screenshot overlay.
+
+```json
+{
+  "screenshot": "Meta+Shift+S; Print"
+}
+```
+
+The file also carries the rest of the personal shortcut map (launcher, clipboard, overview, session,
+workspace switching, etc.). Edit it through **Nexus → Shortcuts** or by hand; keep it valid JSON.
 
 ### Apply the values from a script
 
@@ -730,7 +745,8 @@ Visual checks:
 - The bar logo has the same visual weight as the workspace pills and dock glyphs.
 - The power button is absent from the bar; it is still listed in Nexus → Panels.
 - A video picked from Nexus changes both the backdrop and the palette.
-- A maximised Dolphin is square at the screen corners and keeps its title bar.
+- A maximised Dolphin is square at the screen corners and keeps its title bar; a full-screen window is square too.
+- `Print Screen` opens the Caelestia screenshot overlay (per `~/.config/caelestia/keybinds.json`).
 - The Orca tile in the dock shows the Orca mark.
 
 ---

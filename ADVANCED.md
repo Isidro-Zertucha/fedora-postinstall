@@ -66,21 +66,3 @@ per-link NetworkManager caveat are documented in the [README](README.md#encrypte
 Re-running only does what is still missing. A failed step (one bad repo, one missing package) is
 logged and skipped instead of aborting the whole run. The full log is at
 `/var/log/fedora-postinstall.log`.
-
-## `kde-gnomify.sh` flags
-
-The companion script needs no switches for a normal run. Its optional switches are:
-
-```
---no-packages        Skip the dnf phase (then it never calls sudo at all)
---no-panels          Leave the current panel layout untouched
---wallpaper-accent   Accent colour follows the wallpaper
---yes                Don't ask before rebuilding panels
---restore            Restore the newest config backup and exit
--h, --help           Show usage
-```
-
-The panel phase is destructive and asks first. Backups go to
-`~/.local/state/kde-gnomify/backups/`; `kde-gnomify.sh --restore` restores the newest one and
-restarts plasmashell. Run the script inside the Plasma session you want to restyle, never from a
-TTY or SSH session.

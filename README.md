@@ -6,9 +6,6 @@ Btrfs snapshots, a dev environment, virtualization, and quality-of-life tooling 
 
 Desktop-aware and GPU-aware: it detects your hardware and desktop and only installs what fits.
 
-A companion script, [`kde-gnomify.sh`](#companion-kde-gnomifysh), restyles KDE Plasma 6 to look and
-behave like GNOME. Separate script, separate command — it is not part of the post-install run.
-
 ---
 
 ## Quick start
@@ -668,37 +665,6 @@ of failing with a generic download error. If you already have a GitHub personal
 access token, you can pass it as `GITHUB_TOKEN`, for example
 `sudo GITHUB_TOKEN=<token> ./fedora-postinstall.sh`. The token is sent only to
 `api.github.com`, never to asset URLs.
-
----
-
-## Companion: `kde-gnomify.sh`
-
-Makes **KDE Plasma 6** look and behave like GNOME: thin top panel with a centred clock, floating dock
-at the bottom, `Meta` opening the Overview, an Adwaita-dark colour scheme, Papirus-Dark icons and
-Cantarell. Rounded corners come from stock Breeze — no Klassy, so there is nothing to maintain.
-
-Note the missing `sudo`: the script **refuses to run as root** (a root-owned file in `~/.config` is
-enough to break a Plasma session) and calls `sudo` itself, only for the package phase.
-
-```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/kde-gnomify.sh)"
-```
-
-Its optional switches (`--no-panels`, `--restore`, `--yes`, …) are listed in
-[ADVANCED.md](ADVANCED.md). None of them is needed for the usual run.
-
-Run it **inside the Plasma session you want to restyle**. From a TTY or over SSH the D-Bus calls fail
-while the config writes keep succeeding, which leaves you with a half-applied theme and no error — so
-the script checks that `plasmashell` answers and refuses to start otherwise.
-
-> **The panel phase is destructive.** It deletes every panel you have and builds two new ones, so it
-> asks before doing it. Every config it touches is backed up to
-> `~/.local/state/kde-gnomify/backups/` first, and the restore option puts the newest backup back
-> and restarts plasmashell in one command (see [ADVANCED.md](ADVANCED.md)).
-
-Settings that could not be verified from a script — the Plasma panel API, the Overview shortcut
-format, the Cantarell package name — are written and then **read back**, so anything that did not
-land is reported with the GUI path to fix it by hand, instead of failing quietly.
 
 ---
 

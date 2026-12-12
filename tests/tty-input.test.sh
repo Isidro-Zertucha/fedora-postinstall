@@ -30,10 +30,13 @@ TERM=xterm script -q -c "bash '$TMP/harness.sh'" /dev/null < /dev/null > "$TMP/p
 assert_contains "$TMP/pty.out" 'FD=0 RC=0 TTY=yes'
 
 # A pipe is the `curl ... | bash` case. The keyboard must come from /dev/tty so
-# nothing reads the script source arriving on fd 0.
-printf '' | bash "$TMP/harness.sh" > "$TMP/pipe.out"
-grep -Eq 'FD=[1-9][0-9]* RC=0 TTY=yes' "$TMP/pipe.out" ||
-    fail "pipe input must fall back to a TTY: $(cat "$TMP/pipe.out")"
+# nothing reads the script source arriving on fd 0. This only applies when the
+# process has a controlling terminal to fall back to.
+if ( exec 3<>/dev/tty ) >/dev/null 2>&1; then
+    printf '' | bash "$TMP/harness.sh" > "$TMP/pipe.out"
+    grep -Eq 'FD=[1-9][0-9]* RC=0 TTY=yes' "$TMP/pipe.out" ||
+        fail "pipe input must fall back to a TTY: $(cat "$TMP/pipe.out")"
+fi
 
 # Files and /dev/null are deliberately non-interactive, even if /dev/tty exists.
 printf '' > "$TMP/input"

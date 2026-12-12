@@ -33,6 +33,9 @@ assert_contains "$SCRIPT" 'system-config-printer simple-scan'
 # Both sockets are how discovery and on-demand start actually work.
 assert_contains "$SCRIPT" 'systemctl enable --now cups.socket'
 assert_contains "$SCRIPT" 'systemctl enable --now avahi-daemon.socket'
+# mDNS discovery is useless if the firewall drops it (Fedora blocks mdns by default).
+assert_contains "$SCRIPT" 'firewall-cmd --permanent --add-service=mdns'
+assert_contains "$SCRIPT" 'firewall-cmd --reload'
 # A vendor PPD stack would defeat the point of the section.
 assert_not_contains "$SCRIPT" 'sane-backends-drivers-scanners'
 assert_not_contains "$SCRIPT" 'gutenprint'

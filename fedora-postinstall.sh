@@ -4336,6 +4336,16 @@ section_printing() {
     step "Enable CUPS (socket activation)" systemctl enable --now cups.socket
     step "Enable mDNS discovery (Avahi)" systemctl enable --now avahi-daemon.socket
 
+    # mDNS discovery needs UDP 5353. Without it Avahi can run but the firewall
+    # silently drops multicast, so network printers/scanners never appear in
+    # desktop settings or in 'driverless'. Idempotent; no-op when firewalld is
+    # not active.
+    if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+        step_soft "Allow mDNS in the firewall (printer/scanner discovery)" \
+            firewall-cmd --permanent --add-service=mdns
+        step_soft "Reload firewall for mDNS" firewall-cmd --reload
+    fi
+
     ok "Printers appear in system settings; scanners appear in the scanner app, no driver install needed."
 }
 

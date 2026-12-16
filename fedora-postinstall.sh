@@ -616,24 +616,42 @@ ensure_flatpak() {
 }
 
 # Probe network quality and pick a parallel-download count.
-# Uses a small fetch from Fedora's mirror service; TCP slow-start means small
-# files UNDER-estimate bandwidth, which errs toward fewer streams — the safe
-# direction on bad networks.
+# Downloads a small byte range from a stable Fedora release artifact so the
+# measurement reflects real throughput (not just handshake latency, which makes
+# tiny files look slow on good connections). Falls back to the metalink
+# endpoint if the ranged fetch is unavailable.
 probe_parallel_downloads() {
-    local speed
-    speed=$(curl -sL --max-time 8 -o /dev/null -w '%{speed_download}' \
-        "https://mirrors.fedoraproject.org/metalink?repo=fedora-${FEDORA_VER}&arch=x86_64" \
-        2>/dev/null | cut -d. -f1)
+    local speed size url
+    url="https://dl.fedoraproject.org/pub/fedora/linux/releases/${FEDORA_VER}/Everything/x86_64/os/images/pxeboot/vmlinuz"
 
-    # Anything that is not a plain integer becomes 0. curl can return an empty
-    # figure on a failed transfer, or a locale-formatted one with a comma where
-    # the decimal point was expected — and a non-numeric value here would make
-    # the comparisons below fail and write an EMPTY max_parallel_downloads into
-    # dnf.conf. Zero routes to the "assume the worst" branch, which is correct.
+    # Capture speed and bytes downloaded. A ranged request keeps this bounded
+    # (~1 MiB) while giving TCP enough data to leave slow-start.
+    local metrics
+    metrics=$(curl -sL --max-time 8 --range 0-1048575 -o /dev/null \
+        -w '%{speed_download}\t%{size_download}' "$url" 2>/dev/null || true)
+    speed=$(printf '%s' "$metrics" | awk -F'\t' '{print $1}' | cut -d. -f1)
+    size=$(printf '%s' "$metrics" | awk -F'\t' '{print $2}' | cut -d. -f1)
+
+    # Fallback: metalink endpoint (small response; only used when the ranged
+    # fetch produced no usable sample).
+    if [[ ! "$size" =~ ^[0-9]+$ ]] || [[ "$size" -lt 262144 ]]; then
+        metrics=$(curl -sL --max-time 8 -o /dev/null \
+            -w '%{speed_download}\t%{size_download}' \
+            "https://mirrors.fedoraproject.org/metalink?repo=fedora-${FEDORA_VER}&arch=x86_64" \
+            2>/dev/null || true)
+        speed=$(printf '%s' "$metrics" | awk -F'\t' '{print $1}' | cut -d. -f1)
+        size=$(printf '%s' "$metrics" | awk -F'\t' '{print $2}' | cut -d. -f1)
+    fi
+
     [[ "$speed" =~ ^[0-9]+$ ]] || speed=0
+    [[ "$size"  =~ ^[0-9]+$ ]] || size=0
 
-    if [[ "$speed" -eq 0 ]]; then
-        echo 1   # probe failed/timed out → assume the worst
+    # No usable sample (blocked/offline probe): pick a moderate default instead
+    # of punishing the user with serial downloads. Only force serial when we
+    # actually measured a slow transfer on an adequate sample.
+    # (Only force serial when we actually measured a slow transfer on enough data.)
+    if [[ "$size" -lt 65536 ]]; then
+        echo 4
     elif [[ "$speed" -lt 204800 ]]; then      # < 200 KB/s
         echo 1
     elif [[ "$speed" -lt 1572864 ]]; then     # < 1.5 MB/s
@@ -1099,8 +1117,8 @@ section_base() {
         log "Probing network quality..."
         pdl=$(probe_parallel_downloads)
         case "$pdl" in
-            1)  warn "Slow/unstable network detected → serial downloads (1 at a time)" ;;
-            4)  log  "Moderate network → 4 parallel downloads" ;;
+            1)  warn "Slow network measured → serial downloads (1 at a time)" ;;
+            4)  log  "Moderate/unknown network → 4 parallel downloads (use --parallel N to override)" ;;
             10) log  "Fast network → 10 parallel downloads" ;;
         esac
     fi

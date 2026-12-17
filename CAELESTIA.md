@@ -45,7 +45,7 @@ drop-in) says so explicitly.
 | **Left launcher** | `Meta` opens the launcher on the left edge; it fades/scales in place instead of sliding from the centre |
 | **Bar-sized logo** | The Caelestia mark is sized off the bar thickness, the same visual weight as the workspace and dock glyphs |
 | **Power entry off** | The power button is disabled in the bar but remains available in the Nexus widget library |
-| **Keyboard layout switcher** | The bottom-right status icons show the active layout (`es`/`us`); click it to switch between Spanish and English (US) |
+| **Keyboard layout switcher** | A keyboard glyph aligned with the other bottom-right status icons; click it or press `Win+Space` to switch between Spanish and English (US), Windows-style |
 | **Video wallpapers** | Picking a video from Nexus changes both the palette and the real backdrop |
 | **Orca dock icon** | The dock shows the Orca mark instead of the accessibility icon |
 
@@ -418,12 +418,12 @@ What each bit does:
 - **`id: "power"`** — the entry stays in the list with `enabled: false`. Removing it from the list
   also removes it from the bar, but keeping the disabled entry is what leaves the widget available in
   the **Nexus → Panels** widget library, ready to re-enable without rebuilding the list.
-- **`bar.statusIcons` → `id: "kbLayout"`** — the keyboard layout switcher. The active layout shows
-  as `es`/`us` in the bottom-right status icons; a left click opens the **Keyboard Layouts** popout
-  with Spanish and English (US) to choose from. Without this row the bar gives no way in: the
-  separate `kbLayoutIndicator` entry is only a readout (right click opens *Elements & Modules*), not
-  the switcher. The popout only offers a choice when KDE knows more than one layout
-  (`kxkbrc` `LayoutList=es,us`).
+- **`bar.statusIcons` → `id: "kbLayout"`** — the keyboard layout switcher. A keyboard glyph sits in
+  the bottom-right status icons; a left click opens the **Keyboard Layouts** popout with Spanish and
+  English (US) to choose from, and the active layout is marked there. Without this row the bar gives
+  no way in: the separate `kbLayoutIndicator` entry is only a readout (right click opens
+  *Elements & Modules*), not the switcher. The popout only offers a choice when KDE knows more than
+  one layout (`kxkbrc` `LayoutList=es,us`). The glyph alignment needs the patch below.
 - **`general.logo`** — `"caelestia"` draws the Caelestia mark. A distro icon name (for example
   `"fedora"`) or an absolute path draws that instead; for a custom/distro logo, Nexus → Launcher
   exposes **Logo size (%)** (`customLogoSize`, 50–200). The size patch below applies to the
@@ -453,25 +453,88 @@ grep '^LayoutList=' ~/.config/kxkbrc                                  # LayoutLi
 qdbus6 --literal org.kde.keyboard /Layouts org.kde.KeyboardLayouts.getLayoutsList
 ```
 
-Left-click the `es`/`us` icon on the right of the bottom bar: the popout lists **ES - Spanish** and
-**EN - English (US)**, with the active layout marked at the bottom. `Meta+Alt+K` (KDE's *Switch to
-Next Keyboard Layout*) toggles without the mouse. The separate `kbLayoutIndicator` bar entry is only
+Left-click the keyboard icon on the right of the bottom bar: the popout lists **ES - Spanish** and
+**EN - English (US)**, with the active layout marked at the bottom. `Win+Space` (the rebound KDE
+*Switch to Next Keyboard Layout*) cycles layouts like Windows; `Meta+Alt+K` still works too. The
+separate `kbLayoutIndicator` bar entry is only
 a readout of the current code — its right click opens **Elements & Modules**, not the layout list.
+
+### Patch: keyboard-layout icon alignment
+
+**Problem.** Upstream draws this one status icon as a mono text item (`es`/`us`) while every other
+status icon is a `MaterialIcon` glyph. Text and icon fonts have different line metrics, so the code
+sits lower than its neighbours and takes a narrower slot.
+
+**File.** `~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml`
+
+**Patch.** Replace the `kblayoutComp` `StyledText` with the `keyboard` glyph `BarIconMeta` already
+declares for `kbLayout`, using the same `fontScale` and colour as the other status icons. The click
+still opens the layout popout; the full script is in [§14](#14-patch-scripts-full-source).
+
+```bash
+python3 ~/.local/share/caelestia-patches/apply-kb-layout-icon.py
+systemctl --user restart caelestia-shell.service
+```
+
+Verify the marker landed:
+
+```bash
+grep -n 'Keyboard-layout alignment' \
+  ~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml
+```
+
+Idempotent: a second run prints `already patched`. Re-run it after `caelestia update`, which
+replaces the shell tree.
+
+### Win+Space cycles the keyboard layout
+
+Plasma already has a *Switch to Next Keyboard Layout* action; it is bound to `Meta+Alt+K` by default.
+Rebind it to `Meta+Space` so it behaves like Windows. Caelestia must first release that chord: set
+`"launcher": "Meta"` in `~/.config/caelestia/keybinds.json` (its default is `Meta+Space; Meta`) and
+let the shell hot-reload.
+
+```bash
+# Live grab: Qt key 268435488 = Meta+Space (268435504 is Meta+0, workspace 10).
+gdbus call --session \
+  --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+  --method org.kde.KGlobalAccel.setForeignShortcut \
+  "['KDE Keyboard Layout Switcher', 'Switch to Next Keyboard Layout', 'default', 'Default Context']" \
+  "[int32 268435488]"
+
+# Persist it for the next login.
+kwriteconfig6 --file kglobalshortcutsrc \
+  --group 'KDE Keyboard Layout Switcher' \
+  --key 'Switch to Next Keyboard Layout' \
+  'Meta+Space,Meta+Alt+K,Switch to Next Keyboard Layout' --notify
+```
+
+`Meta+Alt+K` keeps working too. Check that only the layout action owns `Meta+Space` and that the
+launcher still owns `Meta`:
+
+```bash
+gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+  --method org.kde.KGlobalAccel.getGlobalShortcutsByKey "int32 268435488"
+grep -n 'caelestia-shortcut-launcher' ~/.config/kglobalshortcutsrc
+```
 
 ### Custom keybinds (`keybinds.json`)
 
 `~/.config/caelestia/keybinds.json` overrides the shell shortcuts and hot-reloads with the rest of
-the config. The only deliberate change in this setup is the screenshot key: it uses **Print Screen**
-alone (instead of the default key combination), while keeping the Caelestia screenshot overlay.
+the config. Two values are deliberate here: the launcher is `Meta` alone (so `Meta+Space` can switch
+keyboard layouts), and the screenshot key uses **Print Screen** alone instead of the default
+combination, while keeping the Caelestia screenshot overlay.
 
 ```json
 {
+  "launcher": "Meta",
   "screenshot": "Meta+Shift+S; Print"
 }
 ```
 
-The file also carries the rest of the personal shortcut map (launcher, clipboard, overview, session,
-workspace switching, etc.). Edit it through **Nexus → Shortcuts** or by hand; keep it valid JSON.
+The launcher is deliberately `Meta` alone: `Meta+Space` belongs to Plasma's keyboard-layout switcher
+(Windows-style cycling), so Caelestia must not grab it. `Meta+0` still goes to workspace 10. The file
+also carries the rest of the personal shortcut map (clipboard, overview, session, workspace switching,
+etc.). Edit it through **Nexus → Shortcuts** or by hand; keep it valid JSON.
 
 ### Apply the values from a script
 
@@ -727,10 +790,11 @@ checkout, redeploys the shell tree and `src/bin`, and replaces the generated fil
 in `shell.json` survive; the local patches do **not**. After every update:
 
 ```bash
-# 1. Re-apply the three patches.
+# 1. Re-apply the four patches.
 python3 ~/.local/share/caelestia-patches/apply-launcher-left.py
 python3 ~/.local/share/caelestia-patches/apply-logo-size.py
 python3 ~/.local/share/caelestia-patches/apply-cli-apply-path.py
+python3 ~/.local/share/caelestia-patches/apply-kb-layout-icon.py
 
 # 2. Re-check shell.json (a migration may have added keys).
 python3 -m json.tool ~/.config/caelestia/shell.json >/dev/null && echo 'shell.json is valid'
@@ -763,11 +827,14 @@ command -v matugen                  # ~/.local/bin/matugen
 # Shell patches
 grep -n 'restingCenterOffset' ~/.config/quickshell/caelestia/modules/launcher/Wrapper.qml
 grep -n 'Caelestia-mark size'  ~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml
+grep -n 'Keyboard-layout alignment' ~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml
 grep -n 'An apply path'        ~/.local/bin/caelestia-color
 
 # Keyboard layout switcher
 python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/caelestia/shell.json").read_text()); print([i for i in c["bar"]["statusIcons"] if i["id"] == "kbLayout"])'  # enabled: True
 grep '^LayoutList=' ~/.config/kxkbrc                       # LayoutList=es,us
+grep 'Switch to Next Keyboard Layout' ~/.config/kglobalshortcutsrc  # Meta+Space,...
+python3 -c 'import json,pathlib; print(json.loads((pathlib.Path.home()/".config/caelestia/keybinds.json").read_text())["launcher"])'  # Meta
 
 # Wallpaper and palette
 skwd-helm current                   # path to the current image/video
@@ -791,7 +858,8 @@ Visual checks:
 - `Meta` opens the launcher on the **left** and it fades/scales in place.
 - The bar logo has the same visual weight as the workspace pills and dock glyphs.
 - The power button is absent from the bar; it is still listed in Nexus → Panels.
-- The bottom-right status icons show `es`/`us`; clicking opens the list with Spanish and English (US).
+- The keyboard glyph sits level with the other bottom-right status icons; clicking opens the list with Spanish and English (US).
+- `Win+Space` cycles ES/EN, `Meta` still opens the launcher on the left, and `Meta+0` still goes to workspace 10.
 - A video picked from Nexus changes both the backdrop and the palette.
 - A maximised Dolphin is square at the screen corners and keeps its title bar; a full-screen window is square too.
 - `Print Screen` opens the Caelestia screenshot overlay (per `~/.config/caelestia/keybinds.json`).
@@ -847,7 +915,7 @@ caelestia update main
 
 These are the files installed under `~/.local/share/caelestia-patches/`. Keep them outside the
 checkout: `caelestia update` stashes and redeploys the checkout, but never touches this directory.
-Re-run all three after every update.
+Re-run all four after every update.
 
 ### `apply-launcher-left.py`
 
@@ -1073,4 +1141,71 @@ for path in TARGETS:
     path.write_text(text.replace(OLD, NEW), encoding="utf-8")
     path.chmod(0o755)
     print(f"patched: {path}")
+```
+
+### `apply-kb-layout-icon.py`
+
+```python
+#!/usr/bin/env python3
+"""Align the keyboard-layout status icon with the rest of the Caelestia bar.
+
+StatusIcon.qml draws every status icon as a MaterialIcon glyph except kbLayout,
+which uses a mono StyledText with the active layout code. Text and icon fonts
+have different line metrics, so that item sits lower in the bar and takes a
+narrower slot than the icons around it.
+
+This patch draws the keyboard glyph BarIconMeta already advertises for
+kbLayout, at the same fontScale and colour as the other status icons. A left
+click still opens the Keyboard Layouts popout with ES and EN to choose from;
+the active layout is shown there and in the change toast.
+
+Idempotent: re-run after `caelestia update`, which replaces the shell tree.
+"""
+from pathlib import Path
+import sys
+
+path = Path.home() / ".config/quickshell/caelestia/modules/bar/components/StatusIcon.qml"
+marker = "// Keyboard-layout alignment:"
+
+old = (
+    "    Component {\n"
+    "        id: kblayoutComp\n"
+    "\n"
+    "        StyledText {\n"
+    "            animate: true\n"
+    "            text: Kwin.kbLayout\n"
+    "            color: root.colour\n"
+    "            font: Tokens.font.mono.builders.medium.scale(root.iconScale).build()\n"
+    "        }\n"
+    "    }\n"
+)
+new = (
+    "    Component {\n"
+    "        id: kblayoutComp\n"
+    "\n"
+    "        // Keyboard-layout alignment: draw the same glyph the other status\n"
+    "        // icons use, so the baseline and slot match instead of floating a\n"
+    "        // mono text item between MaterialIcon glyphs. The click still opens\n"
+    "        // the Keyboard Layouts popout where ES and EN can be chosen.\n"
+    "        MaterialIcon {\n"
+    "            animate: true\n"
+    "            text: BarIconMeta.iconOf(root.iconId)\n"
+    "            fontScale: root.iconScale\n"
+    "            color: root.colour\n"
+    "        }\n"
+    "    }\n"
+)
+
+if not path.exists():
+    sys.exit(f"not found: {path}")
+
+text = path.read_text()
+if marker in text:
+    print("already patched")
+    sys.exit(0)
+if old not in text:
+    sys.exit("could not find the kblayoutComp StyledText block")
+
+path.write_text(text.replace(old, new, 1))
+print("patched", path)
 ```

@@ -45,6 +45,7 @@ drop-in) says so explicitly.
 | **Left launcher** | `Meta` opens the launcher on the left edge; it fades/scales in place instead of sliding from the centre |
 | **Bar-sized logo** | The Caelestia mark is sized off the bar thickness, the same visual weight as the workspace and dock glyphs |
 | **Power entry off** | The power button is disabled in the bar but remains available in the Nexus widget library |
+| **Keyboard layout switcher** | The bottom-right status icons show the active layout (`es`/`us`); click it to switch between Spanish and English (US) |
 | **Video wallpapers** | Picking a video from Nexus changes both the palette and the real backdrop |
 | **Orca dock icon** | The dock shows the Orca mark instead of the accessibility icon |
 
@@ -377,6 +378,16 @@ The relevant keys are:
       { "enabled": true,  "id": "statusIcons",     "zone": "right"  },
       { "enabled": false, "id": "power",           "zone": "right"  }
     ],
+    "statusIcons": [
+      { "enabled": true, "id": "lockStatus" },
+      { "enabled": true, "id": "privacy" },
+      { "enabled": true, "id": "kbLayout" },
+      { "enabled": true, "id": "network" },
+      { "enabled": true, "id": "audio" },
+      { "enabled": true, "id": "battery" },
+      { "enabled": true, "id": "nightlight" },
+      { "enabled": true, "id": "notifications" }
+    ],
     "islands": false,
     "popouts": { "greeter": false },
     "position": "bottom",
@@ -407,6 +418,12 @@ What each bit does:
 - **`id: "power"`** — the entry stays in the list with `enabled: false`. Removing it from the list
   also removes it from the bar, but keeping the disabled entry is what leaves the widget available in
   the **Nexus → Panels** widget library, ready to re-enable without rebuilding the list.
+- **`bar.statusIcons` → `id: "kbLayout"`** — the keyboard layout switcher. The active layout shows
+  as `es`/`us` in the bottom-right status icons; a left click opens the **Keyboard Layouts** popout
+  with Spanish and English (US) to choose from. Without this row the bar gives no way in: the
+  separate `kbLayoutIndicator` entry is only a readout (right click opens *Elements & Modules*), not
+  the switcher. The popout only offers a choice when KDE knows more than one layout
+  (`kxkbrc` `LayoutList=es,us`).
 - **`general.logo`** — `"caelestia"` draws the Caelestia mark. A distro icon name (for example
   `"fedora"`) or an absolute path draws that instead; for a custom/distro logo, Nexus → Launcher
   exposes **Logo size (%)** (`customLogoSize`, 50–200). The size patch below applies to the
@@ -422,6 +439,24 @@ What each bit does:
 - **`sidebar.pinned: false`** — the notification sidebar opens on demand.
 - **`launcher.showOnHover: false`** — `Meta`/click opens the launcher; it does not pop out from the
   screen edge on hover.
+
+### Keyboard layout switcher (ES / EN)
+
+If there is no way to move between Spanish and English in the bottom bar, check both halves:
+
+```bash
+# 1. The switcher row must be enabled (shell.json hot-reloads on save).
+python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/caelestia/shell.json").read_text()); print([i for i in c["bar"]["statusIcons"] if i["id"] == "kbLayout"])'
+
+# 2. KDE must know both layouts; with only one, the popout has nothing to switch to.
+grep '^LayoutList=' ~/.config/kxkbrc                                  # LayoutList=es,us
+qdbus6 --literal org.kde.keyboard /Layouts org.kde.KeyboardLayouts.getLayoutsList
+```
+
+Left-click the `es`/`us` icon on the right of the bottom bar: the popout lists **ES - Spanish** and
+**EN - English (US)**, with the active layout marked at the bottom. `Meta+Alt+K` (KDE's *Switch to
+Next Keyboard Layout*) toggles without the mouse. The separate `kbLayoutIndicator` bar entry is only
+a readout of the current code — its right click opens **Elements & Modules**, not the layout list.
 
 ### Custom keybinds (`keybinds.json`)
 
@@ -466,6 +501,14 @@ bar.setdefault("popouts", {})["greeter"] = False
 for entry in bar.setdefault("entries", []):
     if entry.get("id") == "power":
         entry["enabled"] = False
+
+icons = bar.setdefault("statusIcons", [])
+for icon in icons:
+    if icon.get("id") == "kbLayout":
+        icon["enabled"] = True
+        break
+else:
+    icons.append({"id": "kbLayout", "enabled": True})
 
 cfg.setdefault("border", {})["rounding"] = 0
 cfg.setdefault("border", {})["thickness"] = 0
@@ -722,6 +765,10 @@ grep -n 'restingCenterOffset' ~/.config/quickshell/caelestia/modules/launcher/Wr
 grep -n 'Caelestia-mark size'  ~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml
 grep -n 'An apply path'        ~/.local/bin/caelestia-color
 
+# Keyboard layout switcher
+python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/caelestia/shell.json").read_text()); print([i for i in c["bar"]["statusIcons"] if i["id"] == "kbLayout"])'  # enabled: True
+grep '^LayoutList=' ~/.config/kxkbrc                       # LayoutList=es,us
+
 # Wallpaper and palette
 skwd-helm current                   # path to the current image/video
 caelestia scheme get | head -c 200; echo
@@ -744,6 +791,7 @@ Visual checks:
 - `Meta` opens the launcher on the **left** and it fades/scales in place.
 - The bar logo has the same visual weight as the workspace pills and dock glyphs.
 - The power button is absent from the bar; it is still listed in Nexus → Panels.
+- The bottom-right status icons show `es`/`us`; clicking opens the list with Spanish and English (US).
 - A video picked from Nexus changes both the backdrop and the palette.
 - A maximised Dolphin is square at the screen corners and keeps its title bar; a full-screen window is square too.
 - `Print Screen` opens the Caelestia screenshot overlay (per `~/.config/caelestia/keybinds.json`).

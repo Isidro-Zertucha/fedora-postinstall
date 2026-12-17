@@ -59,7 +59,7 @@
 #   faugus      Faugus Launcher — minimal UMU/Proton launcher (native COPR)
 #   streaming   OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming
 #   creative    GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
-#   communication Discord (official RPM), Telegram, ZapZap (WhatsApp)
+#   communication Discord (official RPM), Telegram, ZapFast (WhatsApp)
 #   reading       Foliate PDF/e-book reader + free offline voice — native dnf
 #   browser       Brave — Flathub (Brave's own build; their vendor RPM repo
 #                 would risk the next dnf system-upgrade)
@@ -697,7 +697,7 @@ declare -A SECTION_DESC=(
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
     [gametweaks]="scx_lavd game-mode toggle, split-lock off"
     [creative]="GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io"
-    [communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"
+    [communication]="Discord (official RPM), Telegram, ZapFast (WhatsApp)"
     [reading]="Foliate PDF/e-book reader + NewsFlash RSS + natural voice (native)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
     [filesharing]="LocalSend (LAN transfer), FreeFileSync + RealTimeSync, Syncthing"
@@ -4539,6 +4539,52 @@ section_creative() {
         flatpak install -y --noninteractive flathub com.jgraph.drawio.desktop
 }
 
+# Plenty's signed RPM repo hosts ZapFast (one package, repo metadata
+# gpg-signed). The key fingerprint is checked before rpm --import, like Proton's.
+ensure_plenty_repo() {
+    local expected="B0B95BF2B3E883399AD408210F7B5D50F63E25E8"
+    local actual="" tmp="" key_file="/etc/pki/rpm-gpg/RPM-GPG-KEY-plenty"
+    local repo_file="/etc/yum.repos.d/plenty.repo"
+    local key_url="https://pkgs.plenty.is/rpm/plenty.asc"
+    local repo_url="https://pkgs.plenty.is/rpm/plenty.repo"
+
+    if [[ -f "$repo_file" ]] && rpm -q gpg-pubkey-f63e25e8 >/dev/null 2>&1; then
+        return 0
+    fi
+
+    command -v gpg >/dev/null 2>&1 || dnf -y install gnupg2
+
+    tmp=$(mktemp -d) || return 1
+    if ! curl -fsSL "$key_url" -o "$tmp/plenty.asc"; then
+        err "Could not download the Plenty signing key from $key_url"
+        rm -rf "$tmp"
+        return 1
+    fi
+    actual=$(gpg --show-keys --with-colons "$tmp/plenty.asc" |
+        awk -F: '$1 == "fpr" { print $10; exit }' | tr -d '[:space:]')
+    if [[ "$actual" != "$expected" ]]; then
+        err "Plenty signing key fingerprint mismatch: expected $expected, got ${actual:-none}"
+        warn "No key was imported and no repo was written."
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    install -d -m 0755 /etc/pki/rpm-gpg
+    install -m 0644 "$tmp/plenty.asc" "$key_file"
+    rpm --import "$key_file"
+
+    curl -fsSL "$repo_url" -o "$tmp/plenty.repo" || {
+        err "Could not download the Plenty repo config from $repo_url"
+        rm -rf "$tmp"
+        return 1
+    }
+    grep -q '^repo_gpgcheck *= *1' "$tmp/plenty.repo" ||
+        { err "Plenty repo config does not enforce repo_gpgcheck=1; refusing to install it."; rm -rf "$tmp"; return 1; }
+    sed -i "s|^gpgkey *=.*|gpgkey=file://$key_file|" "$tmp/plenty.repo"
+    install -m 0644 "$tmp/plenty.repo" "$repo_file"
+    rm -rf "$tmp"
+}
+
 section_communication() {
     header "COMMUNICATION — Discord (official RPM), Telegram & WhatsApp"
 
@@ -4559,13 +4605,13 @@ section_communication() {
     step "Telegram" \
         flatpak install -y --noninteractive flathub org.telegram.desktop
 
-    # WhatsApp publishes no Linux client and no API a native one could use, so
-    # every option here wraps WhatsApp Web. ZapZap is the wrapper worth having:
-    # a real window with tray icon, native notifications, spellcheck and
-    # multi-account. Flathub is upstream's own channel — there is no Fedora
-    # package, and the alternatives are unofficial Electron rebuilds.
-    step "ZapZap (WhatsApp desktop client)" \
-        flatpak install -y --noninteractive flathub com.rtosta.zapzap
+    # WhatsApp publishes no Linux client and no API a native one could use.
+    # ZapFast (Rust + egui, no browser engine) is the best native option: it
+    # links as a companion device, uses ~200 MB idle RAM, and has a signed
+    # Fedora repo so it updates with the system. ZapZap was the old Web-wrapper
+    # fallback; we keep the section name but install the native client instead.
+    step "Plenty repo (signed, for ZapFast)" ensure_plenty_repo
+    step "ZapFast (native WhatsApp client)" dnf -y install zapfast
 }
 
 section_limusic() {

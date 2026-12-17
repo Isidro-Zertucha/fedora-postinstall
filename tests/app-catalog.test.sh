@@ -287,11 +287,15 @@ fi
 
 # Communication uses the official Discord RPM bootstrapper; Vesktop is gone.
 assert_contains "$SCRIPT" 'https://discord.com/api/download?platform=linux&format=rpm'
-assert_contains "$SCRIPT" '[communication]="Discord (official RPM), Telegram, ZapZap (WhatsApp)"'
+assert_contains "$SCRIPT" '[communication]="Discord (official RPM), Telegram, ZapFast (WhatsApp)"'
 assert_contains "$README" '| `communication` | **Discord**'
 assert_contains "$README" 'Discord updates itself'
-if grep -Eqi 'vesktop|vencord' "$SCRIPT" "$README"; then
-    fail 'Vesktop must be fully removed from the installer and README'
+assert_contains "$SCRIPT" 'ensure_plenty_repo() {'
+assert_contains "$SCRIPT" 'https://pkgs.plenty.is/rpm/plenty.asc'
+assert_contains "$SCRIPT" 'B0B95BF2B3E883399AD408210F7B5D50F63E25E8'
+assert_contains "$SCRIPT" 'dnf -y install zapfast'
+if grep -Eqi 'vesktop|vencord|com\.rtosta\.zapzap' "$SCRIPT" "$README"; then
+    fail 'Vesktop/ZapZap must be fully removed from the installer and README'
 fi
 
 # The help table must not have a blank row for upscayl.

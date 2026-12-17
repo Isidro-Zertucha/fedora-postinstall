@@ -106,7 +106,7 @@ order; the headings below only make the choices easier to scan.
 | `heroic`     | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. Overlaps `lutris`: Heroic is store-first, Lutris is the full platform |
 | `aurora`     | **Aurora**, a Steam-style game launcher, installed from the latest GitHub release with SHA-256 verification from the release API. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or `gaming`. You accept the risk of whatever the latest beta tag ships |
 | `heronite`   | **Heronite**, a multi-store game library and launcher, installed from the latest Fedora RPM on GitHub Releases and verified against that release's `SHA256SUMS`. Opt-in only, not part of `gaming` |
-| `fastclient` | **FastClient**, a Minecraft launcher installed from the official Linux RPM at `https://files.fastclient.net/`. Upstream publishes no checksum, so this is the one install in the catalog that cannot be digest-verified |
+| `fastclient` | **FastClient**, a Minecraft launcher installed as `~/.local/opt/FastClient/FastClient.AppImage` from the official latest release at `https://files.fastclient.net/`. Its RPM build is a system package whose Tauri updater refuses to replace itself, so the user-owned AppImage is the self-updating channel. Upstream publishes a minisign signature but no SHA-256 digest; the launcher verifies the signed update feed itself |
 | `fullsteam`  | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
 | `nexus`      | **Nexus Launcher**, an unofficial Xodus-based client for **Microsoft Store / Xbox (PC Game Pass)** games. Latest GitHub release AppImage with SHA-256 verification, installed under `~/.local` so its in-app updater can replace it; the desktop entry and icon come from the verified AppImage. On first run it downloads the Nexus backend and its Wine-based runtime. Opt-in only, not part of `gaming`; a valid Microsoft Store purchase or PC Game Pass subscription is required |
 | `anvildroid` | **AnvilDroid** + Waydroid for Android games, including **COD Mobile**. Opt-in only: the installer adds Waydroid from Fedora's repos, enables its container service and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification. AMD + Mesa is the default; NVIDIA requires answering `s` to an interactive prompt. See [AnvilDroid / COD Mobile](#anvildroid--cod-mobile-optional-anvildroid-section) for the manual validation gates, GUI steps and account-risk warning |
@@ -646,8 +646,9 @@ managed `update-all` helper on existing installations.
 
 Discord is deliberately different: its official RPM is a small bootstrapper, and
 **Discord updates itself** from the user session, so `update-all` does not need a
-special Discord step. `limusic` and `morrow` are installed as self-updating
-AppImages in the user's app folder, and Open Video Downloader updates itself too.
+special Discord step. `limusic`, `morrow` and `fastclient` are installed as
+self-updating AppImages in the user's app folder, and Open Video Downloader
+updates itself too.
 limusic also publishes an RPM, but that package does not update itself and only
 a community COPR provides a repository, so the AppImage is the better-maintained
 channel; Morrow publishes no RPM or Flatpak for Linux.

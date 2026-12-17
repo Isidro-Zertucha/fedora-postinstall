@@ -72,7 +72,8 @@
 #   aurora      Aurora game launcher — BETA, latest release Fedora RPM.
 #               Release candidate, NOT for daily use. Opt-in only.
 #   mousam      Mousam weather desktop widget — verified Flathub
-#   fastclient  FastClient Minecraft launcher — official Linux RPM (no upstream digest)
+#   fastclient  FastClient Minecraft launcher — self-updating official AppImage
+#               (no upstream digest; the RPM build refuses to self-update)
 #   fullsteam   Full Steam Ahead — import games into Steam (verified Flathub)
 #   limusic     limusic audio player — self-updating latest-release AppImage.
 #   nexus       Nexus Launcher — Microsoft Store / Xbox games, latest AppImage
@@ -297,6 +298,27 @@ install_latest_github_appimage_user() (
     curl -fsSL "$url" -o "$app"
     printf '%s  %s\n' "$sha" "$app" | sha256sum -c -
     install -D -o "$REAL_USER" -g "$group" -m 0755 "$app" "$target"
+)
+
+# FastClient's release server has no SHA-256 digest, only a minisign signature
+# in its update feed (which the launcher itself checks). Install the official
+# latest AppImage into a user-owned folder: the RPM build sets the Tauri bundle
+# type to "rpm" and its updater refuses to replace a system package, whereas
+# the AppImage writes "<name>.new" beside itself and renames it over the
+# running copy. This is also the path FastClient's own migration uses.
+install_fastclient_appimage_user() (
+    set -euo pipefail
+    local target="$1" url tmp app group dir
+
+    url="https://files.fastclient.net/releases/latest/linux-x86_64/FastClient.AppImage"
+    group=$(id -gn "$REAL_USER")
+    dir=$(dirname "$target")
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir"
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    app="$tmp/FastClient.AppImage"
+    curl -fsSL "$url" -o "$app"
+    install -o "$REAL_USER" -g "$group" -m 0755 "$app" "$target"
 )
 
 # Latest GitHub release tarball into a directory owned by the desktop user.
@@ -707,7 +729,7 @@ declare -A SECTION_DESC=(
     [aurora]="Aurora game launcher — BETA (latest release), not for daily use"
     [mousam]="Mousam — weather desktop widget (Flathub)"
     [gsconnect]="GSConnect — KDE Connect for GNOME, phone integration (Fedora package)"
-    [fastclient]="FastClient — Minecraft launcher (official Linux RPM)"
+    [fastclient]="FastClient — Minecraft launcher (self-updating AppImage)"
     [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (self-updating AppImage)"
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [limusic]="limusic — music player (latest self-updating AppImage)"
@@ -5288,19 +5310,66 @@ section_protonvpn() {
 }
 
 section_fastclient() {
-    header "FASTCLIENT — Minecraft launcher (official Linux RPM)"
+    header "FASTCLIENT — Minecraft launcher (self-updating AppImage)"
 
-    # FastClient upstream publishes no checksum for this RPM, so there is no
-    # digest to pin. Say that out loud instead of pretending it is verified.
-    warn "FastClient upstream publishes no checksum for the RPM; install only from https://fastclient.net/."
-    step "FastClient (official Linux RPM, latest)" bash -c '
-        url="https://files.fastclient.net/releases/latest/linux-x86_64/FastClient.rpm"
-        tmp=$(mktemp -d) || exit
-        trap '\''rm -rf "$tmp"'\'' EXIT
-        rpm="$tmp/FastClient.rpm"
-        curl -fsSL "$url" -o "$rpm" || exit
-        dnf -y install "$rpm"
-    '
+    # FastClient's Tauri updater checks the bundle type baked into the binary.
+    # The RPM build is a system package under /usr, so the updater refuses to
+    # replace it and offers a migration to an AppImage instead. Install that
+    # AppImage directly into the same ~/.local/opt/FastClient path the migration
+    # uses: the updater writes FastClient.AppImage.new beside the running copy
+    # and renames it over the original, which only works when both the file and
+    # its directory belong to the desktop user.
+    warn "FastClient publishes no SHA-256 digest for its AppImage; the launcher verifies the signed update feed itself."
+
+    if rpm -q fast-client >/dev/null 2>&1; then
+        step "Remove FastClient system RPM (cannot self-update)" dnf -y remove fast-client
+    fi
+
+    # This is a type-2 AppImage, so FUSE 2 is needed on Fedora 43+. The other
+    # packages are the same native GTK/WebKit runtime the former RPM required.
+    step "FastClient prerequisites (AppImage + Tauri runtime)" \
+        dnf -y install fuse fuse-libs webkit2gtk4.1 gtk3 \
+        libayatana-appindicator-gtk3 desktop-file-utils
+
+    local target group tmp desktop icon
+    target="$REAL_HOME/.local/opt/FastClient/FastClient.AppImage"
+    group=$(id -gn "$REAL_USER")
+    step "FastClient directories" install -d -o "$REAL_USER" -g "$group" -m 0755 \
+        "$REAL_HOME/.local/opt/FastClient" "$REAL_HOME/.local/bin" \
+        "$REAL_HOME/.local/share/applications" \
+        "$REAL_HOME/.local/share/icons/hicolor/128x128/apps"
+
+    step "FastClient (latest self-updating AppImage)" \
+        install_fastclient_appimage_user "$target"
+    step "FastClient command link" ln -sfn "$target" \
+        "$REAL_HOME/.local/bin/fastclient"
+
+    # Take the launcher and icon from the installed AppImage rather than
+    # pointing at its internal AppRun, which would survive an in-place update.
+    tmp=$(mktemp -d)
+    if step "FastClient desktop assets (from the installed AppImage)" \
+        bash -c 'cd "$1" && "$2" --appimage-extract >/dev/null 2>&1' bash "$tmp" "$target"; then
+        desktop=$(find "$tmp/squashfs-root" -maxdepth 4 -name '*.desktop' 2>/dev/null | head -n1)
+        icon=$(find "$tmp/squashfs-root/usr/share/icons" -type f -path '*/apps/*' -iname '*.png' 2>/dev/null | head -n1)
+        if [[ -n "$desktop" ]]; then
+            awk -v exe="$target %U" \
+                '$0 ~ /^Exec=/ { print "Exec=" exe; next } { print }' \
+                "$desktop" > "$tmp/FastClient.desktop"
+            step "FastClient desktop entry" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                "$tmp/FastClient.desktop" "$REAL_HOME/.local/share/applications/FastClient.desktop"
+        else
+            warn "FastClient AppImage did not expose a desktop entry; launch it from $REAL_HOME/.local/bin/fastclient."
+        fi
+        if [[ -n "$icon" ]]; then
+            step "FastClient icon" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                "$icon" "$REAL_HOME/.local/share/icons/hicolor/128x128/apps/FastClient.png"
+        fi
+    else
+        warn "FastClient AppImage did not expose its desktop assets; launch it from $REAL_HOME/.local/bin/fastclient."
+    fi
+    rm -rf "$tmp"
+
+    ok "FastClient updates itself from its AppImage; update-all does not refresh it."
 }
 
 section_morrow() {

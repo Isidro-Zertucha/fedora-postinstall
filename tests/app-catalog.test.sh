@@ -199,10 +199,14 @@ assert_not_contains "$README" '| `music`'
 assert_contains "$SCRIPT" '[limusic]="limusic — music player (latest self-updating AppImage)"'
 assert_contains "$README" '| `limusic`'
 
-# FastClient: official Linux RPM; upstream publishes no digest.
+# FastClient: the RPM build cannot self-update, so install the user-owned
+# AppImage from the official latest-release path instead.
 assert_contains "$SCRIPT" 'section_fastclient() {'
-assert_contains "$SCRIPT" 'linux-x86_64/FastClient.rpm'
-assert_contains "$SCRIPT" 'upstream publishes no checksum'
+assert_contains "$SCRIPT" 'install_fastclient_appimage_user "$target"'
+assert_contains "$SCRIPT" 'https://files.fastclient.net/releases/latest/linux-x86_64/FastClient.AppImage'
+assert_contains "$SCRIPT" 'dnf -y remove fast-client'
+assert_contains "$SCRIPT" 'updates itself from its AppImage'
+assert_not_contains "$SCRIPT" 'linux-x86_64/FastClient.rpm'
 assert_contains "$README" 'FastClient'
 
 # Full Steam Ahead: verified Flathub launcher, opt-in Gaming section.

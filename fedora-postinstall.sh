@@ -5349,7 +5349,7 @@ section_fastclient() {
     warn "FastClient publishes no SHA-256 digest for its AppImage; the launcher verifies the signed update feed itself."
 
     if rpm -q fast-client >/dev/null 2>&1; then
-        step "Remove FastClient system RPM (cannot self-update)" dnf -y remove fast-client
+        warn "FastClient RPM (fast-client) is installed and cannot self-update. Remove it to avoid duplicates: dnf remove fast-client"
     fi
 
     # This is a type-2 AppImage, so FUSE 2 is needed on Fedora 43+. The other

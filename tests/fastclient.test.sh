@@ -11,12 +11,15 @@ assert_contains() {
 
 # The RPM build cannot self-update: the updater refuses to replace a system
 # package. The section must use the official AppImage in the user's own folder
-# and must get rid of an RPM installed by older versions of this script.
+# and warn if the old RPM is present, but must not remove it automatically.
 section=$(awk '/^section_fastclient\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
 grep -Fq 'install_fastclient_appimage_user "$target"' <<<"$section" ||
     fail 'the FastClient section must install the AppImage with the user-owned helper'
-grep -Fq 'dnf -y remove fast-client' <<<"$section" ||
-    fail 'the FastClient section must remove an old system RPM'
+grep -Fq 'cannot self-update. Remove it to avoid duplicates: dnf remove fast-client' <<<"$section" ||
+    fail 'the FastClient section must warn about the old system RPM'
+if grep -Fq 'dnf -y remove fast-client' <<<"$section"; then
+    fail 'the FastClient section must not remove the RPM automatically'
+fi
 if grep -Fq 'FastClient.rpm' <<<"$section"; then
     fail 'the FastClient section must not install the non-self-updating RPM'
 fi
@@ -73,7 +76,9 @@ STUBS
 bash "$tmp/harness.sh" >/dev/null 2>&1 || fail 'section_fastclient failed'
 
 assert_contains "$ACTION_LOG" 'APPIMAGE '
-assert_contains "$ACTION_LOG" 'DNF -y remove fast-client'
+if grep -Fq 'DNF -y remove fast-client' "$ACTION_LOG"; then
+    fail 'the section must not remove the RPM automatically'
+fi
 if grep -Fq 'ERR ' "$ACTION_LOG"; then
     fail "FastClient desktop integration failed: $(cat "$ACTION_LOG")"
 fi

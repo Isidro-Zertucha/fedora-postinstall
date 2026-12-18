@@ -200,11 +200,13 @@ assert_contains "$SCRIPT" '[limusic]="limusic — music player (latest self-upda
 assert_contains "$README" '| `limusic`'
 
 # FastClient: the RPM build cannot self-update, so install the user-owned
-# AppImage from the official latest-release path instead.
+# AppImage from the official latest-release path instead. Warn about an old
+# RPM, but do not remove it automatically.
 assert_contains "$SCRIPT" 'section_fastclient() {'
 assert_contains "$SCRIPT" 'install_fastclient_appimage_user "$target"'
 assert_contains "$SCRIPT" 'https://files.fastclient.net/releases/latest/linux-x86_64/FastClient.AppImage'
-assert_contains "$SCRIPT" 'dnf -y remove fast-client'
+assert_contains "$SCRIPT" 'cannot self-update. Remove it to avoid duplicates: dnf remove fast-client'
+assert_not_contains "$SCRIPT" 'dnf -y remove fast-client'
 assert_contains "$SCRIPT" 'updates itself from its AppImage'
 assert_not_contains "$SCRIPT" 'linux-x86_64/FastClient.rpm'
 assert_contains "$README" 'FastClient'

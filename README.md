@@ -681,9 +681,9 @@ every update.
 
 The `appearance` section above covers the KDE half (icons, Darkly, window buttons, Dolphin).
 [CAELESTIA.md](CAELESTIA.md) documents the other half end to end: the installer, Matugen 4.2.0, the
-shell config (`shell.json`), the launcher-left and logo-size patches, turning off the power bar
-entry, the video-wallpaper fix, the Orca dock icon, and the restart/update workflow after
-`caelestia update`.
+shell config (`shell.json`), the launcher-left, logo-size, keyboard-icon and brightness-button
+patches, the hover-free OSD setup, turning off the power bar entry, the video-wallpaper fix, the
+Orca dock icon, and the restart/update workflow after `caelestia update`.
 
 ---
 

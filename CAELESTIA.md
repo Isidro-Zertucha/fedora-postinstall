@@ -24,12 +24,13 @@ drop-in) says so explicitly.
 6. [Shell configuration (`shell.json`)](#6-shell-configuration-shelljson)
 7. [Patch: launcher on the left](#7-patch-launcher-on-the-left)
 8. [Patch: logo sized like the bar](#8-patch-logo-sized-like-the-bar)
-9. [Fix: video wallpapers that change the palette but not the backdrop](#9-fix-video-wallpapers-that-change-the-palette-but-not-the-backdrop)
-10. [Orca dock icon](#10-orca-dock-icon)
-11. [Restart and update workflow](#11-restart-and-update-workflow)
-12. [Verification checklist](#12-verification-checklist)
-13. [Revert / uninstall](#13-revert--uninstall)
-14. [Patch scripts (full source)](#14-patch-scripts-full-source)
+9. [Patch: brightness button in the bar](#9-patch-brightness-button-in-the-bar)
+10. [Fix: video wallpapers that change the palette but not the backdrop](#10-fix-video-wallpapers-that-change-the-palette-but-not-the-backdrop)
+11. [Orca dock icon](#11-orca-dock-icon)
+12. [Restart and update workflow](#12-restart-and-update-workflow)
+13. [Verification checklist](#13-verification-checklist)
+14. [Revert / uninstall](#14-revert--uninstall)
+15. [Patch scripts (full source)](#15-patch-scripts-full-source)
 
 ---
 
@@ -46,6 +47,8 @@ drop-in) says so explicitly.
 | **Bar-sized logo** | The Caelestia mark is sized off the bar thickness, the same visual weight as the workspace and dock glyphs |
 | **Power entry off** | The power button is disabled in the bar but remains available in the Nexus widget library |
 | **Keyboard layout switcher** | A keyboard glyph aligned with the other bottom-right status icons; click it or press `Win+Space` to switch between Spanish and English (US), Windows-style |
+| **Brightness control** | A sun status icon next to the speaker opens a per-display brightness popout; `Fn+Up`/`Fn+Down` adjust brightness through Caelestia's brightness actions |
+| **No hover OSD drawer** | The right-edge OSD drawer no longer opens on hover, leaving window scrollbars free; the bar button, bar scroll and hardware keys still work |
 | **Video wallpapers** | Picking a video from Nexus changes both the palette and the real backdrop |
 | **Orca dock icon** | The dock shows the Orca mark instead of the accessibility icon |
 
@@ -383,6 +386,7 @@ The relevant keys are:
       { "enabled": true, "id": "privacy" },
       { "enabled": true, "id": "kbLayout" },
       { "enabled": true, "id": "network" },
+      { "enabled": true, "id": "brightness" },
       { "enabled": true, "id": "audio" },
       { "enabled": true, "id": "battery" },
       { "enabled": true, "id": "nightlight" },
@@ -403,6 +407,7 @@ The relevant keys are:
     "favouriteApps": ["firefox"],
     "showOnHover": false
   },
+  "osd": { "showOnHover": false },
   "sidebar": { "pinned": false }
 }
 ```
@@ -424,6 +429,14 @@ What each bit does:
   no way in: the separate `kbLayoutIndicator` entry is only a readout (right click opens
   *Elements & Modules*), not the switcher. The popout only offers a choice when KDE knows more than
   one layout (`kxkbrc` `LayoutList=es,us`). The glyph alignment needs the patch below.
+- **`bar.statusIcons` → `id: "brightness"`** — the dedicated brightness button next to the speaker
+  icon. The glyph follows the current level and a left click opens the brightness popout with a
+  slider (and wheel support) for every brightness-capable display. It needs the brightness patch in
+  [§9](#9-patch-brightness-button-in-the-bar); without it the entry has no glyph or popout.
+- **`osd.showOnHover: false`** — stops the right-edge OSD drawer from opening when the pointer reaches
+  the screen edge, so scrollbars along the right side stay usable. Hardware-key feedback and volume
+  or brightness changes still work; set `osd.enabled: false` as well if you want no OSD overlay at
+  all.
 - **`general.logo`** — `"caelestia"` draws the Caelestia mark. A distro icon name (for example
   `"fedora"`) or an absolute path draws that instead; for a custom/distro logo, Nexus → Launcher
   exposes **Logo size (%)** (`customLogoSize`, 50–200). The size patch below applies to the
@@ -469,7 +482,7 @@ sits lower than its neighbours and takes a narrower slot.
 
 **Patch.** Replace the `kblayoutComp` `StyledText` with the `keyboard` glyph `BarIconMeta` already
 declares for `kbLayout`, using the same `fontScale` and colour as the other status icons. The click
-still opens the layout popout; the full script is in [§14](#14-patch-scripts-full-source).
+still opens the layout popout; the full script is in [§15](#15-patch-scripts-full-source).
 
 ```bash
 python3 ~/.local/share/caelestia-patches/apply-kb-layout-icon.py
@@ -520,21 +533,35 @@ grep -n 'caelestia-shortcut-launcher' ~/.config/kglobalshortcutsrc
 ### Custom keybinds (`keybinds.json`)
 
 `~/.config/caelestia/keybinds.json` overrides the shell shortcuts and hot-reloads with the rest of
-the config. Two values are deliberate here: the launcher is `Meta` alone (so `Meta+Space` can switch
-keyboard layouts), and the screenshot key uses **Print Screen** alone instead of the default
-combination, while keeping the Caelestia screenshot overlay.
+the config. Deliberate values here: the launcher is `Meta` alone (so `Meta+Space` can switch keyboard
+layouts), the screenshot key uses **Print Screen** alone instead of the default combination while
+keeping the Caelestia screenshot overlay, and the laptop brightness keys (`Fn+Up`/`Fn+Down`, which
+emit `Monitor Brightness Up`/`Monitor Brightness Down`) drive Caelestia's brightness actions.
 
 ```json
 {
+  "brightnessDown": "Monitor Brightness Down",
+  "brightnessUp": "Monitor Brightness Up",
   "launcher": "Meta",
   "screenshot": "Meta+Shift+S; Print"
 }
 ```
 
 The launcher is deliberately `Meta` alone: `Meta+Space` belongs to Plasma's keyboard-layout switcher
-(Windows-style cycling), so Caelestia must not grab it. `Meta+0` still goes to workspace 10. The file
-also carries the rest of the personal shortcut map (clipboard, overview, session, workspace switching,
-etc.). Edit it through **Nexus → Shortcuts** or by hand; keep it valid JSON.
+(Windows-style cycling), so Caelestia must not grab it. `Meta+0` still goes to workspace 10. The
+brightness actions (`brightnessUp`/`brightnessDown` in `services/Brightness.qml`) are unbound by
+default; binding them makes Caelestia take those two keys from `org_kde_powerdevil` while the shell
+runs (recorded in `stolen-shortcuts.json` and restored on exit), so they use the same brightness
+service as the bar button and keep working with the OSD when it is enabled. If you prefer
+PowerDevil to keep them, remove those two lines; the keys still work through PowerDevil. Verify:
+
+```bash
+python3 -c 'import json,pathlib; k=json.loads((pathlib.Path.home()/".config/caelestia/keybinds.json").read_text()); print(k.get("brightnessUp"), k.get("brightnessDown"))'
+grep 'caelestia-shortcut-brightness' ~/.config/kglobalshortcutsrc
+```
+
+The file also carries the rest of the personal shortcut map (clipboard, overview, session, workspace
+switching, etc.). Edit it through **Nexus → Shortcuts** or by hand; keep it valid JSON.
 
 ### Apply the values from a script
 
@@ -573,9 +600,14 @@ for icon in icons:
 else:
     icons.append({"id": "kbLayout", "enabled": True})
 
+if not any(icon.get("id") == "brightness" for icon in icons):
+    audio = next((i for i, icon in enumerate(icons) if icon.get("id") == "audio"), len(icons))
+    icons.insert(audio, {"id": "brightness", "enabled": True})
+
 cfg.setdefault("border", {})["rounding"] = 0
 cfg.setdefault("border", {})["thickness"] = 0
 cfg.setdefault("general", {})["logo"] = "caelestia"
+cfg.setdefault("osd", {})["showOnHover"] = False
 cfg.setdefault("sidebar", {})["pinned"] = False
 
 path.write_text(json.dumps(cfg, indent=4) + "\n")
@@ -603,7 +635,7 @@ for the whole transition makes it fade and scale in place on the left edge.
 
 **Patch.** Add a `leftAlignMargin`/`restingCenterOffset` pair after the `lampScaleX` line and replace
 the animated `horizontalCenterOffset` binding with the resting offset. The full script is in
-[§14](#14-patch-scripts-full-source); the installed copy is
+[§15](#15-patch-scripts-full-source); the installed copy is
 `~/.local/share/caelestia-patches/apply-launcher-left.py`.
 
 ```bash
@@ -662,7 +694,50 @@ Idempotent; re-run after `caelestia update`.
 
 ---
 
-## 9. Fix: video wallpapers that change the palette but not the backdrop
+## 9. Patch: brightness button in the bar
+
+**Problem.** Caelestia's only brightness control is the `default` OSD edge drawer on the right edge,
+which also opens when the pointer reaches that edge. The drawer gets in the way of window scrollbars,
+and the bar has a speaker status icon for volume but no brightness equivalent. Setting
+`osd.showOnHover: false` in `shell.json` stops the hover drawer; the brightness control itself still
+needs a home in the bar.
+
+**Files.**
+
+- `~/.config/quickshell/caelestia/services/BarIconMeta.qml`
+- `~/.config/quickshell/caelestia/modules/bar/BarWidgets.qml`
+- `~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml`
+- `~/.config/quickshell/caelestia/modules/bar/popouts/Content.qml`
+- new: `~/.config/quickshell/caelestia/modules/bar/popouts/Brightness.qml`
+
+**Patch.** Adds a `brightness` status icon whose sun glyph follows the current level, and a
+`brightness` popout registered next to `audio`. The popout has one card per brightness-capable
+display with a slider and mouse-wheel support; its width is explicit so the cards cannot overflow
+the popout background. Enable the icon in `shell.json` (`statusIcons` row before `audio`) and turn
+off the hover drawer with `osd.showOnHover: false`, as in the config snippet above. The full script
+is in [§15](#15-patch-scripts-full-source); the installed copy is
+`~/.local/share/caelestia-patches/apply-brightness-control.py`.
+
+```bash
+python3 ~/.local/share/caelestia-patches/apply-brightness-control.py
+systemctl --user restart caelestia-shell.service
+```
+
+Verify the markers landed:
+
+```bash
+grep -n 'Brightness button' \
+  ~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml \
+  ~/.config/quickshell/caelestia/modules/bar/popouts/Brightness.qml
+```
+
+Click the sun icon next to the speaker: the brightness popout opens with the slider (wheel over it
+also steps brightness). `Fn+Up`/`Fn+Down` work through the `keybinds.json` entries above. The patch
+is idempotent; re-run it after `caelestia update`.
+
+---
+
+## 10. Fix: video wallpapers that change the palette but not the backdrop
 
 **Symptom.** Picking a video in Nexus changes the colours (the palette is regenerated from the first
 frame) but the real wallpaper never changes. Picking the same video from the skwd widget works.
@@ -711,7 +786,7 @@ The patch is idempotent; `caelestia update` redeploys `src/bin` and overwrites
 
 ---
 
-## 10. Orca dock icon
+## 11. Orca dock icon
 
 The Orca IDE tile can show the GNOME accessibility icon even though the application ships its own
 mark. This is not a missing icon: KIconLoader fuzzy-matches `orca-ide` down to `orca` and finds the
@@ -761,7 +836,7 @@ If the dock still shows the old icon, remove the pinned tile and pin it again fr
 
 ---
 
-## 11. Restart and update workflow
+## 12. Restart and update workflow
 
 ### After a QML/config change
 
@@ -790,11 +865,12 @@ checkout, redeploys the shell tree and `src/bin`, and replaces the generated fil
 in `shell.json` survive; the local patches do **not**. After every update:
 
 ```bash
-# 1. Re-apply the four patches.
+# 1. Re-apply the five patches.
 python3 ~/.local/share/caelestia-patches/apply-launcher-left.py
 python3 ~/.local/share/caelestia-patches/apply-logo-size.py
 python3 ~/.local/share/caelestia-patches/apply-cli-apply-path.py
 python3 ~/.local/share/caelestia-patches/apply-kb-layout-icon.py
+python3 ~/.local/share/caelestia-patches/apply-brightness-control.py
 
 # 2. Re-check shell.json (a migration may have added keys).
 python3 -m json.tool ~/.config/caelestia/shell.json >/dev/null && echo 'shell.json is valid'
@@ -813,7 +889,7 @@ they are never stashed.
 
 ---
 
-## 12. Verification checklist
+## 13. Verification checklist
 
 ```bash
 # Caelestia and its CLI
@@ -828,6 +904,8 @@ command -v matugen                  # ~/.local/bin/matugen
 grep -n 'restingCenterOffset' ~/.config/quickshell/caelestia/modules/launcher/Wrapper.qml
 grep -n 'Caelestia-mark size'  ~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml
 grep -n 'Keyboard-layout alignment' ~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml
+grep -n 'Brightness button' ~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml
+grep -n 'Brightness button' ~/.config/quickshell/caelestia/modules/bar/popouts/Content.qml
 grep -n 'An apply path'        ~/.local/bin/caelestia-color
 
 # Keyboard layout switcher
@@ -835,6 +913,11 @@ python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/cael
 grep '^LayoutList=' ~/.config/kxkbrc                       # LayoutList=es,us
 grep 'Switch to Next Keyboard Layout' ~/.config/kglobalshortcutsrc  # Meta+Space,...
 python3 -c 'import json,pathlib; print(json.loads((pathlib.Path.home()/".config/caelestia/keybinds.json").read_text())["launcher"])'  # Meta
+
+# Brightness and OSD
+python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/caelestia/shell.json").read_text()); print([i for i in c["bar"]["statusIcons"] if i["id"] == "brightness"], c.get("osd"))'  # enabled: True, showOnHover: False
+python3 -c 'import json,pathlib; k=json.loads((pathlib.Path.home()/".config/caelestia/keybinds.json").read_text()); print(k.get("brightnessUp"), k.get("brightnessDown"))'  # Monitor Brightness Up / Down
+grep 'caelestia-shortcut-brightness' ~/.config/kglobalshortcutsrc  # Monitor Brightness Up/Down
 
 # Wallpaper and palette
 skwd-helm current                   # path to the current image/video
@@ -859,6 +942,8 @@ Visual checks:
 - The bar logo has the same visual weight as the workspace pills and dock glyphs.
 - The power button is absent from the bar; it is still listed in Nexus → Panels.
 - The keyboard glyph sits level with the other bottom-right status icons; clicking opens the list with Spanish and English (US).
+- The sun icon sits next to the speaker; clicking it opens the brightness popout with the slider, and the popout fits its card without clipping.
+- `Fn+Up`/`Fn+Down` change screen brightness; hovering the right screen edge no longer opens the OSD drawer, so right-edge scrollbars work.
 - `Win+Space` cycles ES/EN, `Meta` still opens the launcher on the left, and `Meta+0` still goes to workspace 10.
 - A video picked from Nexus changes both the backdrop and the palette.
 - A maximised Dolphin is square at the screen corners and keeps its title bar; a full-screen window is square too.
@@ -867,7 +952,7 @@ Visual checks:
 
 ---
 
-## 13. Revert / uninstall
+## 14. Revert / uninstall
 
 **Remove Caelestia:**
 
@@ -911,11 +996,11 @@ caelestia update main
 
 ---
 
-## 14. Patch scripts (full source)
+## 15. Patch scripts (full source)
 
 These are the files installed under `~/.local/share/caelestia-patches/`. Keep them outside the
 checkout: `caelestia update` stashes and redeploys the checkout, but never touches this directory.
-Re-run all four after every update.
+Re-run all five after every update.
 
 ### `apply-launcher-left.py`
 
@@ -1208,4 +1293,306 @@ if old not in text:
 
 path.write_text(text.replace(old, new, 1))
 print("patched", path)
+```
+
+### `apply-brightness-control.py`
+
+```python
+#!/usr/bin/env python3
+"""Add a dedicated brightness button to Caelestia's bottom bar.
+
+Caelestia's only brightness control is the right-edge OSD drawer, which also
+opens on hover and gets in the way of window scrollbars. This patch adds a
+brightness status icon next to the audio icon: clicking it opens a popout with
+a slider (and wheel support) for every brightness-capable monitor. The existing
+brightnessUp/brightnessDown shortcuts and the bar scroll action keep working.
+
+The patch touches four deployed files and writes one new popout component:
+
+  services/BarIconMeta.qml
+  modules/bar/BarWidgets.qml
+  modules/bar/components/StatusIcon.qml
+  modules/bar/popouts/Content.qml
+  modules/bar/popouts/Brightness.qml
+
+The brightness icon itself is enabled in ~/.config/caelestia/shell.json; see
+CAELESTIA.md for the config snippet and keybinds.json entries.
+
+Idempotent: re-run after `caelestia update`, which replaces the shell tree.
+"""
+from pathlib import Path
+import sys
+
+root = Path.home() / ".config/quickshell/caelestia"
+marker = "// Brightness button:"
+
+
+def patch_contains(path: Path, old: str, new: str, label: str) -> bool:
+    if not path.exists():
+        sys.exit(f"not found: {path}")
+    text = path.read_text(encoding="utf-8")
+    if marker in text:
+        return False
+    if old not in text:
+        sys.exit(f"could not find {label} in {path}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    return True
+
+
+# 1. Name and glyph for the new status icon (tooltip and Nexus status-icon list).
+icon_meta = root / "services/BarIconMeta.qml"
+icon_meta_old = (
+    '            kbLayout: { name: qsTr("Keyboard layout"), icon: "keyboard" },\n'
+    '            audio: { name: qsTr("Speakers"), icon: "volume_up" },\n'
+)
+icon_meta_new = (
+    '            kbLayout: { name: qsTr("Keyboard layout"), icon: "keyboard" },\n'
+    "            // Brightness button: the dedicated status icon for display brightness.\n"
+    '            brightness: { name: qsTr("Brightness"), icon: "brightness_6" },\n'
+    '            audio: { name: qsTr("Speakers"), icon: "volume_up" },\n'
+)
+
+# 2. Keep the icon visible whenever it is listed in shell.json.
+bar_widgets = root / "modules/bar/BarWidgets.qml"
+bar_widgets_old = (
+    '        case "audio":\n'
+    '        case "microphone":\n'
+    '        case "bluetooth":\n'
+)
+bar_widgets_new = (
+    '        case "audio":\n'
+    "        // Brightness button: show whenever the bar config includes the icon.\n"
+    '        case "brightness":\n'
+    '        case "microphone":\n'
+    '        case "bluetooth":\n'
+)
+
+# 3. Draw the sun glyph and add the component to StatusIcon's lookup.
+status_icon = root / "modules/bar/components/StatusIcon.qml"
+status_case_old = (
+    '        case "audio":\n'
+    '            return audioComp;\n'
+    '        case "microphone":\n'
+)
+status_case_new = (
+    '        case "audio":\n'
+    '            return audioComp;\n'
+    "        // Brightness button: render the sun glyph next to the speaker icon.\n"
+    '        case "brightness":\n'
+    '            return brightnessComp;\n'
+    '        case "microphone":\n'
+)
+status_comp_old = (
+    "    Component {\n"
+    "        id: microphoneComp\n"
+)
+status_comp_new = (
+    "    Component {\n"
+    "        id: brightnessComp\n"
+    "\n"
+    "        // Brightness button: mirror the OSD's sun glyph so the icon follows\n"
+    "        // the current level. In the tray overflow there is no bar to ask for\n"
+    "        // a screen, so fall back to the active monitor.\n"
+    "        MaterialIcon {\n"
+    "            animate: true\n"
+    "            text: {\n"
+    '                const monitor = root.bar ? Brightness.getMonitorForScreen(root.bar.screen) : Brightness.getMonitor("active");\n'
+    "                const value = monitor ? monitor.effectiveBrightness : 0.5;\n"
+    "                return `brightness_${Math.round(value * 6) + 1}`;\n"
+    "            }\n"
+    "            fontScale: root.iconScale\n"
+    "            color: root.colour\n"
+    "        }\n"
+    "    }\n"
+    "\n"
+    "    Component {\n"
+    "        id: microphoneComp\n"
+)
+
+# 4. Register the new brightness popout next to the audio popout.
+popouts_content = root / "modules/bar/popouts/Content.qml"
+content_old = (
+    "        Popout {\n"
+    '            name: "audio"\n'
+    "            minScale: 0.9\n"
+    "            sourceComponent: Audio {\n"
+    "                popouts: root.popouts\n"
+    "            }\n"
+    "        }\n"
+)
+content_new = (
+    content_old
+    + "\n"
+    + "        Popout {\n"
+    + "            // Brightness button: the dedicated brightness popout.\n"
+    + '            name: "brightness"\n'
+    + "            sourceComponent: Brightness {\n"
+    + "                popouts: root.popouts\n"
+    + "            }\n"
+    + "        }\n"
+)
+
+# 5. The popout itself: one card per brightness-capable monitor with a slider
+#    and wheel support, following the same card style as the audio popout.
+brightness_path = root / "modules/bar/popouts/Brightness.qml"
+brightness_qml = '''pragma ComponentBehavior: Bound
+
+// Brightness button: popout with a slider for each brightness-capable display.
+import QtQuick
+import QtQuick.Layouts
+import Caelestia.Config
+import qs.components
+import qs.components.controls
+import qs.services
+
+ColumnLayout {
+    id: root
+
+    required property PopoutState popouts
+
+    property real scaleOffset: 1.0
+    property real fontScale: 1.0
+    property bool _isSidebarOpen: false
+
+    // Like Audio.qml, give the popout an explicit width so the cards cannot
+    // overflow the background; 340 px keeps the label and percentage row roomy.
+    width: Math.max(340 * scaleOffset, _isSidebarOpen ? (Visibilities.sidebarWidthFor(Tokens.sizes.sidebar.width) * scaleOffset) - Tokens.padding.extraLargeIncreased : 0)
+    implicitWidth: width
+    spacing: Tokens.spacing.medium * root.scaleOffset
+
+    StyledText {
+        Layout.topMargin: Tokens.padding.medium * root.scaleOffset
+        Layout.leftMargin: Tokens.padding.small * root.scaleOffset
+        text: qsTr("Brightness")
+        font.weight: 500
+        font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale
+    }
+
+    StyledText {
+        Layout.fillWidth: true
+        visible: Brightness.monitors.length === 0
+        Layout.leftMargin: Tokens.padding.small * root.scaleOffset
+        text: qsTr("No brightness-capable display found")
+        color: Colours.palette.m3onSurfaceVariant
+        font.pointSize: Tokens.font.body.small.pointSize * root.fontScale
+    }
+
+    Repeater {
+        model: Brightness.monitors
+
+        StyledRect {
+            id: card
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            implicitWidth: cardLayout.implicitWidth + Tokens.padding.medium * 2 * root.scaleOffset
+            implicitHeight: cardLayout.implicitHeight + Tokens.padding.medium * 2 * root.scaleOffset
+            radius: Tokens.rounding.medium * root.scaleOffset
+            color: Colours.tPalette.m3surfaceContainer
+            clip: true
+
+            ColumnLayout {
+                id: cardLayout
+
+                width: parent.width - Tokens.padding.medium * 2 * root.scaleOffset
+                x: Tokens.padding.medium * root.scaleOffset
+                y: Tokens.padding.medium * root.scaleOffset
+                spacing: Tokens.spacing.small * root.scaleOffset
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.medium * root.scaleOffset
+
+                    MaterialIcon {
+                        // Brightness button: same sun glyph scale as the OSD.
+                        text: `brightness_${Math.round((card.modelData?.effectiveBrightness ?? 0) * 6) + 1}`
+                        color: Colours.palette.m3onSurfaceVariant
+                        fontStyle.pointSize: Tokens.font.icon.medium.pointSize * root.fontScale
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
+                        text: card.modelData?.modelData?.name ?? qsTr("Display")
+                        color: Colours.palette.m3onSurfaceVariant
+                        font.pointSize: Tokens.font.body.small.pointSize * root.fontScale
+                    }
+
+                    StyledText {
+                        text: Math.round((card.modelData?.effectiveBrightness ?? 0) * 100) + "%"
+                        color: Colours.palette.m3onSurface
+                        font.pointSize: Tokens.font.title.small.pointSize * root.fontScale
+                        font.weight: Font.Medium
+                        font.features: { "tnum": 1 }
+                    }
+                }
+
+                CustomMouseArea {
+                    Layout.fillWidth: true
+                    implicitHeight: Tokens.padding.medium * 3 * root.scaleOffset
+
+                    function onWheel(event: WheelEvent): void {
+                        const step = GlobalConfig.services.brightnessIncrement;
+                        if (event.angleDelta.y > 0)
+                            card.modelData.stepBrightness(step);
+                        else if (event.angleDelta.y < 0)
+                            card.modelData.stepBrightness(-step);
+                    }
+
+                    StyledSlider {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitHeight: Tokens.padding.medium * 3 * root.scaleOffset
+
+                        value: card.modelData?.effectiveBrightness ?? 0
+                        onInteraction: v => card.modelData?.setBrightness(v)
+                    }
+                }
+            }
+        }
+    }
+}
+'''
+
+
+def write_brightness(path: Path) -> bool:
+    if path.exists() and marker in path.read_text(encoding="utf-8"):
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(brightness_qml, encoding="utf-8")
+    return True
+
+
+changed = []
+if patch_contains(icon_meta, icon_meta_old, icon_meta_new, "status icons map"):
+    changed.append(str(icon_meta))
+if patch_contains(bar_widgets, bar_widgets_old, bar_widgets_new, "status icon active switch"):
+    changed.append(str(bar_widgets))
+
+if not status_icon.exists():
+    sys.exit(f"not found: {status_icon}")
+status_text = status_icon.read_text(encoding="utf-8")
+if marker not in status_text:
+    if status_case_old not in status_text:
+        sys.exit(f"could not find glyphComponent switch in {status_icon}")
+    if status_comp_old not in status_text:
+        sys.exit(f"could not find microphoneComp block in {status_icon}")
+    status_text = status_text.replace(status_case_old, status_case_new, 1)
+    status_text = status_text.replace(status_comp_old, status_comp_new, 1)
+    status_icon.write_text(status_text, encoding="utf-8")
+    changed.append(str(status_icon))
+
+if patch_contains(popouts_content, content_old, content_new, "audio popout block"):
+    changed.append(str(popouts_content))
+if write_brightness(brightness_path):
+    changed.append(str(brightness_path))
+
+if changed:
+    for path in changed:
+        print(f"patched {path}")
+else:
+    print("already patched")
 ```

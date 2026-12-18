@@ -59,7 +59,10 @@
 #   faugus      Faugus Launcher — minimal UMU/Proton launcher (native COPR)
 #   streaming   OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming
 #   creative    GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
-#   communication Discord (official RPM), Telegram, ZapFast (WhatsApp)
+#   discord     Discord (official RPM, self-updating)
+#   telegram    Telegram (Flathub)
+#   whatsapp    ZapFast — native WhatsApp companion client (signed RPM repo)
+#   slack       Slack (Flathub)
 #   reading       Foliate PDF/e-book reader + free offline voice — native dnf
 #   browser       Brave — Flathub (Brave's own build; their vendor RPM repo
 #                 would risk the next dnf system-upgrade)
@@ -133,7 +136,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse printing appearance distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming faugus streaming creative communication reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
+OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse printing appearance distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming faugus streaming creative discord telegram whatsapp slack reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -719,7 +722,10 @@ declare -A SECTION_DESC=(
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
     [gametweaks]="scx_lavd game-mode toggle, split-lock off"
     [creative]="GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io"
-    [communication]="Discord (official RPM), Telegram, ZapFast (WhatsApp)"
+    [discord]="Discord (official RPM, self-updating)"
+    [telegram]="Telegram (Flathub)"
+    [whatsapp]="ZapFast — native WhatsApp companion client (signed repo)"
+    [slack]="Slack — team chat (Flathub)"
     [reading]="Foliate PDF/e-book reader + NewsFlash RSS + natural voice (native)"
     [browser]="Brave — Chromium-based browser (Flathub, official build)"
     [filesharing]="LocalSend (LAN transfer), FreeFileSync + RealTimeSync, Syncthing"
@@ -766,7 +772,7 @@ MENU_CATEGORY_MEMBERS=(
     "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "media streaming creative photos upscayl limusic ytdlgui"
-    "communication reading browser filesharing onlyoffice morrow quoth"
+    "discord telegram whatsapp slack reading browser filesharing onlyoffice morrow quoth"
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
@@ -4607,8 +4613,8 @@ ensure_plenty_repo() {
     rm -rf "$tmp"
 }
 
-section_communication() {
-    header "COMMUNICATION — Discord (official RPM), Telegram & WhatsApp"
+section_discord() {
+    header "DISCORD — official RPM (self-updating)"
 
     # Discord's official RPM is a small bootstrapper: it installs the client
     # into the user's home directory and Discord updates itself without sudo.
@@ -4622,18 +4628,39 @@ section_communication() {
         curl -fsSL "$url" -o "$rpm" || exit
         dnf -y install "$rpm"
     '
+}
 
+section_telegram() {
+    header "TELEGRAM — Flathub"
+
+    # Each communication section can run on its own (--only telegram), so ensure
+    # Flathub exists instead of assuming the 'flatpak' section ran first.
     step "Flatpak + Flathub" ensure_flatpak
     step "Telegram" \
         flatpak install -y --noninteractive flathub org.telegram.desktop
+}
+
+section_whatsapp() {
+    header "WHATSAPP — ZapFast native client (signed repo)"
 
     # WhatsApp publishes no Linux client and no API a native one could use.
     # ZapFast (Rust + egui, no browser engine) is the best native option: it
     # links as a companion device, uses ~200 MB idle RAM, and has a signed
     # Fedora repo so it updates with the system. ZapZap was the old Web-wrapper
-    # fallback; we keep the section name but install the native client instead.
+    # fallback; the section is named for the service, the app is ZapFast.
     step "Plenty repo (signed, for ZapFast)" ensure_plenty_repo
     step "ZapFast (native WhatsApp client)" dnf -y install zapfast
+}
+
+section_slack() {
+    header "SLACK — team chat (Flathub)"
+
+    # Official Slack Linux client is x86_64/beta. Flathub keeps it current via
+    # flatpak update (update-all covers it) and avoids a vendor RPM repo that
+    # would need manual refresh. Each communication section can run alone.
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Slack" \
+        flatpak install -y --noninteractive flathub com.slack.Slack
 }
 
 section_limusic() {

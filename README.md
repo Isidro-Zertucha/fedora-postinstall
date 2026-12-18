@@ -126,7 +126,10 @@ order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
-| `communication` | **Discord** from the official stable RPM, Telegram, and **ZapFast** (native WhatsApp client - WhatsApp has no official Linux client; ZapFast links as a companion device, no browser engine). Telegram comes from Flathub; ZapFast comes from Plenty's signed Fedora repo (`pkgs.plenty.is`, key fingerprint verified before import) so it updates with `dnf` |
+| `discord`      | **Discord** from the official stable RPM. It is a bootstrapper that self-updates in the user session, so `update-all` does not need a special Discord step |
+| `telegram`     | **Telegram** from Flathub |
+| `whatsapp`     | **ZapFast**, a native WhatsApp companion client (Rust/egui, no browser engine). WhatsApp has no official Linux client; ZapFast links as a companion device. Installed from Plenty's signed Fedora repo (`pkgs.plenty.is`, key fingerprint verified before import) so it updates with `dnf` |
+| `slack`        | **Slack** (Flathub, official build). Slack's Linux app is x86_64/beta upstream; Flathub keeps it current via `flatpak update`/`update-all` with no vendor RPM repo to maintain |
 | `reading`    | Foliate PDF/EPUB reader (PDF, EPUB, MOBI, FB2, CBZ, dark mode, notes) with **natural narration**: Microsoft Edge neural voices (online, free, no account) through `speech-dispatcher`, picking the voice from the book's language, with the local eSpeak NG voice as the offline fallback. The read text goes to Microsoft while online. Plus **NewsFlash** RSS reader (Flathub). Foliate is native for sandbox-free access to mounted drives; NewsFlash complements it for feeds/articles. |
 | `browser`    | Brave (Chromium-based, Flathub build from Brave itself). Fedora's default browser stays Firefox; this section only installs an alternative. **No vendor RPM repo, deliberately** — Brave ships one channel with no per-Fedora chroots, the same upgrade risk that keeps ONLYOFFICE off its vendor repo |
 | `filesharing`| LocalSend (AirDrop-style device-to-device transfer over the LAN, no account — Flathub), FreeFileSync + RealTimeSync (comparison-first sync, Flathub), and Syncthing (continuous, private sync across your own devices — from Fedora's own repos, enabled per-user at boot, web UI at `localhost:8384`) |

@@ -289,18 +289,40 @@ if grep -Eq 'limusic-1\.4\.1|Open\.Video\.Downloader-3\.2\.1|Morrow_2\.3\.0|auro
     fail 'GitHub-backed assets must follow latest, not a hardcoded version or digest'
 fi
 
-# Communication uses the official Discord RPM bootstrapper; Vesktop is gone.
+# Communication apps are independent sections (no bundled "communication" pack).
+assert_contains "$SCRIPT" 'section_discord() {'
+assert_contains "$SCRIPT" 'section_telegram() {'
+assert_contains "$SCRIPT" 'section_whatsapp() {'
+assert_contains "$SCRIPT" 'section_slack() {'
+assert_not_contains "$SCRIPT" 'section_communication() {'
+assert_not_contains "$SCRIPT" '[communication]='
+
+# Discord: official RPM bootstrapper (self-updating); Vesktop is gone.
 assert_contains "$SCRIPT" 'https://discord.com/api/download?platform=linux&format=rpm'
-assert_contains "$SCRIPT" '[communication]="Discord (official RPM), Telegram, ZapFast (WhatsApp)"'
-assert_contains "$README" '| `communication` | **Discord**'
+assert_contains "$SCRIPT" '[discord]="Discord (official RPM, self-updating)"'
+assert_contains "$README" '| `discord`'
 assert_contains "$README" 'Discord updates itself'
+if grep -Eqi 'vesktop|vencord|com\.rtosta\.zapzap' "$SCRIPT" "$README"; then
+    fail 'Vesktop/ZapZap must be fully removed from the installer and README'
+fi
+
+# Telegram: Flathub, standalone section.
+assert_contains "$SCRIPT" '[telegram]="Telegram (Flathub)"'
+assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub org.telegram.desktop'
+assert_contains "$README" '| `telegram`'
+
+# WhatsApp (ZapFast): signed Plenty repo, standalone section.
 assert_contains "$SCRIPT" 'ensure_plenty_repo() {'
 assert_contains "$SCRIPT" 'https://pkgs.plenty.is/rpm/plenty.asc'
 assert_contains "$SCRIPT" 'B0B95BF2B3E883399AD408210F7B5D50F63E25E8'
 assert_contains "$SCRIPT" 'dnf -y install zapfast'
-if grep -Eqi 'vesktop|vencord|com\.rtosta\.zapzap' "$SCRIPT" "$README"; then
-    fail 'Vesktop/ZapZap must be fully removed from the installer and README'
-fi
+assert_contains "$SCRIPT" '[whatsapp]="ZapFast — native WhatsApp companion client (signed repo)"'
+assert_contains "$README" '| `whatsapp`'
+
+# Slack: Flathub (official build, no vendor RPM repo), standalone section.
+assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub com.slack.Slack'
+assert_contains "$SCRIPT" '[slack]="Slack — team chat (Flathub)"'
+assert_contains "$README" '| `slack`'
 
 # The help table must not have a blank row for upscayl.
 assert_contains "$SCRIPT" '[upscayl]="Upscayl'

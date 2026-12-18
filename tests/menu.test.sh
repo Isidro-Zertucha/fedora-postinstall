@@ -44,7 +44,7 @@ assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn
 assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse printing"'
 assert_contains "$SCRIPT" '"gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
 assert_contains "$SCRIPT" '"media streaming creative photos upscayl limusic ytdlgui"'
-assert_contains "$SCRIPT" '"communication reading browser filesharing onlyoffice morrow quoth"'
+assert_contains "$SCRIPT" '"discord telegram whatsapp slack reading browser filesharing onlyoffice morrow quoth"'
 
 # The remote curl command stays the only command a user needs; no new flag.
 assert_contains "$SCRIPT" '[[ "$MENU_MODE" == "yes" ]] || [[ ${#ORIGINAL_ARGS[@]} -eq 0 ]]'

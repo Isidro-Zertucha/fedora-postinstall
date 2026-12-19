@@ -41,7 +41,7 @@
 #               is documented in CAELESTIA.md
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
 #   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go,
-#               Rust (rustup), VS Code, DBeaver Community,
+#               Rust (rustup), Flutter (FVM), VS Code, DBeaver Community,
 #               Orca (Agent Development Environment), OpenCode
 #   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
 #               OpenCode /cli-anything commands (uv tool, PyPI)
@@ -701,7 +701,7 @@ declare -A SECTION_DESC=(
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
     [media]="mpv video player, yt-dlp downloads, EasyEffects EQ + RNNoise, aptX"
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
-    [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, Rust (rustup), VS Code, DBeaver, Orca, OpenCode"
+    [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, Rust (rustup), Flutter (FVM), VS Code, DBeaver, Orca, OpenCode"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
     [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
@@ -1982,8 +1982,112 @@ install_rust_user() {
     ok "Rust $(as_user "'$bin/rustc' --version" 2>/dev/null) — cargo/rustfmt/clippy available"
 }
 
+# FVM v2 ships a standalone binary. Install it from the GitHub release with
+# the API-published SHA-256 digest and link it into ~/.local/bin so it is on
+# PATH like the other dev tools. Do not run upstream's installer here: it
+# deletes legacy ~/.fvm_flutter installs. FVM does not include Flutter;
+# `fvm install`/`fvm use` download the requested SDKs into ~/fvm on demand.
+install_fvm_user() {
+    local base bin link group arch suffix url sha tmp archive found version
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping FVM/Flutter"
+        FAILED_STEPS+=("fvm (no home directory for $REAL_USER)")
+        return 0
+    fi
+    base="$REAL_HOME/fvm"
+    bin="$base/bin/fvm"
+    link="$REAL_HOME/.local/bin/fvm"
+    group=$(id -gn "$REAL_USER") || return 1
+
+    if [[ -x "$bin" ]]; then
+        install -d -o "$REAL_USER" -g "$group" -m 0755 "$REAL_HOME/.local/bin" || return 1
+        ln -sfn "$bin" "$link" || return 1
+        chown -h "$REAL_USER:$group" "$link" || return 1
+        version=$(as_user "'$bin' --version" 2>/dev/null | head -n1 || true)
+        if [[ -n "$version" ]]; then
+            ok "FVM $version already present"
+        else
+            ok "FVM already present"
+        fi
+        return 0
+    fi
+
+    if [[ -e "$REAL_HOME/.fvm_flutter" ]]; then
+        warn "Old FVM v1 directory found at $REAL_HOME/.fvm_flutter — left untouched; remove manually if unused: rm -rf '$REAL_HOME/.fvm_flutter'"
+    fi
+
+    case "$(uname -m)" in
+        x86_64|amd64) arch=x64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        riscv64) arch=riscv64 ;;
+        *)  err "FVM: unsupported architecture $(uname -m)"
+            FAILED_STEPS+=("FVM (unsupported architecture)")
+            return 1 ;;
+    esac
+    suffix="-linux-${arch}.tar.gz"
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "btwld/fvm" "$suffix") || true
+    if [[ -z "$url" || -z "$sha" ]]; then
+        err "Could not resolve the latest FVM release with SHA-256 for $suffix"
+        FAILED_STEPS+=("FVM (release lookup failed)")
+        return 1
+    fi
+
+    tmp=$(mktemp -d) || return 1
+    archive="$tmp/fvm.tar.gz"
+    if ! curl -fsSL "$url" -o "$archive" 2>/dev/null; then
+        rm -rf "$tmp"
+        err "Could not download FVM ($url)"
+        FAILED_STEPS+=("FVM (download failed)")
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$sha" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+        rm -rf "$tmp"
+        err "FVM download failed SHA-256 verification"
+        FAILED_STEPS+=("FVM (checksum mismatch)")
+        return 1
+    fi
+    if ! tar -xzf "$archive" -C "$tmp"; then
+        rm -rf "$tmp"
+        err "Could not extract the FVM archive"
+        FAILED_STEPS+=("FVM (extract failed)")
+        return 1
+    fi
+    found=$(find "$tmp" -type f -name fvm -print -quit 2>/dev/null || true)
+    if [[ -z "$found" ]]; then
+        rm -rf "$tmp"
+        err "FVM archive did not contain the fvm binary"
+        FAILED_STEPS+=("FVM (binary missing in archive)")
+        return 1
+    fi
+
+    if ! install -d -o "$REAL_USER" -g "$group" -m 0755 "$base/bin" "$REAL_HOME/.local/bin" ||
+       ! install -o "$REAL_USER" -g "$group" -m 0755 "$found" "$bin" ||
+       ! ln -sfn "$bin" "$link" ||
+       ! chown -h "$REAL_USER:$group" "$link"; then
+        rm -rf "$tmp"
+        err "Could not install FVM into $bin"
+        FAILED_STEPS+=("FVM (install failed)")
+        return 1
+    fi
+    if [[ -f "$tmp/fvm/src/LICENSE" ]]; then
+        install -o "$REAL_USER" -g "$group" -m 0644 \
+            "$tmp/fvm/src/LICENSE" "$base/LICENSE" || true
+    fi
+    rm -rf "$tmp"
+
+    version=$(as_user "'$bin' --version" 2>/dev/null | head -n1 || true)
+    if [[ -z "$version" ]]; then
+        err "FVM was installed to $bin but did not run"
+        FAILED_STEPS+=("FVM (binary did not execute)")
+        return 1
+    fi
+    ok "FVM $version — Flutter SDKs are downloaded on demand (fvm install <version>)"
+}
+
 section_dev() {
-    header "DEV — tooling, Podman-as-Docker (+ Desktop UI), nvm (Node), uv (Python), Go, Rust, VS Code, Orca, OpenCode"
+    header "DEV — tooling, Podman-as-Docker (+ Desktop UI), nvm (Node), uv (Python), Go, Rust, Flutter (FVM), VS Code, Orca, OpenCode"
 
     step "Core dev tools" dnf -y install \
         git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf
@@ -1997,6 +2101,9 @@ section_dev() {
 
     # --- Rust: rustup (stable toolchain for the real user) ------------------
     install_rust_user
+
+    # --- Flutter: FVM (standalone; Flutter SDKs downloaded on demand) --------
+    install_fvm_user
 
     # --- Python: uv (no direct pip usage) ----------------------------------
     step "uv (Python project/tool manager)" dnf -y install uv

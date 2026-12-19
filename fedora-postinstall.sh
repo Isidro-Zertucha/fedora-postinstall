@@ -3793,7 +3793,7 @@ brand_theme_id() {
 }
 
 # KDE/Plasma/system names stay in the pack's own style. Third-party entries
-# such as org.telegram.desktop or com.brave.Browser pass through.
+# such as org.telegram.desktop or com.brave.Origin pass through.
 brand_is_system_name() {
     case "$1" in
         org.kde.*|org.freedesktop.*|kde|kde-*|plasma|plasma-*|breeze|breeze-*)

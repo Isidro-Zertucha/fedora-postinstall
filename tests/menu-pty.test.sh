@@ -24,6 +24,7 @@ trap 'rm -rf "$tmp"' EXIT
 BOLD=''
 NC=''
 MENU_INPUT_FD=0
+AGENT_SKILLS_PROFILE=core
 validate_menu_categories() { :; }
 clear() { :; }
 err() { printf 'ERR %s\n' "$*"; }
@@ -31,7 +32,8 @@ log() { :; }
 STUBS
     awk '/^read_menu_key\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT"
     awk '/^run_menu\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT"
-    printf '%s\n' 'run_menu'
+    printf '%s\n' 'run_menu' \
+        "printf 'RESULT sections=%s profile=%s\\n' \"\$ONLY_SECTIONS\" \"\${AGENT_SKILLS_PROFILE:-}\""
 } > "$tmp/harness.sh"
 
 # Four rights open Gaming; eleven downs put the cursor on anvildroid (index 11
@@ -100,5 +102,30 @@ grep -Fq 'layer-shell (KDE, Hyprland, Sway)' "$tmp/out" ||
     fail 'layer-shell compositor note is missing from the review screen'
 grep -Fq 'not GNOME or X11' "$tmp/out" ||
     fail 'layer-shell unsupported compositors are missing from the review screen'
+
+# Marking agent-skills opens a profile step whose options are X-marked; choosing
+# extras is carried into review and into AGENT_SKILLS_PROFILE.
+printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B \n\n\n\n\e[B \n\n' > "$tmp/in"
+TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
+    < "$tmp/in" > "$tmp/out" || fail 'pty agent-skills profile run failed'
+grep -Fq '==> Agent skills profile' "$tmp/out" ||
+    fail 'agent-skills profile step did not open'
+grep -Fq '1) [x] core' "$tmp/out" || fail 'core profile option is missing'
+grep -Fq '2) [ ] extras' "$tmp/out" || fail 'extras profile option is missing'
+grep -Fq '3) [ ] full' "$tmp/out" || fail 'full profile option is missing'
+grep -Fq '2) [x] extras' "$tmp/out" || fail 'choosing extras did not mark it with an x'
+grep -Fq '[x] agent-skills (extras)' "$tmp/out" ||
+    fail 'review did not show the chosen agent-skills profile'
+grep -Fq 'RESULT sections=agent-skills profile=extras' "$tmp/out" ||
+    fail 'picker did not set the chosen agent-skills profile'
+
+# Enter accepts the default core profile without extra keys.
+printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B \n\n\n\n\n\n' > "$tmp/in"
+TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
+    < "$tmp/in" > "$tmp/out" || fail 'pty agent-skills default profile run failed'
+grep -Fq '[x] agent-skills (core)' "$tmp/out" ||
+    fail 'review did not show the default core profile'
+grep -Fq 'RESULT sections=agent-skills profile=core' "$tmp/out" ||
+    fail 'picker did not keep the default core profile'
 
 echo 'PASS: picker keeps the cursor visible at 30/24/16 pty rows and shows risk notices'

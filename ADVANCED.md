@@ -22,6 +22,7 @@ few settings that are easier to express as flags than on screen.
 --only  a,b,c          Run ONLY these sections
 --skip  a,b,c          Run the defaults EXCEPT these
 --with  a,b,c          Add optional sections to the defaults
+--agent-skills-profile P  Pocock skills profile: core (default)|extras|full
 --parallel N           Force dnf parallel downloads (1-20); default: auto-probe the network
 --dns PROVIDER         Encrypted DNS for the privacy section: quad9 (default)|cloudflare
 --scx VERB             Gaming scheduler: on|off|status|boot-on|boot-off

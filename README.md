@@ -177,9 +177,10 @@ commands. Update the package with `uv tool upgrade cli-anything-hub`.
 
 Installs curated skills from [mattpocock/skills](https://github.com/mattpocock/skills), pinned to
 `v1.3.2` (`d1478fcb140db0b93c0c8df17bcfd311844749d0`), into `~/.config/opencode/skills/` (or
-`$XDG_CONFIG_HOME/opencode/skills`). The default profile is `core`; choose another with
-`--agent-skills-profile core|extras|full` when the section runs. Profiles are cumulative, so
-`extras` already contains `core` and `full` contains both:
+`$XDG_CONFIG_HOME/opencode/skills`). When `agent-skills` is marked in the picker, a profile step
+lets you choose `core` (9), `extras` (15) or `full` (18); `core` is the default. Unattended runs
+can pass `--agent-skills-profile core|extras|full` (see [ADVANCED.md](ADVANCED.md)). Profiles are
+cumulative, so `extras` already contains `core` and `full` contains both:
 
 | Profile | Skills |
 |---|---|
@@ -249,8 +250,8 @@ no-op. To uninstall, remove the installed skill directories and
 #### Pipeline (optional `agent-pipeline` section)
 
 `to-spec`, `to-tickets`, `implement` and `setup-matt-pocock-skills` form the `pipeline` profile,
-which also installs `core` (13 skills total). Select it with `--with agent-pipeline` or in the
-picker; it is not part of the defaults. `/to-spec` turns the current conversation into a spec,
+which also installs `core` (13 skills total). Select it in the picker (or with
+`--with agent-pipeline` for unattended runs); it is not part of the defaults. `/to-spec` turns the current conversation into a spec,
 `/to-tickets` cuts it into tracer-bullet tickets with blocking edges, and `/implement` resolves
 one ticket at a time. Run each frontier ticket in order, in the current checkout, and commit
 there; there is no automatic spec-to-merge loop.

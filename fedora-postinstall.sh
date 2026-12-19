@@ -929,14 +929,53 @@ run_menu() {
     # so a stray ENTER through the categories cannot install anything unseen.
     for s in "${all[@]}"; do checked[$s]=0; done
 
-    local cat=0 cur=0 key key_rc reviewing=0
+    local cat=0 cur=0 key key_rc reviewing=0 profiling=0
+    local profile_choice="${AGENT_SKILLS_PROFILE:-core}"
     local total_categories=${#MENU_CATEGORY_NAMES[@]}
-    local vis top i mark selected_here selected_total nw=0 l
-    local -a members sel=()
+    local vis top i mark selected_here selected_total nw=0 l p pdesc
+    local -a members sel=() profiles=(core extras full)
     for s in "${all[@]}"; do l=${#s}; (( l > nw )) && nw=$l; done
     nw=$(( nw + 2 ))
 
     while true; do
+        if (( profiling == 1 )); then
+            clear 2>/dev/null || true
+            echo -e "${BOLD}==> Agent skills profile${NC}"
+            echo -e "    ↑/↓ move · SPACE choose · ENTER next · b back · q quit\n"
+            for (( i = 0; i < ${#profiles[@]}; i++ )); do
+                p="${profiles[$i]}"
+                mark=" "
+                [[ "$profile_choice" == "$p" ]] && mark="x"
+                case "$p" in
+                    core)   pdesc="9 skills — grilling, tdd, code-review and more (default)" ;;
+                    extras) pdesc="core + pr, research, prototype, retro, improve-codebase-architecture, wait-what" ;;
+                    full)   pdesc="extras + to-questionnaire, wizard, grill-me" ;;
+                esac
+                if (( i == cur )); then
+                    printf "${BOLD}\e[7m  %d) [%s] %-6s %s\e[0m${NC}\n" \
+                        "$((i+1))" "$mark" "$p" "$pdesc"
+                else
+                    printf "  %d) [%s] %-6s %s\n" "$((i+1))" "$mark" "$p" "$pdesc"
+                fi
+            done
+            printf "\n    Profile: %s\n\n" "$profile_choice"
+
+            read_menu_key; key_rc=$?
+            (( key_rc == 2 )) && continue
+            (( key_rc == 1 )) && { echo; err "Menu input closed."; exit 0; }
+            key="$KEY"
+            case "$key" in
+                $'\e[A') (( cur > 0 )) && cur=$(( cur - 1 )) ;;
+                $'\e[B') (( cur < ${#profiles[@]} - 1 )) && cur=$(( cur + 1 )) ;;
+                ' ') profile_choice="${profiles[$cur]}" ;;
+                ''|$'\n'|$'\r') profiling=0; reviewing=1 ;;
+                b|B) profiling=0
+                     cat=$(( total_categories - 1 )); cur=0 ;;
+                q|Q) echo; err "Cancelled."; exit 0 ;;
+            esac
+            continue
+        fi
+
         if (( reviewing == 0 )); then
             read -ra members <<<"${MENU_CATEGORY_MEMBERS[$cat]}"
 
@@ -1004,6 +1043,13 @@ run_menu() {
                 ''|$'\n'|$'\r')
                     if (( cat < total_categories - 1 )); then
                         cat=$(( cat + 1 )); cur=0
+                    elif [[ ${checked[agent-skills]} -eq 1 ]]; then
+                        profiling=1
+                        case "$profile_choice" in
+                            extras) cur=1 ;;
+                            full)   cur=2 ;;
+                            *)      cur=0 ;;
+                        esac
                     else
                         reviewing=1
                     fi
@@ -1028,7 +1074,12 @@ run_menu() {
         echo -e "${BOLD}==> Review selection${NC}  (${selected_total} sections)"
         echo -e "    ENTER install · b back · q quit\n"
         for (( i = 0; i < selected_total && i < vis; i++ )); do
-            printf "  [x] %s\n" "${sel[$i]}"
+            s="${sel[$i]}"
+            if [[ "$s" == "agent-skills" ]]; then
+                printf "  [x] %s (%s)\n" "$s" "$profile_choice"
+            else
+                printf "  [x] %s\n" "$s"
+            fi
         done
         if (( selected_total > vis )); then
             printf "  ... and %d more\n" "$(( selected_total - vis ))"
@@ -1055,6 +1106,10 @@ run_menu() {
         exit 0
     fi
     ONLY_SECTIONS=$(IFS=,; echo "${sel[*]}")
+    if [[ ${checked[agent-skills]} -eq 1 ]]; then
+        AGENT_SKILLS_PROFILE="$profile_choice"
+        log "Selected agent-skills profile: $AGENT_SKILLS_PROFILE"
+    fi
     log "Selected: $ONLY_SECTIONS"
 }
 

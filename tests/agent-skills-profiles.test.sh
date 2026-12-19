@@ -19,6 +19,10 @@ assert_contains "$SCRIPT" 'AGENT_SKILLS_EXTRAS=(pr research prototype retro impr
 assert_contains "$SCRIPT" 'AGENT_SKILLS_OPTIONAL=(to-questionnaire wizard grill-me)'
 assert_contains "$SCRIPT" 'AGENT_SKILLS_PIPELINE=(to-spec to-tickets implement setup-matt-pocock-skills)'
 assert_contains "$README" '| `agent-skills`'
+# The picker offers the profiles with X marks instead of requiring a flag.
+assert_contains "$SCRIPT" '==> Agent skills profile'
+assert_contains "$SCRIPT" 'SPACE choose · ENTER next'
+assert_contains "$README" 'a profile step'
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

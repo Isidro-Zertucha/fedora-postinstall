@@ -20,8 +20,8 @@ assert_contains "$SCRIPT" 'latest_github_asset "felipebz/javm" "$suffix"'
 assert_contains "$SCRIPT" 'javm install 25 (or pin .java-version)'
 assert_contains "$SCRIPT" "javm init fish | source"
 assert_contains "$SCRIPT" 'eval "$(javm init bash)"'
-assert_contains "$SCRIPT" '[dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, Rust (rustup), Flutter (FVM), Java (javm)'
-assert_contains "$README" '| `dev`'
+assert_contains "$SCRIPT" '[javm]="javm — Java/JDK version manager"'
+assert_contains "$README" '| `javm`'
 assert_contains "$README" 'javm'
 assert_contains "$README" '.java-version'
 

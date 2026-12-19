@@ -36,10 +36,10 @@ STUBS
         "printf 'RESULT sections=%s profile=%s\\n' \"\$ONLY_SECTIONS\" \"\${AGENT_SKILLS_PROFILE:-}\""
 } > "$tmp/harness.sh"
 
-# Four rights open Gaming; eleven downs put the cursor on anvildroid (index 11
-# of 12 members). The extra keys are the ones a terminal driver can emit: none
-# may change the selection.
-KEYS='\e[C\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e\e[5~\e[6~\e[H\e[F\e[1;5A\e[1;5Bq'
+# Eight rights open Game launchers; nine downs put the cursor on anvildroid
+# (index 9 of 10 members). The extra keys are the ones a terminal driver can
+# emit: none may change the selection.
+KEYS='\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e\e[5~\e[6~\e[H\e[F\e[1;5A\e[1;5Bq'
 
 for rows in 30 24 16; do
     printf '%b' "$KEYS" > "$tmp/in"
@@ -54,7 +54,7 @@ for rows in 30 24 16; do
 
     rows_drawn=$(grep -Ec '^[[:space:]]*[0-9]+\) \[[ x]\]' "$tmp/frame" || true)
     case "$rows" in
-        30|24) expected_rows=12 ;;
+        30|24) expected_rows=10 ;;
         16)    expected_rows=8 ;;
     esac
     [[ "$rows_drawn" == "$expected_rows" ]] ||
@@ -63,11 +63,11 @@ for rows in 30 24 16; do
     total_lines=$(wc -l < "$tmp/frame")
     (( total_lines <= rows )) || fail "frame overflows $rows rows: $total_lines lines"
 
-    grep -Fq '12) [ ] anvildroid' "$tmp/frame" ||
+    grep -Fq '10) [ ] anvildroid' "$tmp/frame" ||
         fail "at $rows rows the cursor row (anvildroid) is not visible"
 
     # Reverse video must be on that row, not on a row scrolled out of view.
-    grep -Fq $'\e[7m  12) [ ] anvildroid' "$tmp/out" ||
+    grep -Fq $'\e[7m  10) [ ] anvildroid' "$tmp/out" ||
         fail "at $rows rows the highlighted row is not anvildroid"
 
     if (( rows == 16 )); then
@@ -88,11 +88,11 @@ grep -Fq '2) [x] base' "$tmp/out" && fail 'base must not start pre-checked'
 printf '%b' '\e[C\e[C\e[Cq' > "$tmp/in"
 TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
     < "$tmp/in" > "$tmp/out" || fail 'pty category run failed'
-grep -Fq 'step 4/7: Development' "$tmp/out" || fail 'right arrow did not advance category'
+grep -Fq 'step 4/13: Utilities' "$tmp/out" || fail 'right arrow did not advance category'
 [[ $(grep -Fc 'Cancelled.' "$tmp/out") -eq 1 ]] || fail 'ESC or arrows quit the picker early'
 
 # Selecting anvildroid surfaces its risk notice before the install is confirmed.
-printf '%b' '\e[C\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B \e[C\e[C\nq' > "$tmp/in"
+printf '%b' '\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B \e[C\e[C\e[C\e[C\nq' > "$tmp/in"
 TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
     < "$tmp/in" > "$tmp/out" || fail 'pty review run failed'
 grep -Fq '==> Review selection' "$tmp/out" || fail 'review screen was not reached'
@@ -105,7 +105,7 @@ grep -Fq 'not GNOME or X11' "$tmp/out" ||
 
 # Marking agent-skills opens a profile step whose options are X-marked; choosing
 # extras is carried into review and into AGENT_SKILLS_PROFILE.
-printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B \n\n\n\n\e[B \n\n' > "$tmp/in"
+printf '%b' '\e[C\e[C\e[C\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B \n\n\n\n\n\n\n\e[B \n\n' > "$tmp/in"
 TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
     < "$tmp/in" > "$tmp/out" || fail 'pty agent-skills profile run failed'
 grep -Fq '==> Agent skills profile' "$tmp/out" ||
@@ -120,7 +120,7 @@ grep -Fq 'RESULT sections=agent-skills profile=extras' "$tmp/out" ||
     fail 'picker did not set the chosen agent-skills profile'
 
 # Enter accepts the default core profile without extra keys.
-printf '%b' '\e[C\e[C\e[C\e[B\e[B\e[B \n\n\n\n\n\n' > "$tmp/in"
+printf '%b' '\e[C\e[C\e[C\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B \n\n\n\n\n\n\n\n\n' > "$tmp/in"
 TERM=xterm script -q -c "stty rows 24 cols 100; bash '$tmp/harness.sh'" /dev/null \
     < "$tmp/in" > "$tmp/out" || fail 'pty agent-skills default profile run failed'
 grep -Fq '[x] agent-skills (core)' "$tmp/out" ||

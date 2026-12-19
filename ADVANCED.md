@@ -38,7 +38,7 @@ Run section names with `--list` first if you need the exact identifiers. With th
 everything after `--` goes to the script:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh | sudo bash -s -- --only codecs,gaming
+curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh | sudo bash -s -- --only codecs,steam
 
 curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh | sudo bash -s -- --with privacy --dns cloudflare
 ```

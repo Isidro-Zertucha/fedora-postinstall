@@ -6,93 +6,43 @@
 #   base     dnf tuning, update, RPM Fusion, firmware (LVFS), boot tweak, update-all
 #   codecs   full ffmpeg, GStreamer, per-GPU hardware video acceleration
 #   nvidia   proprietary driver + CUDA/NVENC + Secure Boot signing (auto-detected)
-#   flatpak  Flathub (unfiltered) + Flatseal + Warehouse + Gear Lever
-#            + Extension Manager (GNOME)
-#   snapper  Btrfs snapshots per dnf transaction + GRUB rollback submenu
-#            + Btrfs Assistant GUI
-#   media    mpv (lightweight player), yt-dlp, EasyEffects (EQ + mic de-noising),
-#            aptX Bluetooth codec
+#   flatpak  Flathub repository (unfiltered)
+#   snapper  Btrfs snapshots per dnf transaction + GRUB rollback submenu + GUI
 #   virt     KVM/QEMU + virt-manager
-#   qol      archives, fonts (incl. MS core fonts), monitors (htop/btop/Mission
-#            Center), Aura live wallpapers, tldr, desktop extras
-#   morrow   Morrow — local-first notes/PKM workspace replacing Obsidian. Reads
+#
+# Optional sections (only with --with, or pick them in the interactive picker):
+#   The catalog is intentionally granular: applications and tools are individual
+#   checkboxes; only drivers, tweaks and coherent packages stay grouped.
+#   System: privacy, automount, tailscale, protonvpn, battery, legion, asus,
+#           solaar, piper, openrgb, input-remapper, openmouse, printing
+#   Desktop: flatseal, warehouse, gearlever, extension-manager, appearance,
+#           mycomputer, mousam, gsconnect, aura, disk-usage, gnome-tweaks
+#   Utilities: archives, fonts, msttcorefonts, htop, btop, fastfetch, tldr,
+#           wl-clipboard, mission-center
+#   Dev tools: git, gh, build-tools, zsh, tmux, jq, ripgrep, fd-find, fzf,
+#           script, podman, podman-desktop, distrobox
+#   Languages: nvm, uv, go, rust, fvm, javm
+#   Editors & AI: vscode, dbeaver, orca, opencode, cli-anything, agent-skills,
+#           agent-pipeline, agent-guardrails, engram
+#   Gaming: steam, gamescope, mangohud, goverlay, vkbasalt, gamemode,
+#           protontricks, protonplus, gametweaks
+#   Game launchers: faugus, lutris, heroic, wine, aurora, heronite, fastclient,
+#           fullsteam, nexus, anvildroid
+#   Media: mpv, ytdlp, easyeffects, aptx, streaming, ytdlgui, limusic
+#   Creativity: gimp, inkscape, krita, kdenlive, drift, audacity, blender,
+#           drawio, upscayl, photos
+#   Communication: discord, telegram, whatsapp, slack, quoth
+#   Productivity: foliate, newsflash, browser, localsend, freefilesync,
+#           syncthing, onlyoffice, morrow
+#   morrow      Morrow — local-first notes/PKM workspace replacing Obsidian. Reads
 #            existing Obsidian Markdown vaults; self-updating AppImage in the
 #            user's app folder, SHA-256 verified
-#   automount Labeled internal BTRFS/ext4 drives mounted at boot under
-#            /run/media/system/<LABEL> — Bazzite model, Fedora-native service
-#
-# Optional sections (only with --with):
-#   legion      Lenovo Legion power modes (verifies native kernel support first)
-#   asus        asusctl + supergfxctl + rog-control-center GUI + keyboard
-#               backlight (ASUS laptops, asus-linux.org COPR)
-#   battery     charge threshold (default 80%) — vendor-neutral, detected at
-#               runtime from the power_supply sysfs class, so Lenovo/ASUS/
-#               ThinkPad/Huawei/Framework are all the same code path
-#   peripherals Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper
-#               — all from Fedora's own repos, no COPR and no out-of-tree
-#               kernel modules
-#   openmouse   OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+
-#               mice, including ODM receivers Solaar/Piper do not reach
-#   printing    printers and scanners over IPP/eSCL — CUPS, AirScan and a GUI
-#               for each, with mDNS discovery; no vendor drivers
-#   appearance  KDE polish — icon theme with original third-party brand icons,
-#               Darkly style and window buttons (Material-minimal), square
-#               maximised corners, Dolphin look. KDE-only; the Caelestia shell
-#               is documented in CAELESTIA.md
-#   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
-#   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go,
-#               Rust (rustup), Flutter (FVM), Java (javm), VS Code,
-#               DBeaver Community, Orca (Agent Development Environment), OpenCode
-#   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
-#               OpenCode /cli-anything commands (uv tool, PyPI)
-#   agent-skills  curated Pocock skills (core/extras/full profiles) for OpenCode 2
-#   agent-pipeline  spec → tickets → implement, sequentially in one workspace
-#   agent-guardrails  OpenCode AGENTS.md rules + a secret deny-list (opt-in)
-#   engram      Engram persistent memory for OpenCode (binary + plugin + MCP)
-#   wine        Wine + winetricks CLI (not needed for Faugus, Steam, etc.)
-#   lutris      Lutris game launcher (Epic/GOG/emulators/install scripts)
-#   heroic      Heroic Games Launcher — GOG/Epic/Amazon libraries (Flatpak)
-#   photos      Ente Photos — end-to-end encrypted photo backup (verified Flathub)
-#   gametweaks  scx_lavd scheduler as a TOGGLE (stock kernel), split_lock_detect=off
-#   gaming      Steam, gamescope, MangoHud (64- and 32-bit overlay), GOverlay,
-#               vkBasalt, GameMode, protontricks, ProtonPlus,
-#               vm.max_map_count tweak
-#   faugus      Faugus Launcher — minimal UMU/Proton launcher (native COPR)
-#   streaming   OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming
-#   creative    GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io — Flatpaks
-#   discord     Discord (official RPM, self-updating)
-#   telegram    Telegram (Flathub)
-#   whatsapp    ZapFast — native WhatsApp companion client (signed RPM repo)
-#   slack       Slack (Flathub)
-#   reading       Foliate PDF/e-book reader + free offline voice — native dnf
-#   browser       Brave — Flathub (Brave's own build; their vendor RPM repo
-#                 would risk the next dnf system-upgrade)
-#   filesharing   LocalSend + FreeFileSync (Flathub), Syncthing (Fedora native
-#                 + per-user systemd service)
-#   onlyoffice  ONLYOFFICE Desktop Editors — OOXML-native office suite (Flathub)
-#               Fedora already ships LibreOffice, so this one stays opt-in.
-#   mycomputer  "My Computer" drives/volumes panel for GNOME Files (Nautilus
-#               extension, upstream COPR — needs Fedora 43+ and Nautilus)
 #   aurora      Aurora game launcher — BETA, latest release Fedora RPM.
 #               Release candidate, NOT for daily use. Opt-in only.
-#   mousam      Mousam weather desktop widget — verified Flathub
-#   fastclient  FastClient Minecraft launcher — self-updating official AppImage
-#               (no upstream digest; the RPM build refuses to self-update)
-#   fullsteam   Full Steam Ahead — import games into Steam (verified Flathub)
 #   limusic     limusic audio player — self-updating latest-release AppImage.
-#   nexus       Nexus Launcher — Microsoft Store / Xbox games, latest AppImage
 #   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest
 #               release official Fedora RPM, SHA-256 verified
-#   quoth       Quoth — offline private voice dictation (signed upstream Flatpak,
-#               Wayland x86_64 only; X11 is not supported)
-#   anvildroid  AnvilDroid + Waydroid for Android games (COD Mobile). Opt-in:
-#               AMD/Mesa default, NVIDIA needs explicit opt-in, no spoofing
-#               automation, no anti-cheat claims
-#   tailscale   Tailscale mesh VPN from Fedora's own repos + official systray
-#               configured for the desktop user. Login stays manual
-#   protonvpn   Proton VPN GUI + CLI from Proton's official per-Fedora repo,
-#               key fingerprint verified before import. Opt-in vendor repo
-
+#
 # Runtime toggles (after gametweaks is installed):
 #   sudo ./fedora-postinstall.sh --scx on|off|status|boot-on|boot-off
 #   (or the installed shortcut:  scx-toggle on|off|status|boot-on|boot-off)
@@ -122,8 +72,8 @@
 #   sudo ./fedora-postinstall.sh --with legion,gametweaks
 #   sudo ./fedora-postinstall.sh --parallel 1               # bad network: serial downloads
 #   sudo ./fedora-postinstall.sh --parallel 10              # force max parallelism
-#   sudo ./fedora-postinstall.sh --only codecs,gaming
-#   sudo ./fedora-postinstall.sh --skip virt,media
+#   sudo ./fedora-postinstall.sh --only codecs,steam
+#   sudo ./fedora-postinstall.sh --skip virt,mpv
 #   sudo ./fedora-postinstall.sh --list
 #
 # Safe to re-run: every step is idempotent.
@@ -136,8 +86,8 @@ set -uo pipefail
 LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
-DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)
-OPTIONAL_SECTIONS=(privacy automount legion asus battery peripherals openmouse printing appearance distrobox dev cli-anything agent-skills agent-pipeline agent-guardrails engram wine lutris heroic gametweaks gaming faugus streaming creative discord telegram whatsapp slack reading browser filesharing photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic nexus ytdlgui morrow quoth anvildroid tailscale protonvpn)
+DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center git gh build-tools zsh tmux jq ripgrep fd-find fzf script podman podman-desktop distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid mpv ytdlp easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -694,59 +644,118 @@ declare -A SECTION_DESC=(
     [base]="dnf tuning, update, RPM Fusion, firmware, boot tweak"
     [codecs]="full ffmpeg, GStreamer, hardware video acceleration"
     [nvidia]="proprietary driver + CUDA/NVENC (auto-skips if no NVIDIA)"
-    [flatpak]="Flathub + Flatseal + Warehouse + Gear Lever (+ Ext Manager on GNOME)"
-    [gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus"
-    [faugus]="Faugus Launcher — minimal UMU/Proton launcher (native COPR)"
-    [heronite]="Heronite game library and launcher (latest Fedora RPM, SHA-256 verified)"
+    [flatpak]="Flatpak + Flathub repository (unfiltered)"
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
-    [media]="mpv video player, yt-dlp downloads, EasyEffects EQ + RNNoise, aptX"
-    [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
-    [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, Rust (rustup), Flutter (FVM), Java (javm), VS Code, DBeaver, Orca, OpenCode"
+    [virt]="KVM/QEMU + virt-manager"
+    [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
+    [tailscale]="Tailscale mesh VPN from Fedora repos + official systray for your user"
+    [protonvpn]="Proton VPN GUI + CLI from Proton's official Fedora repo (Stealth capable)"
+    [battery]="charge cap at 80% — any vendor, persists reboot/resume"
+    [legion]="Lenovo Legion power modes (native kernel check)"
+    [asus]="asusctl + supergfxctl + rog-control-center + keyboard backlight (ASUS laptops)"
+    [solaar]="Solaar — Logitech HID++ pairing, battery, per-device settings (Fedora repo)"
+    [piper]="Piper + ratbagd — gaming mice DPI, buttons and LEDs (Fedora repo)"
+    [openrgb]="OpenRGB — RGB lighting control (Fedora repo)"
+    [input-remapper]="input-remapper — remap keys/mouse buttons + daemon (Fedora repo)"
+    [openmouse]="OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+ mice"
+    [printing]="CUPS printers + AirScan scanners (IPP/eSCL), with a GUI for each"
+    [flatseal]="Flatseal — Flatpak permissions manager (Flathub)"
+    [warehouse]="Warehouse — Flatpak rollback, runtimes and leftover data (Flathub)"
+    [gearlever]="Gear Lever — AppImage integration and updates (Flathub)"
+    [extension-manager]="Extension Manager — GNOME Shell extensions (Flathub, GNOME only)"
+    [appearance]="KDE polish — Willow Light icons with original app logos, Darkly buttons, translucent Dolphin"
+    [mycomputer]="'My Computer' drives panel for GNOME Files (Nautilus)"
+    [mousam]="Mousam — weather desktop widget (Flathub)"
+    [gsconnect]="GSConnect — KDE Connect for GNOME, phone integration (Fedora package)"
+    [aura]="Aura — live wallpapers (upstream installer; GNOME experimental)"
+    [disk-usage]="disk usage viewer for KDE (Filelight) or COSMIC (Baobab)"
+    [gnome-tweaks]="GNOME Tweaks — shell/theme/font settings (GNOME only)"
+    [archives]="archive formats (unzip, 7zip, unrar) + desktop archive GUI"
+    [fonts]="open fonts — Noto, JetBrains Mono, Fira Code + metric MS substitutes"
+    [msttcorefonts]="Microsoft core fonts (verified download + cabextract)"
+    [htop]="htop — interactive terminal process viewer"
+    [btop]="btop — resource monitor with graphs (terminal)"
+    [fastfetch]="fastfetch — system information display (terminal)"
+    [tldr]="tldr — simplified man pages with community examples"
+    [wl-clipboard]="wl-clipboard — Wayland clipboard CLI (wl-copy/wl-paste)"
+    [mission-center]="Mission Center — graphical system monitor with GPU/VRAM (Flathub)"
+    [git]="Git version control"
+    [gh]="GitHub CLI (gh)"
+    [build-tools]="C/C++ build toolchain — make, gcc, gcc-c++"
+    [zsh]="Zsh shell"
+    [tmux]="tmux — terminal multiplexer"
+    [jq]="jq — JSON command-line processor"
+    [ripgrep]="ripgrep — fast recursive search (rg)"
+    [fd-find]="fd-find — simple, fast find alternative (fd)"
+    [fzf]="fzf — command-line fuzzy finder"
+    [script]="terminal session recorder (util-linux-script)"
+    [podman]="Podman-as-Docker — docker alias, Compose v2, rootless API socket"
+    [podman-desktop]="Podman Desktop — container GUI over the rootless socket (Flathub)"
+    [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
+    [nvm]="nvm + Node.js LTS"
+    [uv]="uv — Python project/tool manager"
+    [go]="Go toolchain (golang)"
+    [rust]="Rust via rustup — stable, rustc, cargo, rustfmt, clippy"
+    [fvm]="FVM — Flutter Version Management (SDKs downloaded on demand)"
+    [javm]="javm — Java/JDK version manager"
+    [vscode]="VS Code from Microsoft repo"
+    [dbeaver]="DBeaver Community — database IDE (Flathub)"
+    [orca]="Orca — Stably's Agent Development Environment + orca-ide CLI (latest RPM)"
+    [opencode]="OpenCode 2 — terminal AI coding agent (per-user installer)"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
     [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
     [agent-guardrails]="proportionality rules + secret deny-list for OpenCode"
     [engram]="persistent memory for OpenCode (SQLite + MCP)"
-    [virt]="KVM/QEMU + virt-manager"
-    [qol]="fonts, archives, monitors (+ Mission Center), Aura wallpapers, desktop extras"
-    [legion]="Lenovo Legion power modes (native kernel check)"
-    [asus]="asusctl + supergfxctl + rog-control-center + keyboard backlight (ASUS laptops)"
-    [battery]="charge cap at 80% — any vendor, persists reboot/resume"
-    [peripherals]="Solaar (Logitech), Piper (gaming mice), OpenRGB, input-remapper"
-    [openmouse]="OpenMouse Desktop — native DPI/polling/buttons/LEDs for 100+ mice"
-    [printing]="CUPS printers + AirScan scanners (IPP/eSCL), with a GUI for each"
-    [appearance]="KDE polish — Willow Light icons with original app logos, Darkly buttons, translucent Dolphin"
-    [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
-    [wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"
+    [steam]="Steam + steam-devices (RPM Fusion Steam repo)"
+    [gamescope]="gamescope — gaming compositor"
+    [mangohud]="MangoHud + 32-bit overlay stack"
+    [goverlay]="GOverlay — graphical MangoHud configurator"
+    [vkbasalt]="vkBasalt — Vulkan post-processing layer"
+    [gamemode]="GameMode — CPU/GPU game performance governor"
+    [protontricks]="protontricks — Winetricks for Proton prefixes"
+    [protonplus]="ProtonPlus — GE-Proton manager (Flathub)"
+    [gametweaks]="scx_lavd game-mode toggle, split-lock off, vm.max_map_count tweak"
+    [faugus]="Faugus Launcher — minimal UMU/Proton launcher (native COPR)"
     [lutris]="launcher for Epic/GOG/emulators/install scripts"
     [heroic]="GOG/Epic/Amazon library launcher (Flathub)"
+    [wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"
+    [aurora]="Aurora game launcher — BETA (latest release), not for daily use"
+    [heronite]="Heronite game library and launcher (latest Fedora RPM, SHA-256 verified)"
+    [fastclient]="FastClient — Minecraft launcher (self-updating AppImage)"
+    [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
+    [nexus]="Nexus Launcher — Microsoft Store / Xbox games (latest AppImage)"
+    [anvildroid]="AnvilDroid + Waydroid for Android games (COD Mobile) — AMD/Mesa default, NVIDIA opt-in"
+    [mpv]="mpv — lightweight media player"
+    [ytdlp]="yt-dlp — video/audio downloader (CLI)"
+    [easyeffects]="EasyEffects — per-device EQ, RNNoise mic noise reduction (Flathub)"
+    [aptx]="aptX Bluetooth codec (PipeWire, RPM Fusion)"
+    [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
+    [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
+    [limusic]="limusic — music player (latest self-updating AppImage)"
+    [gimp]="GIMP — raster image editor (Flathub)"
+    [inkscape]="Inkscape — vector graphics editor (Flathub)"
+    [krita]="Krita — digital painting/animation (Flathub)"
+    [kdenlive]="Kdenlive — video editor (Flathub)"
+    [drift]="Drift — quick-export video editor (Flathub)"
+    [audacity]="Audacity — audio editor (Flathub)"
+    [blender]="Blender — 3D creation suite (Flathub)"
+    [drawio]="draw.io Desktop — diagrams, flowcharts, UML (Flathub)"
+    [upscayl]="Upscayl — AI image upscaler (Flathub)"
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
-    [gametweaks]="scx_lavd game-mode toggle, split-lock off"
-    [creative]="GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io"
     [discord]="Discord (official RPM, self-updating)"
     [telegram]="Telegram (Flathub)"
     [whatsapp]="ZapFast — native WhatsApp companion client (signed repo)"
     [slack]="Slack — team chat (Flathub)"
-    [reading]="Foliate PDF/e-book reader + NewsFlash RSS + natural voice (native)"
-    [browser]="Brave — Chromium-based browser (Flathub, official build)"
-    [filesharing]="LocalSend (LAN transfer), FreeFileSync + RealTimeSync, Syncthing"
-    [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
-    [mycomputer]="'My Computer' drives panel for GNOME Files (Nautilus)"
-    [upscayl]="Upscayl — AI image upscaler (Flathub)"
-    [aurora]="Aurora game launcher — BETA (latest release), not for daily use"
-    [mousam]="Mousam — weather desktop widget (Flathub)"
-    [gsconnect]="GSConnect — KDE Connect for GNOME, phone integration (Fedora package)"
-    [fastclient]="FastClient — Minecraft launcher (self-updating AppImage)"
-    [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (self-updating AppImage)"
-    [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
-    [limusic]="limusic — music player (latest self-updating AppImage)"
-    [nexus]="Nexus Launcher — Microsoft Store / Xbox games (latest AppImage)"
-    [ytdlgui]="Open Video Downloader — GUI for yt-dlp (latest official RPM)"
     [quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"
-    [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
-    [anvildroid]="AnvilDroid + Waydroid for Android games (COD Mobile) — AMD/Mesa default, NVIDIA opt-in"
-    [tailscale]="Tailscale mesh VPN from Fedora repos + official systray for your user"
-    [protonvpn]="Proton VPN GUI + CLI from Proton's official Fedora repo (Stealth capable)"
+    [foliate]="Foliate PDF/e-book reader + natural narration (native)"
+    [newsflash]="NewsFlash — RSS feed reader (Flathub)"
+    [browser]="Brave — Chromium-based browser (Flathub, official build)"
+    [localsend]="LocalSend — AirDrop-style LAN file transfer (Flathub)"
+    [freefilesync]="FreeFileSync + RealTimeSync — comparison-first folder sync (Flathub)"
+    [syncthing]="Syncthing — continuous private sync + per-user service (Fedora repo)"
+    [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
+    [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (self-updating AppImage)"
 )
 
 # Risk notices shown on the review screen, before the user confirms. Sections
@@ -760,20 +769,32 @@ declare -A SECTION_NOTICE=(
 MENU_CATEGORY_NAMES=(
     "System"
     "Hardware"
-    "Desktop & info"
-    "Development"
+    "Desktop"
+    "Utilities"
+    "Dev tools"
+    "Languages"
+    "Editors & AI"
     "Gaming"
-    "Media & creativity"
+    "Game launchers"
+    "Media"
+    "Creativity"
+    "Communication"
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
     "privacy base codecs snapper virt tailscale protonvpn"
-    "nvidia automount battery legion asus peripherals openmouse printing"
-    "flatpak qol appearance mycomputer mousam gsconnect"
-    "dev distrobox cli-anything agent-skills agent-pipeline agent-guardrails engram"
-    "gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
-    "media streaming creative photos upscayl limusic ytdlgui"
-    "discord telegram whatsapp slack reading browser filesharing onlyoffice morrow quoth"
+    "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
+    "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"
+    "archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"
+    "git gh build-tools zsh tmux jq ripgrep fd-find fzf script podman podman-desktop distrobox"
+    "nvm uv go rust fvm javm"
+    "vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram"
+    "steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks"
+    "faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid"
+    "mpv ytdlp easyeffects aptx streaming ytdlgui limusic"
+    "gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"
+    "discord telegram whatsapp slack quoth"
+    "foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
@@ -1513,42 +1534,47 @@ section_nvidia() {
 }
 
 section_flatpak() {
-    header "FLATPAK — Flathub + app bundle"
+    header "FLATPAK — Flathub (unfiltered)"
 
     step "Flatpak + Flathub (system-wide)" ensure_flatpak
     flatpak remote-modify flathub --no-filter --enable 2>/dev/null || true
     ok "Flathub enabled and unfiltered"
+}
 
+section_flatseal() {
+    header "FLATSEAL — Flatpak permission manager"
+
+    step "Flatpak + Flathub" ensure_flatpak
     step "Flatseal (Flatpak permission manager)" \
         flatpak install -y --noninteractive flathub com.github.tchx84.Flatseal
+}
 
-    # Warehouse complements Flatseal rather than duplicating it: Flatseal edits
-    # permissions, Warehouse handles the rest of the lifecycle — downgrading to
-    # a previous commit when an update breaks an app, pinning runtimes, masking
-    # updates, and wiping leftover user data. Rolling back is the reason it is
-    # here; doing it by hand means hunting commit hashes for 'flatpak update
-    # --commit='.
+section_warehouse() {
+    header "WAREHOUSE — Flatpak lifecycle manager"
+
+    step "Flatpak + Flathub" ensure_flatpak
     step "Warehouse (Flatpak lifecycle: rollback, runtimes, user data)" \
         flatpak install -y --noninteractive flathub io.github.flattool.Warehouse
+}
 
-    # AppImages arrive as loose executables with no desktop entry, no icon and
-    # no update path. Gear Lever integrates them into the menu and updates them
-    # in place, which is the only thing that makes them tolerable long-term.
+section_gearlever() {
+    header "GEAR LEVER — AppImage integration and updates"
+
+    step "Flatpak + Flathub" ensure_flatpak
     step "Gear Lever (AppImage integration & updates)" \
         flatpak install -y --noninteractive flathub it.mijorus.gearlever
+}
 
-    if has_gnome; then
-        step "Extension Manager (GNOME extensions)" \
-            flatpak install -y --noninteractive flathub com.mattjakeman.ExtensionManager
+section_extension-manager() {
+    header "EXTENSION MANAGER — GNOME Shell extensions"
+
+    if ! has_gnome; then
+        ok "GNOME-only — skipped on this desktop"
+        return
     fi
-    if has_kde; then
-        # KDE manages extensions/widgets natively; Flatseal covers permissions.
-        ok "KDE detected — Discover + System Settings cover the GNOME-only tools"
-    fi
-    if has_cosmic; then
-        # COSMIC Store reads the system remotes, so Flathub is enough here.
-        ok "COSMIC detected — COSMIC Store picks up Flathub; Flatseal covers permissions"
-    fi
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Extension Manager (GNOME extensions)" \
+        flatpak install -y --noninteractive flathub com.mattjakeman.ExtensionManager
 }
 
 section_automount() {
@@ -1672,43 +1698,61 @@ section_gsconnect() {
     warn "Pairing needs KDE Connect ports: sudo firewall-cmd --permanent --zone=home --add-service=kdeconnect && sudo firewall-cmd --reload (use your Wi-Fi zone)"
 }
 
-section_gaming() {
-    header "GAMING — Steam, gamescope, MangoHud, GOverlay, vkBasalt, ProtonPlus"
+section_steam() {
+    header "STEAM — Steam + steam-devices"
 
     step "Enable RPM Fusion Steam repo" bash -c \
         'dnf config-manager setopt rpmfusion-nonfree-steam.enabled=1 2>/dev/null ||
          dnf config-manager --set-enabled rpmfusion-nonfree-steam 2>/dev/null || true'
 
-    step "Install gaming stack" dnf -y install \
-        steam steam-devices gamescope mangohud goverlay vkBasalt gamemode \
-        protontricks
+    step "Install Steam" dnf -y install steam steam-devices
+}
+
+section_gamescope() {
+    header "GAMESCOPE — gaming compositor"
+    step "gamescope" dnf -y install gamescope
+}
+
+section_mangohud() {
+    header "MANGOHUD — performance overlay"
+
+    step "MangoHud" dnf -y install mangohud
 
     # MangoHud's Vulkan layer is arch-specific: without the i686 build the
     # overlay silently never appears in 32-bit games (many older Steam titles).
     step_soft "32-bit graphics stack (MangoHud overlay included)" dnf -y install \
         mesa-vulkan-drivers.i686 mesa-dri-drivers.i686 mangohud.i686
 
+    ok "Tip: launch options →  gamescope -f -- mangohud %command%"
+}
+
+section_goverlay() {
+    header "GOVERLAY — graphical MangoHud configurator"
+    step "GOverlay" dnf -y install goverlay
+    ok "Configure MangoHud graphically with GOverlay"
+}
+
+section_vkbasalt() {
+    header "VKBASALT — Vulkan post-processing"
+    step "vkBasalt" dnf -y install vkBasalt
+}
+
+section_gamemode() {
+    header "GAMEMODE — game performance governor"
+    step "GameMode" dnf -y install gamemode
+}
+
+section_protontricks() {
+    header "PROTONTRICKS — Winetricks for Proton"
+    step "protontricks" dnf -y install protontricks
+}
+
+section_protonplus() {
+    header "PROTONPLUS — GE-Proton manager"
+
     step "Flatpak + Flathub" ensure_flatpak
     step "ProtonPlus (GE-Proton manager)" \
         flatpak install -y --noninteractive flathub com.vysp3r.ProtonPlus
-
-    # SteamOS/Nobara-style: some titles exhaust the default mmap count.
-    # Idempotent AND self-healing: fix the value even if the file already
-    # exists with a wrong number, while preserving any other user tuning in it.
-    if grep -qx 'vm.max_map_count=2147483642' /etc/sysctl.d/99-gaming.conf 2>/dev/null; then
-        ok "vm.max_map_count already at the SteamOS value"
-    else
-        if ! grep -q '^vm.max_map_count=' /etc/sysctl.d/99-gaming.conf 2>/dev/null; then
-            echo "vm.max_map_count=2147483642" >> /etc/sysctl.d/99-gaming.conf
-        else
-            sed -i 's/^vm.max_map_count=.*/vm.max_map_count=2147483642/' /etc/sysctl.d/99-gaming.conf
-        fi
-        sysctl --system >/dev/null 2>&1 || true
-        ok "vm.max_map_count raised (SteamOS value — fixes crashes in some titles)"
-    fi
-
-    ok "Tip: launch options →  gamescope -f -- mangohud %command%"
-    ok "Tip: configure MangoHud graphically with GOverlay"
 }
 
 # Faugus replaces Bottles: a minimal native UMU/Proton launcher that integrates
@@ -1915,21 +1959,33 @@ GRUBPATH
     ok "Caveats: 'snapper rollback' is a no-op on Fedora; /boot (kernel) is not snapshotted"
 }
 
-section_media() {
-    header "MEDIA — mpv, yt-dlp, EasyEffects, aptX"
+section_mpv() {
+    header "MPV — lightweight media player"
+
+    step "mpv (lightweight media player)" dnf -y install mpv
+}
+
+section_ytdlp() {
+    header "YT-DLP — media downloader"
+
+    step "yt-dlp" dnf -y install yt-dlp
+}
+
+section_aptx() {
+    header "APT-X — aptX Bluetooth codec (PipeWire)"
 
     # Fedora cannot ship aptX: the codec is patent-encumbered, so the PipeWire
-    # plugin lives in RPM Fusion. This section can run alone (--only media), so
-    # enable the free repo here instead of assuming `base` ran first.
+    # plugin lives in RPM Fusion. This section can run alone, so enable the
+    # free repo here instead of assuming `base` ran first.
     if ! rpm -q rpmfusion-free-release >/dev/null 2>&1; then
         step "Enable RPM Fusion (free)" dnf -y install \
             "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm"
     fi
     step "aptX Bluetooth codec (PipeWire)" dnf -y install pipewire-codec-aptx
+}
 
-    step "mpv (lightweight media player)" dnf -y install mpv
-
-    step "yt-dlp" dnf -y install yt-dlp
+section_easyeffects() {
+    header "EASYEFFECTS — audio EQ + mic noise reduction"
 
     step "Flatpak + Flathub" ensure_flatpak
     step "EasyEffects (audio EQ + mic noise reduction via RNNoise)" \
@@ -2223,49 +2279,62 @@ configure_javm_shell() {
     ok "javm shell integration added to $rc (open a new shell or reload it)"
 }
 
-section_dev() {
-    header "DEV — tooling, Podman-as-Docker (+ Desktop UI), nvm (Node), uv (Python), Go, Rust, Flutter (FVM), Java (javm), VS Code, Orca, OpenCode"
+section_git() {
+    header "GIT — version control"
+    step "Git" dnf -y install git
+}
 
-    step "Core dev tools" dnf -y install \
-        git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf
+section_gh() {
+    header "GH — GitHub CLI"
+    step "GitHub CLI (gh)" dnf -y install gh
+}
 
+section_build-tools() {
+    header "BUILD TOOLS — C/C++ toolchain"
+    step "C/C++ build tools" dnf -y install make gcc gcc-c++
+}
+
+section_zsh() {
+    header "ZSH — shell"
+    step "Zsh" dnf -y install zsh
+}
+
+section_tmux() {
+    header "TMUX — terminal multiplexer"
+    step "tmux" dnf -y install tmux
+}
+
+section_jq() {
+    header "JQ — JSON processor"
+    step "jq" dnf -y install jq
+}
+
+section_ripgrep() {
+    header "RIPGREP — recursive search"
+    step "ripgrep" dnf -y install ripgrep
+}
+
+section_fd-find() {
+    header "FD-FIND — find alternative"
+    step "fd-find" dnf -y install fd-find
+}
+
+section_fzf() {
+    header "FZF — fuzzy finder"
+    step "fzf" dnf -y install fzf
+}
+
+section_script() {
+    header "SCRIPT — terminal session recorder"
     # `script` (util-linux-script) records terminal sessions and is useful in
     # dev/debug workflows and PTY-based tests.
     step_soft "Terminal session recorder (script/util-linux-script)" \
         dnf -y install util-linux-script
+}
 
-    step "Go toolchain" dnf -y install golang
+section_podman() {
+    header "PODMAN — rootless containers as Docker"
 
-    # --- Rust: rustup (stable toolchain for the real user) ------------------
-    install_rust_user
-
-    # --- Flutter: FVM (standalone; Flutter SDKs downloaded on demand) --------
-    install_fvm_user
-
-    # --- Java: javm (per-user JDK manager; leaves system Java untouched) ------
-    if install_javm_user; then
-        configure_javm_shell
-    fi
-
-    # --- Python: uv (no direct pip usage) ----------------------------------
-    step "uv (Python project/tool manager)" dnf -y install uv
-
-    # --- Node: nvm, installed for the real user ----------------------------
-    # Without a usable home, "$REAL_HOME/.nvm" collapses to "/.nvm" and nvm gets
-    # installed into the filesystem root. Skip rather than make that mess.
-    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
-        warn "No home directory for $REAL_USER — skipping nvm/Node"
-        FAILED_STEPS+=("nvm (no home directory for $REAL_USER)")
-    elif [[ ! -d "$REAL_HOME/.nvm" ]]; then
-        step "Install nvm ($NVM_VERSION) for $REAL_USER" as_user \
-            "curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh | bash"
-        step "Install latest LTS Node via nvm" as_user \
-            "export NVM_DIR=\"$REAL_HOME/.nvm\"; . \"\$NVM_DIR/nvm.sh\"; nvm install --lts"
-    else
-        ok "nvm already installed for $REAL_USER"
-    fi
-
-    # --- Podman as Docker (rootless, daemonless) ---------------------------
     # Desktop spins already ship Podman; this layer restores Docker parity for
     # tools that assume it: the docker CLI, Compose and the Docker API socket.
     if ! command -v podman >/dev/null 2>&1; then
@@ -2308,13 +2377,64 @@ section_dev() {
     else
         ok "docker-compose v2 already in place"
     fi
+}
 
-    # --- Podman Desktop (container GUI over the rootless socket) -------------
+section_podman-desktop() {
+    header "PODMAN DESKTOP — container GUI"
+
     step "Flatpak + Flathub" ensure_flatpak
     step "Podman Desktop (container GUI)" \
         flatpak install -y --noninteractive flathub io.podman_desktop.PodmanDesktop
+}
 
-    # --- VS Code (Microsoft repo) -------------------------------------------
+section_nvm() {
+    header "NVM — Node.js version manager + LTS"
+
+    # Without a usable home, "$REAL_HOME/.nvm" collapses to "/.nvm" and nvm gets
+    # installed into the filesystem root. Skip rather than make that mess.
+    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping nvm/Node"
+        FAILED_STEPS+=("nvm (no home directory for $REAL_USER)")
+    elif [[ ! -d "$REAL_HOME/.nvm" ]]; then
+        step "Install nvm ($NVM_VERSION) for $REAL_USER" as_user \
+            "curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh | bash"
+        step "Install latest LTS Node via nvm" as_user \
+            "export NVM_DIR=\"$REAL_HOME/.nvm\"; . \"\$NVM_DIR/nvm.sh\"; nvm install --lts"
+    else
+        ok "nvm already installed for $REAL_USER"
+    fi
+}
+
+section_uv() {
+    header "UV — Python project/tool manager"
+    step "uv (Python project/tool manager)" dnf -y install uv
+}
+
+section_go() {
+    header "GO — Go toolchain"
+    step "Go toolchain" dnf -y install golang
+}
+
+section_rust() {
+    header "RUST — rustup (stable, rustfmt, clippy)"
+    install_rust_user
+}
+
+section_fvm() {
+    header "FVM — Flutter Version Management"
+    install_fvm_user
+}
+
+section_javm() {
+    header "JAVM — Java/JDK version manager"
+    if install_javm_user; then
+        configure_javm_shell
+    fi
+}
+
+section_vscode() {
+    header "VS CODE — Visual Studio Code"
+
     if ! command -v code >/dev/null 2>&1; then
         step "Import Microsoft GPG key" \
             rpm --import https://packages.microsoft.com/keys/microsoft.asc
@@ -2333,8 +2453,18 @@ REPO
     else
         ok "VS Code already present"
     fi
+}
 
-    # --- Orca (Agent Development Environment) -------------------------------
+section_dbeaver() {
+    header "DBEAVER — database IDE"
+    step "Flatpak + Flathub" ensure_flatpak
+    step "DBeaver Community (database IDE)" \
+        flatpak install -y --noninteractive flathub io.dbeaver.DBeaverCommunity
+}
+
+section_orca() {
+    header "ORCA — Agent Development Environment"
+
     # Desktop ADE from stablyai for running coding agents (Claude Code, Codex,
     # Gemini, ...) in parallel worktrees. Linux ships the CLI as 'orca-ide' — a
     # name chosen upstream so it cannot collide with the GNOME screen reader at
@@ -2347,14 +2477,16 @@ REPO
     else
         ok "Orca already present"
     fi
+}
 
-    # --- OpenCode 2 (AI coding agent CLI) ------------------------------------
+section_opencode() {
+    header "OPENCODE 2 — terminal AI coding agent"
+
     # The V2 installer from opencode.ai drops a static binary in ~/.opencode/bin
     # and wires it into the shell rc of the real user — config and API keys
-    # belong in their home, and composer discovers it via the same PATH. V1 and
-    # V2 share that path, so the upgrade decision reads the installed major
-    # version instead of testing for the binary. Like nvm, skip quietly when
-    # there is no usable home.
+    # belong in their home. V1 and V2 share that path, so the upgrade decision
+    # reads the installed major version instead of testing for the binary. Like
+    # nvm, skip quietly when there is no usable home.
     local opencode_major=""
     if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
         warn "No home directory for $REAL_USER — skipping OpenCode"
@@ -2373,11 +2505,6 @@ REPO
             fi
         fi
     fi
-
-    # --- DBeaver Community (database IDE, Flathub) --------------------------
-    step "Flatpak + Flathub" ensure_flatpak
-    step "DBeaver Community (database IDE)" \
-        flatpak install -y --noninteractive flathub io.dbeaver.DBeaverCommunity
 }
 
 # CLI-Anything publishes OpenCode slash commands as Markdown files, with
@@ -3300,50 +3427,90 @@ install_msttcore_fonts() {
     return 0
 }
 
-section_qol() {
-    header "QOL — fonts, archives, utilities"
+section_archives() {
+    header "ARCHIVES — archive formats + desktop GUI"
 
     step "Archive formats" dnf -y install \
         unzip p7zip p7zip-plugins unrar
 
-    # Archive GUI matching the desktop
     if has_gnome; then
         step_soft "Archive GUI (file-roller)" dnf -y install file-roller
-        step "GNOME Tweaks" dnf -y install gnome-tweaks
     fi
     if has_kde; then
         step_soft "Archive GUI (ark)" dnf -y install ark
-        step_soft "Disk usage viewer (filelight)" dnf -y install filelight
     fi
     if has_cosmic; then
-        # No gnome-tweaks equivalent to install — cosmic-settings already covers
-        # that ground. These two are standalone GTK apps and pull in no shell.
         step_soft "Archive GUI (file-roller)" dnf -y install file-roller
-        step_soft "Disk usage viewer (baobab)" dnf -y install baobab
     fi
+}
 
-    step "Utilities" dnf -y install \
-        htop btop fastfetch wl-clipboard tldr
+section_disk-usage() {
+    header "DISK USAGE — graphical disk usage viewer"
 
-    # The graphical half of the line above, and not a duplicate of it: htop and
-    # btop cannot see the GPU at all. Mission Center reads NVIDIA, AMD and Intel
-    # alike and attributes utilisation, VRAM and encoder load to individual
-    # processes — the one question that actually comes up on a machine running
-    # the nvidia/gaming/media sections above.
-    #
-    # Flathub because there is no Fedora package: upstream ships Flatpak and Snap
-    # only, and the COPRs that exist are one-off rebuilds of tagged releases.
+    if has_kde; then
+        step_soft "Disk usage viewer (filelight)" dnf -y install filelight
+    elif has_cosmic; then
+        step_soft "Disk usage viewer (baobab)" dnf -y install baobab
+    else
+        ok "No extra disk usage viewer needed on this desktop"
+    fi
+}
+
+section_gnome-tweaks() {
+    header "GNOME TWEAKS — GNOME shell/theme settings"
+
+    if ! has_gnome; then
+        ok "GNOME-only — skipped on this desktop"
+        return
+    fi
+    step "GNOME Tweaks" dnf -y install gnome-tweaks
+}
+
+section_htop() {
+    header "HTOP — interactive process viewer"
+    step "htop" dnf -y install htop
+}
+
+section_btop() {
+    header "BTOP — resource monitor"
+    step "btop" dnf -y install btop
+}
+
+section_fastfetch() {
+    header "FASTFETCH — system information"
+    step "fastfetch" dnf -y install fastfetch
+}
+
+section_tldr() {
+    header "TLDR — simplified man pages"
+    step "tldr" dnf -y install tldr
+}
+
+section_wl-clipboard() {
+    header "WL-CLIPBOARD — Wayland clipboard CLI"
+    step "wl-clipboard" dnf -y install wl-clipboard
+}
+
+section_mission-center() {
+    header "MISSION CENTER — graphical system monitor"
+
     step "Flatpak + Flathub" ensure_flatpak
     step "Mission Center (graphical system monitor, per-process GPU)" \
         flatpak install -y --noninteractive flathub io.missioncenter.MissionCenter
+}
 
-    # Notes/PKM lives in the dedicated `morrow` section below: Morrow reads
-    # existing Obsidian vaults, so installing both would be redundant.
+section_aura() {
+    header "AURA — live wallpapers"
+
     # Aura's upstream installer verifies the published release checksum and
     # installs into the user's local application paths.
     step_soft "Aura (live wallpapers; GNOME support is experimental)" \
         runuser -u "$REAL_USER" -- bash -c \
         'tmp=$(mktemp); trap '\''rm -f "$tmp"'\'' EXIT; curl -fsSL https://raw.githubusercontent.com/antwny/aura/main/install.sh -o "$tmp" && bash "$tmp"'
+}
+
+section_fonts() {
+    header "FONTS — open fonts + metric-compatible substitutes"
 
     step_soft "Fonts" dnf -y install \
         google-noto-emoji-fonts google-noto-sans-fonts jetbrains-mono-fonts \
@@ -3353,18 +3520,15 @@ section_qol() {
     # covers Arial/Times New Roman/Courier New, Carlito covers Calibri, Caladea
     # covers Cambria. They keep line breaks and page counts close when a document
     # asks for a font that is not installed.
-    #
-    # Treat this as a floor, not a fix. LibreOffice has its own substitution
-    # table and leans on these heavily; OnlyOffice targets OOXML fidelity and
-    # matches on real font metrics instead, so it benefits far more from the
-    # genuine cabinets fetched below than from these stand-ins.
     step_soft "Metric-compatible MS font substitutes" dnf -y install \
         liberation-fonts google-carlito-fonts google-crosextra-caladea-fonts
+}
 
-    # The genuine Microsoft fonts — downloaded and SHA-256 verified, no RPM.
-    # step_soft: SourceForge fetches are flaky and this is non-essential polish.
+section_msttcorefonts() {
+    header "MICROSOFT CORE FONTS — verified download"
+
     step "Font extraction tooling" dnf -y install curl cabextract fontconfig
-    step_soft "Microsoft core fonts (verified download)" install_msttcore_fonts
+    step_soft "Microsoft core fonts (verified download)" install_msttcorefonts
 }
 
 # ---------------------------------------------------------------------------
@@ -4487,35 +4651,33 @@ section_distrobox() {
     ok "Enter it:                          distrobox enter <name>"
 }
 
-section_peripherals() {
-    header "PERIPHERALS — Logitech, gaming mice, RGB lighting, input remapping"
-
-    # Every package here comes from Fedora's own signed repos: no COPR, no
-    # out-of-tree kernel module, nothing to rebuild when the kernel bumps.
-    # That is precisely why these made the cut and OpenRazer (DKMS) and
-    # xone (interactive lpf firmware) did not.
-    #
-    # Solaar and Piper do not overlap: Solaar drives HID++ office devices
-    # (MX/Ergo/Unifying), Piper drives gaming mice through ratbagd. Neither
-    # is a driver — hid-logitech-hidpp is in-tree and already does that.
-    step "Install peripheral tooling" dnf -y install \
-        solaar piper libratbag-ratbagd input-remapper openrgb
-
-    # input-remapper is split GUI/daemon: the GUI only writes presets, the
-    # service is what actually applies them. Skip this and the mappings exist
-    # on disk but nothing remaps.
-    step_soft "Enable input-remapper daemon" \
-        systemctl enable --now input-remapper.service
-
-    # ratbagd is the opposite case and needs no line here: its unit is
-    # Type=dbus/BusName=org.freedesktop.ratbag1 with no WantedBy, so D-Bus
-    # activates it the moment Piper asks for it.
-
+section_solaar() {
+    header "SOLAAR — Logitech HID++ devices"
+    step "Solaar (Logitech HID++)" dnf -y install solaar
     ok "Solaar: Logitech Unifying/Bolt/USB/Bluetooth — battery, pairing, per-device settings"
+}
+
+section_piper() {
+    header "PIPER — gaming mice (ratbagd)"
+    step "Piper + ratbagd" dnf -y install piper libratbag-ratbagd
     ok "Piper: gaming mice (Logitech G, ASUS ROG, SteelSeries, Roccat) — DPI, buttons, LEDs"
     ok "Piper's GUI can expose fewer buttons than the mouse has — 'ratbagctl' reaches all of them"
     ok "Wireless mice are often configurable only while cabled; settings persist in onboard memory"
+}
+
+section_openrgb() {
+    header "OPENRGB — RGB lighting"
+    step "OpenRGB" dnf -y install openrgb
     ok "OpenRGB: motherboard and RAM controllers may also need 'modprobe i2c-dev'"
+}
+
+section_input-remapper() {
+    header "INPUT-REMAPPER — key/mouse remapping"
+    step "input-remapper" dnf -y install input-remapper
+    # input-remapper is split GUI/daemon: the GUI only writes presets, the
+    # service is what actually applies them.
+    step_soft "Enable input-remapper daemon" \
+        systemctl enable --now input-remapper.service
 }
 
 section_openmouse() {
@@ -4747,7 +4909,7 @@ section_wine() {
 }
 
 section_gametweaks() {
-    header "GAMETWEAKS — scx_lavd as a toggleable game mode, split-lock off"
+    header "GAMETWEAKS — scx_lavd toggle, split-lock off, vm.max_map_count"
 
     # sched_ext schedulers run on Fedora's STOCK kernel (6.12+) — no custom
     # kernel needed, Secure Boot stays happy. scx_lavd is latency-oriented
@@ -4836,6 +4998,21 @@ GMODE
     else
         ok "split_lock_detect=off already active"
     fi
+
+    # SteamOS/Nobara-style: some titles exhaust the default mmap count.
+    # Idempotent AND self-healing: fix the value even if the file already
+    # exists with a wrong number, while preserving any other user tuning in it.
+    if grep -qx 'vm.max_map_count=2147483642' /etc/sysctl.d/99-gaming.conf 2>/dev/null; then
+        ok "vm.max_map_count already at the SteamOS value"
+    else
+        if ! grep -q '^vm.max_map_count=' /etc/sysctl.d/99-gaming.conf 2>/dev/null; then
+            echo "vm.max_map_count=2147483642" >> /etc/sysctl.d/99-gaming.conf
+        else
+            sed -i 's/^vm.max_map_count=.*/vm.max_map_count=2147483642/' /etc/sysctl.d/99-gaming.conf
+        fi
+        sysctl --system >/dev/null 2>&1 || true
+        ok "vm.max_map_count raised (SteamOS value — fixes crashes in some titles)"
+    fi
 }
 
 section_lutris() {
@@ -4857,48 +5034,51 @@ section_heroic() {
 }
 
 
-section_creative() {
-    header "CREATIVE — image/video/audio/3D/diagrams (Flathub)"
-
-    # Flatpak wins outright here, so Flatpak it is. All of them are published on
-    # Flathub by their own upstreams and track releases immediately, while
-    # Fedora's builds trail — Blender and Kdenlive worst of all. And none of
-    # them needs host integration: they are self-contained desktop apps, so the
-    # argument that keeps Steam/OBS native (talking to the gaming stack, kernel
-    # modules, daemons) simply does not apply.
-    #
-    # This section is optional and can run alone (--only creative), so ensure
-    # Flathub exists instead of assuming the 'flatpak' section ran first.
+section_gimp() {
+    header "GIMP — raster image editor"
     step "Flatpak + Flathub" ensure_flatpak
+    step "GIMP" flatpak install -y --noninteractive flathub org.gimp.GIMP
+}
 
-    step "GIMP" \
-        flatpak install -y --noninteractive flathub org.gimp.GIMP
-    step "Inkscape" \
-        flatpak install -y --noninteractive flathub org.inkscape.Inkscape
-    # Krita is the digital-painting gap: Inkscape draws vector shapes, GIMP
-    # retouches pixels, Krita is the one with a tablet-first brush engine and
-    # animation timeline. Same upstream Flathub build as the rest.
-    step "Krita (digital painting)" \
-        flatpak install -y --noninteractive flathub org.kde.krita
-    step "Kdenlive" \
-        flatpak install -y --noninteractive flathub org.kde.kdenlive
-    # Drift is the fast-and-pretty counterpart to Kdenlive: Qt6/FFmpeg editor
-    # aimed at Reels/Shorts, game clips and quick exports. One compositor, no
-    # subscription. Complementary, not competing — Kdenlive stays the pro-track
-    # timeline.
-    step "Drift" \
-        flatpak install -y --noninteractive flathub org.cutwire.Drift
-    step "Audacity" \
-        flatpak install -y --noninteractive flathub org.audacityteam.Audacity
-    step "Blender" \
-        flatpak install -y --noninteractive flathub org.blender.Blender
+section_inkscape() {
+    header "INKSCAPE — vector graphics editor"
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Inkscape" flatpak install -y --noninteractive flathub org.inkscape.Inkscape
+}
 
-    # draw.io Desktop is the same editor as the web app with the network side
-    # cut out: no account, no upload, files stay local as .drawio (plain XML,
-    # diffable in git). That is the reason it belongs in an offline install and
-    # the reason it is worth a whole app next to Inkscape — Inkscape draws
-    # shapes, draw.io draws MODELS, with connectors that stay attached when the
-    # boxes move. Flathub is upstream's own Electron build.
+section_krita() {
+    header "KRITA — digital painting and animation"
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Krita (digital painting)" flatpak install -y --noninteractive flathub org.kde.krita
+}
+
+section_kdenlive() {
+    header "KDENLIVE — video editor"
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Kdenlive" flatpak install -y --noninteractive flathub org.kde.kdenlive
+}
+
+section_drift() {
+    header "DRIFT — quick-export video editor"
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Drift" flatpak install -y --noninteractive flathub org.cutwire.Drift
+}
+
+section_audacity() {
+    header "AUDACITY — audio editor"
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Audacity" flatpak install -y --noninteractive flathub org.audacityteam.Audacity
+}
+
+section_blender() {
+    header "BLENDER — 3D creation suite"
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Blender" flatpak install -y --noninteractive flathub org.blender.Blender
+}
+
+section_drawio() {
+    header "DRAW.IO — diagrams and flowcharts"
+    step "Flatpak + Flathub" ensure_flatpak
     step "draw.io (diagrams: flowcharts, UML, ERD, network)" \
         flatpak install -y --noninteractive flathub com.jgraph.drawio.desktop
 }
@@ -5366,16 +5546,14 @@ EDGE_TTS_MAIN
     fi
 }
 
-section_reading() {
-    header "READING — PDF/EPUB reader + RSS + natural narration"
+section_foliate() {
+    header "FOLIATE — PDF/e-book reader + natural narration"
 
     # Fedora ships Foliate 3.3, which reads PDF as well as EPUB/MOBI/FB2/CBZ.
     # Native avoids a second WebKitGTK and reads books straight off any mounted
     # drive without sandbox permissions. Narration is Speech Dispatcher; the
     # online module installed below gives it natural neural voices, and eSpeak
-    # NG stays as the offline fallback so reading never goes silent. Koodo
-    # Reader was only a comparison baseline; its natural voices are Pro/API, so
-    # it is not installed here.
+    # NG stays as the offline fallback so reading never goes silent.
     step "Foliate + Speech Dispatcher + eSpeak NG fallback" \
         dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng mpv python3
 
@@ -5396,9 +5574,11 @@ section_reading() {
     step_soft "Load the online voice in Speech Dispatcher" \
         runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$(id -u "$REAL_USER")" \
         systemctl --user restart speech-dispatcher.service
+}
 
-    # NewsFlash is the modern GTK RSS reader (Flathub). It complements Foliate
-    # rather than replacing it: feeds/articles vs books/documents.
+section_newsflash() {
+    header "NEWSFLASH — RSS feed reader"
+
     step "Flatpak + Flathub" ensure_flatpak
     step "NewsFlash (RSS reader)" \
         flatpak install -y --noninteractive flathub io.gitlab.news_flash.NewsFlash
@@ -5420,30 +5600,27 @@ section_browser() {
         flatpak install -y --noninteractive flathub com.brave.Browser
 }
 
-section_filesharing() {
-    header "FILE SHARING — LAN transfer, sync & backup"
+section_localsend() {
+    header "LOCALSEND — LAN file transfer"
 
     step "Flatpak + Flathub" ensure_flatpak
-
     # LocalSend is the "AirDrop that works": device-to-device over the LAN, no
-    # account, no cloud, no external server. The phone apps are the same
-    # project, so Android/iOS/iPadOS/Windows/macOS/Linux all see each other.
+    # account, no cloud, no external server.
     step "LocalSend (send files over the local network)" \
         flatpak install -y --noninteractive flathub org.localsend.localsend_app
+}
 
-    # FreeFileSync is comparison-first sync: a dry-run shows the diff, then you
-    # apply it, and it ships RealTimeSync as a companion. Flathub hosts a
-    # community-maintained build that downloads the upstream binary (proprietary,
-    # like many other desktop apps) at install time — same trade, and no vendor
-    # repo to break an upgrade.
+section_freefilesync() {
+    header "FREEFILESYNC — folder comparison and sync"
+
+    step "Flatpak + Flathub" ensure_flatpak
     step "FreeFileSync (folder comparison & synchronization)" \
         flatpak install -y --noninteractive flathub org.freefilesync.FreeFileSync
+}
 
-    # Syncthing IS in Fedora's own repos, so no COPR and no vendor repo. Its Web
-    # UI (localhost:8384, GUI in the browser) is the whole interface; the
-    # per-user unit makes sync come up at boot and keep running. Real-time
-    # continuous sync between your own devices is what distinguishes it from the
-    # manual transfer (LocalSend) and the one-shot comparison (FreeFileSync).
+section_syncthing() {
+    header "SYNCTHING — continuous private sync"
+
     step "Syncthing (continuous, private sync across your devices)" \
         dnf -y install syncthing
     step "Enable Syncthing for $REAL_USER at boot" \

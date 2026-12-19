@@ -13,18 +13,15 @@ assert_contains() {
 # The picker must walk named categories instead of one flat list.
 assert_contains "$SCRIPT" 'MENU_CATEGORY_NAMES=('
 assert_contains "$SCRIPT" 'MENU_CATEGORY_MEMBERS=('
-assert_contains "$SCRIPT" '"System"'
-assert_contains "$SCRIPT" '"Hardware"'
-assert_contains "$SCRIPT" '"Desktop & info"'
-assert_contains "$SCRIPT" '"Development"'
-assert_contains "$SCRIPT" '"Gaming"'
-assert_contains "$SCRIPT" '"Media & creativity"'
-assert_contains "$SCRIPT" '"Productivity"'
-
-# The README's optional-section table must be grouped the same way, so the
-# documentation and the picker cannot drift apart.
-for heading in "System" "Hardware" "Desktop & info" "Development" "Gaming" \
-               "Media & creativity" "Productivity"; do
+categories=(
+    "System" "Hardware" "Desktop" "Utilities" "Dev tools" "Languages"
+    "Editors & AI" "Gaming" "Game launchers" "Media" "Creativity"
+    "Communication" "Productivity"
+)
+for heading in "${categories[@]}"; do
+    assert_contains "$SCRIPT" "\"$heading\""
+    # The README's optional-section tables must be grouped the same way, so the
+    # documentation and the picker cannot drift apart.
     assert_contains "$README" "#### $heading"
 done
 
@@ -38,13 +35,31 @@ assert_contains "$SCRIPT" 'Menu categories cover'
 assert_contains "$SCRIPT" '(( top + vis > ${#members[@]} )) && top=$(( ${#members[@]} - vis ))'
 assert_contains "$SCRIPT" 'vis=$(( vis - 8 ))'
 
-# Every catalog section must have a picker step, including the new apps.
-assert_contains "$SCRIPT" '"flatpak qol appearance mycomputer mousam gsconnect"'
+# Every catalog section must have a picker step, one checkbox per app/tool.
 assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn"'
-assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse printing"'
-assert_contains "$SCRIPT" '"gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
-assert_contains "$SCRIPT" '"media streaming creative photos upscayl limusic ytdlgui"'
-assert_contains "$SCRIPT" '"discord telegram whatsapp slack reading browser filesharing onlyoffice morrow quoth"'
+assert_contains "$SCRIPT" '"nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"'
+assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"'
+assert_contains "$SCRIPT" '"archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"'
+assert_contains "$SCRIPT" '"git gh build-tools zsh tmux jq ripgrep fd-find fzf script podman podman-desktop distrobox"'
+assert_contains "$SCRIPT" '"nvm uv go rust fvm javm"'
+assert_contains "$SCRIPT" '"vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram"'
+assert_contains "$SCRIPT" '"steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks"'
+assert_contains "$SCRIPT" '"faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"mpv ytdlp easyeffects aptx streaming ytdlgui limusic"'
+assert_contains "$SCRIPT" '"gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"'
+assert_contains "$SCRIPT" '"discord telegram whatsapp slack quoth"'
+assert_contains "$SCRIPT" '"foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"'
+
+# The old mega-bundles must be gone so users mark one app/tool at a time.
+optional_line=$(sed -n 's/^OPTIONAL_SECTIONS=(\(.*\))$/\1/p' "$SCRIPT")
+for old in media qol dev creative gaming peripherals reading filesharing; do
+    if [[ " $optional_line " == *" $old "* ]]; then
+        fail "old bundled section '$old' must not remain in OPTIONAL_SECTIONS"
+    fi
+    if grep -Fq "section_${old}() {" "$SCRIPT"; then
+        fail "old bundled section 'section_$old' must be split"
+    fi
+done
 
 # The remote curl command stays the only command a user needs; no new flag.
 assert_contains "$SCRIPT" '[[ "$MENU_MODE" == "yes" ]] || [[ ${#ORIGINAL_ARGS[@]} -eq 0 ]]'

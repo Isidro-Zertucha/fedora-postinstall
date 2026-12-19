@@ -38,7 +38,7 @@ assert_not_contains "$README" 'sudo ./fedora-postinstall.sh'
 assert_not_contains "$README" 'Why `bash -c "$(curl …)"`'
 
 # Advanced examples pass flags through bash -s --.
-assert_contains "$ADVANCED" "curl -fsSL $URL | sudo bash -s -- --only codecs,gaming"
+assert_contains "$ADVANCED" "curl -fsSL $URL | sudo bash -s -- --only codecs,steam"
 assert_contains "$ADVANCED" "curl -fsSL $URL | sudo bash -s -- --with privacy --dns cloudflare"
 assert_not_contains "$ADVANCED" 'Use `bash -c "$(curl …)"`'
 

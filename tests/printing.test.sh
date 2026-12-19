@@ -23,7 +23,7 @@ fi
 assert_contains "$SCRIPT" 'section_printing() {'
 assert_contains "$SCRIPT" '[printing]="CUPS printers + AirScan scanners (IPP/eSCL), with a GUI for each"'
 # The picker must place it with the other hardware sections.
-assert_contains "$SCRIPT" '"nvidia automount battery legion asus peripherals openmouse printing"'
+assert_contains "$SCRIPT" '"nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"'
 
 # Driverless only: no PPD, no vendor driver, nothing to rebuild on a CUPS bump.
 assert_contains "$SCRIPT" 'dnf -y install cups cups-filters ipp-usb'

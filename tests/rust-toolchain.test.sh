@@ -12,16 +12,17 @@ assert_contains() {
 
 bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 
-# The dev section already installs Go; Rust is added via the official rustup
-# installer for the real user (not as root-owned system packages).
-assert_contains "$SCRIPT" 'section_dev() {'
+# Go is its own section; Rust is added via the official rustup installer for
+# the real user (not as root-owned system packages).
+assert_contains "$SCRIPT" 'section_go() {'
 assert_contains "$SCRIPT" 'step "Go toolchain" dnf -y install golang'
+assert_contains "$SCRIPT" 'section_rust() {'
 assert_contains "$SCRIPT" 'install_rust_user() {'
 assert_contains "$SCRIPT" 'install_rust_user'
 assert_contains "$SCRIPT" 'https://sh.rustup.rs'
 assert_contains "$SCRIPT" 'sh -s -- -y'
-assert_contains "$SCRIPT" '[dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, Rust (rustup)'
-assert_contains "$README" '| `dev`'
+assert_contains "$SCRIPT" '[rust]="Rust via rustup — stable, rustc, cargo, rustfmt, clippy"'
+assert_contains "$README" '| `rust`'
 assert_contains "$README" 'Rust via rustup'
 assert_contains "$README" 'rustfmt'
 

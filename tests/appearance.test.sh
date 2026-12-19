@@ -17,7 +17,7 @@ assert_not_contains() {
 # Static contract: opt-in, KDE-only, and placed with the other desktop entries.
 assert_contains "$SCRIPT" 'section_appearance() {'
 assert_contains "$SCRIPT" '[appearance]="KDE polish'
-assert_contains "$SCRIPT" '"flatpak qol appearance mycomputer mousam gsconnect"'
+assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"'
 assert_contains "$SCRIPT" 'build_brand_icon_theme() {'
 assert_contains "$SCRIPT" 'install_brand_icon_theme() {'
 assert_contains "$SCRIPT" 'sync_greeter_icon_theme() {'

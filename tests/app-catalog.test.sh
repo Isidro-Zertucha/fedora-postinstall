@@ -17,9 +17,9 @@ assert_not_contains() {
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub io.ente.photos'
 assert_contains "$SCRIPT" 'Heronite'
 assert_contains "$SCRIPT" 'section_heronite() {'
-gaming_body=$(awk -v start="section_gaming() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
-if grep -Fq 'Heronite' <<<"$gaming_body"; then
-    fail 'Heronite must be extracted out of section_gaming'
+steam_body=$(awk -v start="section_steam() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+if grep -Fq 'Heronite' <<<"$steam_body"; then
+    fail 'Heronite must be its own section, not bundled with Steam'
 fi
 heronite_body=$(awk -v start="section_heronite() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
 grep -Fq 'install_latest_heronite_rpm' <<<"$heronite_body" ||
@@ -36,8 +36,8 @@ done
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*heronite' "$SCRIPT"; then
     fail 'heronite must be an optional section'
 fi
-if grep -Fq '[gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus, Bottles, Heronite"' "$SCRIPT"; then
-    fail 'gaming description must not mention Heronite'
+if grep -Eq '\[gaming\]=|section_gaming\(\)' "$SCRIPT"; then
+    fail 'the old bundled gaming section must be split into individual sections'
 fi
 if grep -Fq 'com.usebottles.bottles' "$SCRIPT"; then
     fail 'Bottles must be replaced by Faugus'
@@ -48,26 +48,23 @@ if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]faugus([[:space:]]|\)|$)' "$SCRIP
     fail 'faugus must be its own optional section'
 fi
 assert_contains "$SCRIPT" 'section_faugus() {'
-assert_contains "$SCRIPT" '[gaming]="Steam, gamescope, MangoHud, GameMode, ProtonPlus"'
-gaming_body=$(awk -v start="section_gaming() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
-if grep -Fq 'faugus' <<<"$gaming_body"; then
-    fail 'gaming section must not install Faugus'
+assert_contains "$SCRIPT" '[steam]="Steam + steam-devices (RPM Fusion Steam repo)"'
+steam_body=$(awk -v start="section_steam() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+if grep -Fq 'faugus' <<<"$steam_body"; then
+    fail 'steam section must not install Faugus'
 fi
 faugus_body=$(awk -v start="section_faugus() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
 grep -Fq 'faugus-launcher' <<<"$faugus_body" || fail 'faugus section must install Faugus'
 grep -Fq 'copr_enable_guarded faugus/faugus-launcher' <<<"$faugus_body" ||
     fail 'faugus section must install from its own COPR'
-assert_contains "$SCRIPT" 'gaming faugus gametweaks wine lutris heroic aurora heronite fastclient fullsteam nexus anvildroid'
+assert_contains "$SCRIPT" '"steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks"'
+assert_contains "$SCRIPT" '"faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid"'
 assert_contains "$README" '| `heronite`'
-if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Heronite'; then
-    fail 'README gaming row must not mention Heronite'
-fi
-if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Bottles'; then
-    fail 'README gaming row must not mention Bottles'
-fi
-if sed -n '/^| `gaming`/p' "$README" | grep -Fq 'Faugus'; then
-    fail 'README gaming row must not mention Faugus'
-fi
+for bad in Heronite Bottles Faugus; do
+    if sed -n '/^| `steam`/p' "$README" | grep -Fq "$bad"; then
+        fail "README steam row must not mention $bad"
+    fi
+done
 assert_contains "$README" '| `faugus`'
 assert_contains "$README" 'Faugus'
 assert_contains "$SCRIPT" 'Aura'
@@ -81,7 +78,8 @@ grep -Fq 'This section is only for running Windows software from the console' <<
 assert_contains "$README" 'Wine + winetricks **CLI**'
 assert_contains "$README" 'Not needed for Faugus, Steam, etc.'
 assert_contains "$SCRIPT" 'section_photos() {'
-assert_contains "$SCRIPT" 'photos onlyoffice mycomputer upscayl aurora heronite mousam gsconnect fastclient fullsteam limusic'
+assert_contains "$SCRIPT" '"gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"'
+assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"'
 assert_contains "$README" 'Heronite'
 assert_contains "$README" 'Aura'
 assert_contains "$README" 'Ente Photos'
@@ -100,7 +98,7 @@ assert_contains "$README" 'Upscayl'
 
 # Aurora is a BETA opt-in: the user accepts latest-release risk, but the API
 # digest still verifies the downloaded RPM.
-assert_contains "$SCRIPT" 'mycomputer upscayl aurora'
+assert_contains "$SCRIPT" '"faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid"'
 assert_contains "$SCRIPT" 'section_aurora() {'
 assert_contains "$SCRIPT" '[aurora]="Aurora game launcher — BETA (latest release), not for daily use"'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "mollie2999/Aurora" "-1.x86_64.rpm" "aurora.rpm"'
@@ -117,7 +115,8 @@ fi
 
 # Reading: PDF + EPUB in Foliate, RSS in NewsFlash, natural narration with an
 # offline fallback.
-assert_contains "$SCRIPT" '[reading]="Foliate PDF/e-book reader + NewsFlash RSS + natural voice (native)"'
+assert_contains "$SCRIPT" '[foliate]="Foliate PDF/e-book reader + natural narration (native)"'
+assert_contains "$SCRIPT" '[newsflash]="NewsFlash — RSS feed reader (Flathub)"'
 assert_contains "$SCRIPT" 'dnf -y install foliate speech-dispatcher speech-dispatcher-espeak-ng mpv python3'
 assert_contains "$SCRIPT" 'step "Online neural voice for Foliate (edge-tts)" install_edge_tts'
 assert_contains "$SCRIPT" 'AddVoice "es" "FEMALE1" "es-MX-DaliaNeural"'
@@ -147,7 +146,7 @@ assert_contains "$README" 'GSConnect'
 
 # Morrow replaces Obsidian as the notes/PKM app; self-updating AppImage with
 # SHA-256. It is opt-in: it inherits Obsidian's role, not its old default slot.
-assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper media virt qol)'
+assert_contains "$SCRIPT" 'DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)'
 if grep -Eq '^DEFAULT_SECTIONS=.*morrow' "$SCRIPT"; then
     fail 'morrow must not be a default section'
 fi
@@ -217,7 +216,7 @@ assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub dev.creep
 assert_contains "$README" 'dev.creeperkatze.full-steam-ahead'
 
 # Open Video Downloader (youtube-dl-gui): latest official RPM with API digest.
-assert_contains "$SCRIPT" 'mousam gsconnect fastclient fullsteam limusic nexus ytdlgui'
+assert_contains "$SCRIPT" '"mpv ytdlp easyeffects aptx streaming ytdlgui limusic"'
 assert_contains "$SCRIPT" 'section_ytdlgui() {'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"'
 assert_contains "$README" 'Open Video Downloader'
@@ -353,11 +352,14 @@ done
 # Codec/creative/overlay additions in the same catalog pass.
 assert_contains "$SCRIPT" 'dnf -y install pipewire-codec-aptx'
 assert_contains "$SCRIPT" 'rpmfusion-free-release-${FEDORA_VER}.noarch.rpm'
-assert_contains "$SCRIPT" '[media]="mpv video player, yt-dlp downloads, EasyEffects EQ + RNNoise, aptX"'
+assert_contains "$SCRIPT" '[mpv]="mpv — lightweight media player"'
+assert_contains "$SCRIPT" '[ytdlp]="yt-dlp — video/audio downloader (CLI)"'
+assert_contains "$SCRIPT" '[aptx]="aptX Bluetooth codec (PipeWire, RPM Fusion)"'
 assert_contains "$README" 'aptX'
 assert_contains "$SCRIPT" 'mangohud.i686'
 assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub org.kde.krita'
-assert_contains "$SCRIPT" '[creative]="GIMP, Inkscape, Krita, Kdenlive, Drift, Audacity, Blender, draw.io"'
+assert_contains "$SCRIPT" '[gimp]="GIMP — raster image editor (Flathub)"'
+assert_contains "$SCRIPT" '[krita]="Krita — digital painting/animation (Flathub)"'
 assert_contains "$README" '**Krita**'
 
 # Morrow is a self-updating AppImage: it must not send the user back to the

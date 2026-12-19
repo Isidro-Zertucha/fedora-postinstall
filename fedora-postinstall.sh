@@ -40,8 +40,9 @@
 #               maximised corners, Dolphin look. KDE-only; the Caelestia shell
 #               is documented in CAELESTIA.md
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
-#   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go, VS Code,
-#               DBeaver Community, Orca (Agent Development Environment), OpenCode
+#   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go,
+#               Rust (rustup), VS Code, DBeaver Community,
+#               Orca (Agent Development Environment), OpenCode
 #   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
 #               OpenCode /cli-anything commands (uv tool, PyPI)
 #   agent-skills  curated Pocock skills (core/extras/full profiles) for OpenCode 2
@@ -700,7 +701,7 @@ declare -A SECTION_DESC=(
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
     [media]="mpv video player, yt-dlp downloads, EasyEffects EQ + RNNoise, aptX"
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
-    [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, VS Code, DBeaver, Orca, OpenCode"
+    [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, Rust (rustup), VS Code, DBeaver, Orca, OpenCode"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
     [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
@@ -1953,8 +1954,36 @@ section_streaming() {
     ok "Virtual camera appears in OBS after next reboot (module builds like NVIDIA's)"
 }
 
+# Install Rust for the invoking user with rustup: the official installer drops
+# rustc, cargo, rustfmt and clippy into ~/.cargo/bin (stable profile) and adds
+# ~/.cargo/env to the shell rc. Keep it user-owned like nvm/OpenCode, and use
+# the rustup proxy as the idempotency marker.
+install_rust_user() {
+    local bin
+
+    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping Rust/rustup"
+        FAILED_STEPS+=("rustup (no home directory for $REAL_USER)")
+        return 0
+    fi
+    bin="$REAL_HOME/.cargo/bin"
+    if [[ -x "$bin/rustup" ]]; then
+        ok "Rust (rustup) already present"
+        return 0
+    fi
+
+    step "Install Rust via rustup ($REAL_USER)" as_user \
+        "curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y"
+    if [[ ! -x "$bin/rustc" || ! -x "$bin/cargo" ]]; then
+        err "rustup did not install rustc/cargo in $bin"
+        FAILED_STEPS+=("Rust/rustup (rustc or cargo missing)")
+        return 1
+    fi
+    ok "Rust $(as_user "'$bin/rustc' --version" 2>/dev/null) — cargo/rustfmt/clippy available"
+}
+
 section_dev() {
-    header "DEV — tooling, Podman-as-Docker (+ Desktop UI), nvm (Node), uv (Python), VS Code, Orca, OpenCode"
+    header "DEV — tooling, Podman-as-Docker (+ Desktop UI), nvm (Node), uv (Python), Go, Rust, VS Code, Orca, OpenCode"
 
     step "Core dev tools" dnf -y install \
         git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf
@@ -1965,6 +1994,9 @@ section_dev() {
         dnf -y install util-linux-script
 
     step "Go toolchain" dnf -y install golang
+
+    # --- Rust: rustup (stable toolchain for the real user) ------------------
+    install_rust_user
 
     # --- Python: uv (no direct pip usage) ----------------------------------
     step "uv (Python project/tool manager)" dnf -y install uv

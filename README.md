@@ -86,7 +86,7 @@ order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
-| `dev`        | git/gh/build tools, **Podman-as-Docker** (docker CLI alias, **Docker Compose v2** de referencia contra el socket Docker-API rootless — build de imágenes con `podman build` + `up --no-build`) + **Podman Desktop** (GUI), nvm (Node LTS), uv (Python), VS Code, the Go toolchain, and **DBeaver Community** (database IDE, via Flathub), and **Orca** (Stably's Agent Development Environment — run coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`). Orca is installed from the latest `.rpm` on GitHub Releases — no vendor repository. Plus **OpenCode 2** (terminal AI coding agent, installed per-user via the official installer into `~/.opencode/bin` and wired into the shell rc) |
+| `dev`        | git/gh/build tools, **Podman-as-Docker** (docker CLI alias, **Docker Compose v2** de referencia contra el socket Docker-API rootless — build de imágenes con `podman build` + `up --no-build`) + **Podman Desktop** (GUI), nvm (Node LTS), uv (Python), VS Code, the Go toolchain, **Rust via rustup** (stable toolchain with `rustc`, `cargo`, `rustfmt` and `clippy`, user-level in `~/.cargo`), and **DBeaver Community** (database IDE, via Flathub), and **Orca** (Stably's Agent Development Environment — run coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`). Orca is installed from the latest `.rpm` on GitHub Releases — no vendor repository. Plus **OpenCode 2** (terminal AI coding agent, installed per-user via the official installer into `~/.opencode/bin` and wired into the shell rc) |
 | `distrobox`  | Containerized dev environments (Podman-backed) + DistroShelf GUI |
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
 | `agent-skills` | Curated **Pocock** skills for OpenCode 2 — **core** (9), **extras** (15) or **full** (18) — pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
@@ -698,7 +698,7 @@ Orca dock icon, and the restart/update workflow after `caelestia update`.
 - **Desktop-aware.** GNOME gets Extension Manager, Tweaks and file-roller; KDE gets ark and
   filelight; COSMIC gets file-roller and baobab (`cosmic-settings` covers the rest). Everything
   else — codecs, drivers, gaming, dev, virt — is identical on all three.
-- Run with `sudo`; user-level bits (Flatpak, nvm) are installed for the invoking user, not root.
+- Run with `sudo`; user-level bits (Flatpak, nvm, rustup, OpenCode) are installed for the invoking user, not root.
 - Some pieces (NVIDIA kmod, `v4l2loopback` virtual camera) build against your kernel and become
   active **after the next reboot**.
 

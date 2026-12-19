@@ -158,7 +158,7 @@ step_soft() {
 # integrity against what upstream published; unlike a checked-in pin, it does
 # not preserve a human-reviewed version checkpoint.
 latest_github_asset() {
-    local repo="$1" suffix="$2" payload url sha code
+    local repo="$1" suffix="$2" filter="${3:-}" payload url sha code
     local -a auth=()
     [[ -n "${GITHUB_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
 
@@ -178,6 +178,7 @@ latest_github_asset() {
     fi
     while IFS=$'\t' read -r url sha; do
         [[ "$url" == *"$suffix" ]] || continue
+        [[ -z "$filter" || "$url" == *"$filter"* ]] || continue
         printf '%s\t%s\n' "$url" "$sha"
         return 0
     done < <(
@@ -200,10 +201,10 @@ latest_github_asset() {
 
 install_latest_github_rpm() (
     set -euo pipefail
-    local repo="$1" suffix="$2" filename="$3"
+    local repo="$1" suffix="$2" filename="$3" filter="${4:-}"
     local url sha tmp rpm
 
-    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix" "$filter")
     [[ -n "$url" && -n "$sha" ]]
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
@@ -726,7 +727,7 @@ declare -A SECTION_DESC=(
     [quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"
     [foliate]="Foliate PDF/e-book reader + natural narration (native)"
     [newsflash]="NewsFlash — RSS feed reader (Flathub)"
-    [browser]="Brave — Chromium-based browser (Flathub, official build)"
+    [browser]="Brave Origin — minimalist privacy browser (latest stable RPM, SHA-256 verified)"
     [localsend]="LocalSend — AirDrop-style LAN file transfer (Flathub)"
     [freefilesync]="FreeFileSync + RealTimeSync — comparison-first folder sync (Flathub)"
     [syncthing]="Syncthing — continuous private sync + per-user service (Fedora repo)"
@@ -1255,7 +1256,7 @@ fw_phase() {
 # Resolve a latest GitHub release asset and its API SHA-256. The digest proves
 # integrity against what upstream published, but does not pin a reviewed version.
 latest_github_asset() {
-    local repo="$1" suffix="$2" payload url sha code
+    local repo="$1" suffix="$2" filter="${3:-}" payload url sha code
     local -a auth=()
     [[ -n "${GITHUB_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
 
@@ -5656,19 +5657,25 @@ section_newsflash() {
 }
 
 section_browser() {
-    header "BROWSER — Brave (Flathub)"
+    header "BROWSER — Brave Origin (latest stable RPM, SHA-256 verified)"
 
-    step "Flatpak + Flathub" ensure_flatpak
+    local arch_suffix="x86_64"
+    [[ "$(uname -m)" == "aarch64" || "$(uname -m)" == "arm64" ]] && arch_suffix="aarch64"
 
-    # Brave ships its own vendor RPM repo, and a vendor repo is exactly the
-    # failure the THIRD-PARTY REPOSITORIES summary at the end warns about: one
-    # channel with no per-Fedora chroots, so it stops resolving after a branch
-    # and kills the next `dnf system-upgrade` — the same reasoning that keeps
-    # ONLYOFFICE off its vendor repo. Flathub hosts Brave's own
-    # Electron build, and it updates with everything else via `update-all`.
-    # Fedora's default browser stays Firefox; this only makes Brave available.
-    step "Brave (Chromium-based browser)" \
-        flatpak install -y --noninteractive flathub com.brave.Browser
+    # Brave Origin is the standalone minimalist build: Shields, Chromium
+    # security/privacy patches, and none of Rewards/Wallet/VPN/Leo/News/etc.
+    # It is free on Linux. Install the latest stable GitHub release RPM with
+    # the API-published SHA-256 instead of adding Brave's vendor dnf repo (one
+    # channel, no per-Fedora chroots — the vendor-repo risk that keeps
+    # ONLYOFFICE off its vendor repo). Fedora's default browser stays Firefox.
+    if command -v brave-origin >/dev/null 2>&1; then
+        ok "Brave Origin already present"
+    else
+        step "Brave Origin (latest stable RPM, SHA-256 verified)" \
+            install_latest_github_rpm "brave/brave-browser" "-1.${arch_suffix}.rpm" \
+                "brave-origin.rpm" "-origin-"
+    fi
+    ok "$UPDATE_NOTICE"
 }
 
 section_localsend() {

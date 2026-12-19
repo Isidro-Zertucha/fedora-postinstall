@@ -40,7 +40,20 @@ assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn
 assert_contains "$SCRIPT" '"nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"'
 assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"'
 assert_contains "$SCRIPT" '"archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"'
-assert_contains "$SCRIPT" '"git gh build-tools zsh tmux jq ripgrep fd-find fzf script podman podman-desktop distrobox"'
+assert_contains "$SCRIPT" '"cli-tools podman distrobox"'
+assert_contains "$SCRIPT" 'section_cli-tools() {'
+assert_contains "$SCRIPT" 'section_podman() {'
+if grep -Fq 'section_podman-desktop() {' "$SCRIPT"; then
+    fail 'Podman Desktop must be merged into the podman section'
+fi
+cli_body=$(awk -v start="section_cli-tools() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+for pkg in git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf util-linux-script; do
+    grep -Fq -- "$pkg" <<<"$cli_body" ||
+        fail "cli-tools section is missing $pkg"
+done
+podman_body=$(awk -v start="section_podman() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
+grep -Fq 'io.podman_desktop.PodmanDesktop' <<<"$podman_body" ||
+    fail 'podman section must include Podman Desktop' 
 assert_contains "$SCRIPT" '"nvm uv go rust fvm javm"'
 assert_contains "$SCRIPT" '"vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram"'
 assert_contains "$SCRIPT" '"steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks"'

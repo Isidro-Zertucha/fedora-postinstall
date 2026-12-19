@@ -19,8 +19,8 @@
 #           mycomputer, mousam, gsconnect, aura, disk-usage, gnome-tweaks
 #   Utilities: archives, fonts, msttcorefonts, htop, btop, fastfetch, tldr,
 #           wl-clipboard, mission-center
-#   Dev tools: git, gh, build-tools, zsh, tmux, jq, ripgrep, fd-find, fzf,
-#           script, podman, podman-desktop, distrobox
+#   Dev tools: cli-tools (git, gh, make/gcc, zsh, tmux, jq, ripgrep, fd-find,
+#           fzf, script), podman (Podman-as-Docker + Podman Desktop), distrobox
 #   Languages: nvm, uv, go, rust, fvm, javm
 #   Editors & AI: vscode, dbeaver, orca, opencode, cli-anything, agent-skills,
 #           agent-pipeline, agent-guardrails, engram
@@ -87,7 +87,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center git gh build-tools zsh tmux jq ripgrep fd-find fzf script podman podman-desktop distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid mpv ytdlp easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid mpv ytdlp easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -680,18 +680,8 @@ declare -A SECTION_DESC=(
     [tldr]="tldr — simplified man pages with community examples"
     [wl-clipboard]="wl-clipboard — Wayland clipboard CLI (wl-copy/wl-paste)"
     [mission-center]="Mission Center — graphical system monitor with GPU/VRAM (Flathub)"
-    [git]="Git version control"
-    [gh]="GitHub CLI (gh)"
-    [build-tools]="C/C++ build toolchain — make, gcc, gcc-c++"
-    [zsh]="Zsh shell"
-    [tmux]="tmux — terminal multiplexer"
-    [jq]="jq — JSON command-line processor"
-    [ripgrep]="ripgrep — fast recursive search (rg)"
-    [fd-find]="fd-find — simple, fast find alternative (fd)"
-    [fzf]="fzf — command-line fuzzy finder"
-    [script]="terminal session recorder (util-linux-script)"
-    [podman]="Podman-as-Docker — docker alias, Compose v2, rootless API socket"
-    [podman-desktop]="Podman Desktop — container GUI over the rootless socket (Flathub)"
+    [cli-tools]="CLI dev tools — git, gh, make/gcc, zsh, tmux, jq, ripgrep, fd-find, fzf, script"
+    [podman]="Podman-as-Docker + Podman Desktop — docker alias, Compose v2, rootless socket"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
     [nvm]="nvm + Node.js LTS"
     [uv]="uv — Python project/tool manager"
@@ -787,7 +777,7 @@ MENU_CATEGORY_MEMBERS=(
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"
     "archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"
-    "git gh build-tools zsh tmux jq ripgrep fd-find fzf script podman podman-desktop distrobox"
+    "cli-tools podman distrobox"
     "nvm uv go rust fvm javm"
     "vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks"
@@ -2280,53 +2270,12 @@ configure_javm_shell() {
     ok "javm shell integration added to $rc (open a new shell or reload it)"
 }
 
-section_git() {
-    header "GIT — version control"
-    step "Git" dnf -y install git
-}
+section_cli-tools() {
+    header "CLI TOOLS — git, gh, build tools, shell utilities and fuzzy search"
 
-section_gh() {
-    header "GH — GitHub CLI"
-    step "GitHub CLI (gh)" dnf -y install gh
-}
+    step "Core CLI dev tools" dnf -y install \
+        git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf
 
-section_build-tools() {
-    header "BUILD TOOLS — C/C++ toolchain"
-    step "C/C++ build tools" dnf -y install make gcc gcc-c++
-}
-
-section_zsh() {
-    header "ZSH — shell"
-    step "Zsh" dnf -y install zsh
-}
-
-section_tmux() {
-    header "TMUX — terminal multiplexer"
-    step "tmux" dnf -y install tmux
-}
-
-section_jq() {
-    header "JQ — JSON processor"
-    step "jq" dnf -y install jq
-}
-
-section_ripgrep() {
-    header "RIPGREP — recursive search"
-    step "ripgrep" dnf -y install ripgrep
-}
-
-section_fd-find() {
-    header "FD-FIND — find alternative"
-    step "fd-find" dnf -y install fd-find
-}
-
-section_fzf() {
-    header "FZF — fuzzy finder"
-    step "fzf" dnf -y install fzf
-}
-
-section_script() {
-    header "SCRIPT — terminal session recorder"
     # `script` (util-linux-script) records terminal sessions and is useful in
     # dev/debug workflows and PTY-based tests.
     step_soft "Terminal session recorder (script/util-linux-script)" \
@@ -2334,7 +2283,7 @@ section_script() {
 }
 
 section_podman() {
-    header "PODMAN — rootless containers as Docker"
+    header "PODMAN — rootless containers as Docker + Podman Desktop"
 
     # Desktop spins already ship Podman; this layer restores Docker parity for
     # tools that assume it: the docker CLI, Compose and the Docker API socket.
@@ -2378,11 +2327,8 @@ section_podman() {
     else
         ok "docker-compose v2 already in place"
     fi
-}
 
-section_podman-desktop() {
-    header "PODMAN DESKTOP — container GUI"
-
+    # Podman Desktop is the container GUI over the same rootless socket.
     step "Flatpak + Flathub" ensure_flatpak
     step "Podman Desktop (container GUI)" \
         flatpak install -y --noninteractive flathub io.podman_desktop.PodmanDesktop

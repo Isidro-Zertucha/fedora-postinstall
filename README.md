@@ -117,18 +117,8 @@ catalog order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
-| `git` | **Git** version control |
-| `gh` | **GitHub CLI** (`gh`) |
-| `build-tools` | C/C++ build toolchain — `make`, `gcc` and `gcc-c++` |
-| `zsh` | **Zsh** shell |
-| `tmux` | **tmux** — terminal multiplexer |
-| `jq` | **jq** — JSON command-line processor |
-| `ripgrep` | **ripgrep** — fast recursive search (`rg`) |
-| `fd-find` | **fd-find** — simple, fast `find` alternative (`fd`) |
-| `fzf` | **fzf** — command-line fuzzy finder |
-| `script` | `script` (`util-linux-script`) — record terminal sessions, useful in dev/debug workflows and PTY tests |
-| `podman` | **Podman-as-Docker** — rootless `docker` alias, Docker Compose v2 static binary, per-user Podman socket and `DOCKER_HOST`; build with `podman build` and `up --no-build` |
-| `podman-desktop` | **Podman Desktop** — container GUI over the rootless socket (Flathub) |
+| `cli-tools` | Core CLI/build tools: `git`, `gh`, `make`, `gcc`, `gcc-c++`, `zsh`, `tmux`, `jq`, `ripgrep`, `fd-find`, `fzf`, and the `script` terminal recorder (`util-linux-script`) |
+| `podman` | **Podman-as-Docker** — rootless `docker` alias, Docker Compose v2 static binary, per-user Podman socket and `DOCKER_HOST` — plus **Podman Desktop** (container GUI, Flathub); build with `podman build` and `up --no-build` |
 | `distrobox` | Containerized dev environments (Podman-backed) + DistroShelf GUI |
 
 #### Languages

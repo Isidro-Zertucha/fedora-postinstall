@@ -24,7 +24,7 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*agent-guardrails' "$SCRIPT"; then
     fail 'agent-guardrails must not be a default section'
 fi
-assert_contains "$SCRIPT" '"vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
+assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
 assert_contains "$README" '| `agent-guardrails`'
 
 # The rules must say the things that were missing from the old draft: a named
@@ -89,6 +89,8 @@ cfg="$REAL_HOME/.config/opencode"
 [[ -f "$cfg/AGENTS.md" ]] || fail 'AGENTS.md was not created'
 assert_contains "$cfg/AGENTS.md" 'Delegation needs a named reason'
 assert_contains "$cfg/AGENTS.md" 'Work inline by default'
+assert_contains "$REAL_HOME/.codex/AGENTS.md" 'Delegation needs a named reason'
+assert_contains "$REAL_HOME/.claude/CLAUDE.md" 'Work inline by default'
 [[ -f "$cfg/opencode.json" ]] || fail 'opencode.json was not created'
 python3 -m json.tool "$cfg/opencode.json" >/dev/null || fail 'opencode.json is invalid'
 assert_contains "$cfg/opencode.json" '"resource":"read:.env"'
@@ -110,12 +112,23 @@ after=$(sha256sum "$cfg/opencode.json")
 [[ "$out" == *'AGENTS.md already exists'* ]] || fail 'second run did not preserve AGENTS.md'
 [[ -f "$cfg/agent-guardrails/AGENTS.snippet.md" ]] || fail 'AGENTS snippet missing'
 
-# 3. An existing AGENTS.md is never edited.
+# 3. Existing AGENTS.md / CLAUDE.md files are never edited.
 new_home agents
 printf 'MY OWN RULES\n' > "$REAL_HOME/.config/opencode/AGENTS.md"
+mkdir -p "$REAL_HOME/.codex" "$REAL_HOME/.claude"
+printf 'MY CODEX RULES\n' > "$REAL_HOME/.codex/AGENTS.md"
+printf 'MY CLAUDE RULES\n' > "$REAL_HOME/.claude/CLAUDE.md"
 install_agent_guardrails || fail 'install_agent_guardrails failed with AGENTS.md present'
 [[ $(<"$REAL_HOME/.config/opencode/AGENTS.md") == 'MY OWN RULES' ]] ||
     fail 'an existing AGENTS.md was overwritten'
+[[ $(<"$REAL_HOME/.codex/AGENTS.md") == 'MY CODEX RULES' ]] ||
+    fail 'an existing Codex AGENTS.md was overwritten'
+[[ $(<"$REAL_HOME/.claude/CLAUDE.md") == 'MY CLAUDE RULES' ]] ||
+    fail 'an existing Claude CLAUDE.md was overwritten'
+[[ -f "$REAL_HOME/.config/opencode/agent-guardrails/codex.AGENTS.snippet.md" ]] ||
+    fail 'Codex rules snippet missing'
+[[ -f "$REAL_HOME/.config/opencode/agent-guardrails/claude.CLAUDE.snippet.md" ]] ||
+    fail 'Claude rules snippet missing'
 
 # 4. Only opencode.jsonc exists: write opencode.json, leave the jsonc alone.
 new_home jsonc

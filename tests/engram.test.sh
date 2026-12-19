@@ -16,8 +16,10 @@ assert_contains "$SCRIPT" 'section_engram() {'
 assert_contains "$SCRIPT" 'ENGRAM_VERSION="v3.7.2"'
 assert_contains "$SCRIPT" 'ENGRAM_SHA256_AMD64="8db9d5db1c1574b8b830aac4ffbe86c024014aed6b9a3f0406ac3361a152cdf0"'
 assert_contains "$SCRIPT" 'ENGRAM_SHA256_ARM64="cdbbcb68d3e842d3e52e27edccef55e6fe98ce3cdbc90cd79894323b029efb50"'
+assert_contains "$SCRIPT" "'\$bin' setup codex"
+assert_contains "$SCRIPT" "'\$bin' setup claude-code"
 assert_contains "$SCRIPT" '[engram]="persistent memory for OpenCode'
-assert_contains "$SCRIPT" '"vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
+assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]engram([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'engram must be an optional section'
 fi
@@ -86,10 +88,12 @@ curl() {
 as_user() {
     case "$1" in
         *"setup opencode"*)
-            printf 'setup\n' >> "$SETUP_LOG"
+            printf 'opencode\n' >> "$SETUP_LOG"
             mkdir -p "$REAL_HOME/.config/opencode/plugins"
             printf 'plugin fixture\n' > "$REAL_HOME/.config/opencode/plugins/engram.ts"
             ;;
+        *"setup codex"*) printf 'codex\n' >> "$SETUP_LOG" ;;
+        *"setup claude-code"*) printf 'claude-code\n' >> "$SETUP_LOG" ;;
         *doctor*) return 0 ;;
     esac
     return 0
@@ -141,14 +145,29 @@ sed -i 's/^version=.*/version=0/' "$marker"
 configure_engram_opencode "$tmp/bin/engram" || fail 'configure after version bump failed'
 [[ $(wc -l < "$SETUP_LOG") -eq 3 ]] || fail 'a version bump did not trigger setup'
 
-# 4. Engram without OpenCode 2 must not install or configure anything.
+# 3b. Codex and Claude Code integrations configure once with their markers.
+: > "$SETUP_LOG"
+engram_configure_codex "$tmp/bin/engram" >/dev/null || fail 'configure_engram_codex failed'
+engram_configure_codex "$tmp/bin/engram" >/dev/null || fail 'second configure_engram_codex failed'
+[[ $(grep -c '^codex$' "$SETUP_LOG") -eq 1 ]] || fail 'Codex setup did not run exactly once'
+[[ -f "$REAL_HOME/.config/opencode/engram-setup/codex" ]] || fail 'Codex marker missing'
+engram_configure_claude "$tmp/bin/engram" >/dev/null || fail 'configure_engram_claude failed'
+engram_configure_claude "$tmp/bin/engram" >/dev/null || fail 'second configure_engram_claude failed'
+[[ $(grep -c '^claude-code$' "$SETUP_LOG") -eq 1 ]] || fail 'Claude setup did not run exactly once'
+[[ -f "$REAL_HOME/.config/opencode/engram-setup/claude-code" ]] || fail 'Claude marker missing'
+
+# 4. Engram without any supported agent must not install or configure anything.
 SENTINEL="$tmp/SHOULD_NOT_EXIST"
 source "$tmp/section.sh"
 opencode_major_version() { :; }
+claude_cli_present() { return 1; }
+codex_cli_present() { return 1; }
 install_engram_binary() { : > "$SENTINEL"; }
 configure_engram_opencode() { : > "$SENTINEL"; }
+configure_engram_claude() { : > "$SENTINEL"; }
+configure_engram_codex() { : > "$SENTINEL"; }
 section_engram >/dev/null 2>&1
-[[ ! -e "$SENTINEL" ]] || fail 'engram touched the system without OpenCode 2'
-[[ ${#FAILED_STEPS[@]} -eq 0 ]] || fail 'a missing OpenCode should be a warning, not a failure'
+[[ ! -e "$SENTINEL" ]] || fail 'engram touched the system without any supported agent'
+[[ ${#FAILED_STEPS[@]} -eq 0 ]] || fail 'missing agents should be a warning, not a failure'
 
 echo 'PASS: engram installs a pinned, checksum-verified binary and configures once'

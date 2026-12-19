@@ -75,6 +75,7 @@ POCOCK_SKILLS_VERSION="v1.3.2"
 POCOCK_SKILLS_COMMIT="d1478fcb140db0b93c0c8df17bcfd311844749d0"
 LOG_FILE="$tmp/test.log"
 opencode_major_version() { printf '2\n'; }
+agent_any_present() { return 0; }
 agent_skills_profile_list() {
     printf '%s\n' grilling implement to-spec to-tickets setup-matt-pocock-skills
 }
@@ -91,11 +92,12 @@ out=$(section_agent-pipeline 2>&1)
 [[ "$out" != *"INSTALL implement-spec"* ]] ||
     fail 'the section must never install implement-spec'
 
-# No OpenCode 2: warn and skip instead of failing the run.
-opencode_major_version() { printf '\n'; }
+# No supported coding agent: warn and skip instead of failing the run.
+agent_any_present() { return 1; }
 out=$(section_agent-pipeline 2>&1)
-[[ "$out" == *'OpenCode 2 not found'* ]] || fail "missing OpenCode 2 was not reported: $out"
-[[ "$out" != *'INSTALL pipeline'* ]] || fail 'the section installed without OpenCode 2'
+[[ "$out" == *'No coding agent'* ]] || fail "missing coding agents were not reported: $out"
+[[ "$out" != *'INSTALL pipeline'* ]] || fail 'the section installed without any supported agent'
+agent_any_present() { return 0; }
 
 # An install failure is recorded in FAILED_STEPS.
 opencode_major_version() { printf '2\n'; }

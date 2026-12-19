@@ -14,9 +14,8 @@ assert_contains() {
 assert_contains "$SCRIPT" 'MENU_CATEGORY_NAMES=('
 assert_contains "$SCRIPT" 'MENU_CATEGORY_MEMBERS=('
 categories=(
-    "System" "Hardware" "Desktop" "Utilities" "Dev tools" "Languages"
-    "Editors & AI" "Gaming" "Media" "Creativity"
-    "Communication" "Productivity"
+    "System" "Hardware" "Desktop & info" "Development" "Gaming"
+    "Media & creativity" "Productivity"
 )
 for heading in "${categories[@]}"; do
     assert_contains "$SCRIPT" "\"$heading\""
@@ -35,12 +34,15 @@ assert_contains "$SCRIPT" 'Menu categories cover'
 assert_contains "$SCRIPT" '(( top + vis > ${#members[@]} )) && top=$(( ${#members[@]} - vis ))'
 assert_contains "$SCRIPT" 'vis=$(( vis - 8 ))'
 
-# Every catalog section must have a picker step, one checkbox per app/tool.
+# Every catalog section must have a picker step; broad natural categories are
+# intentionally allowed to hold 20+ items (the picker pages them).
 assert_contains "$SCRIPT" '"base codecs snapper virt tailscale protonvpn privacy"'
 assert_contains "$SCRIPT" '"nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"'
-assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"'
-assert_contains "$SCRIPT" '"archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"'
-assert_contains "$SCRIPT" '"cli-tools podman distrobox"'
+assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"'
+assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
+assert_contains "$SCRIPT" '"steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"'
+assert_contains "$SCRIPT" '"discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"'
 assert_contains "$SCRIPT" 'section_cli-tools() {'
 assert_contains "$SCRIPT" 'section_podman() {'
 if grep -Fq 'section_podman-desktop() {' "$SCRIPT"; then
@@ -53,15 +55,7 @@ for pkg in git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf util-linux-sc
 done
 podman_body=$(awk -v start="section_podman() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
 grep -Fq 'io.podman_desktop.PodmanDesktop' <<<"$podman_body" ||
-    fail 'podman section must include Podman Desktop' 
-assert_contains "$SCRIPT" '"nvm uv go rust fvm javm"'
-assert_contains "$SCRIPT" '"vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
-assert_contains "$SCRIPT" '"steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
-assert_contains "$SCRIPT" '"steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
-assert_contains "$SCRIPT" '"mpv easyeffects aptx streaming ytdlgui limusic"'
-assert_contains "$SCRIPT" '"gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"'
-assert_contains "$SCRIPT" '"discord telegram whatsapp slack quoth"'
-assert_contains "$SCRIPT" '"foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"'
+    fail 'podman section must include Podman Desktop'
 
 # The old mega-bundles must be gone so users mark one app/tool at a time.
 optional_line=$(sed -n 's/^OPTIONAL_SECTIONS=(\(.*\))$/\1/p' "$SCRIPT")

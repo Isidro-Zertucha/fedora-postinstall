@@ -17,7 +17,7 @@ assert_contains "$SCRIPT" 'section_agent-skills() {'
 assert_contains "$SCRIPT" 'POCOCK_SKILLS_VERSION="v1.3.2"'
 assert_contains "$SCRIPT" 'POCOCK_SKILLS_COMMIT="d1478fcb140db0b93c0c8df17bcfd311844749d0"'
 assert_contains "$SCRIPT" 'AGENT_SKILLS_CORE=(grilling grill-with-docs domain-modeling codebase-design tdd \'
-assert_contains "$SCRIPT" '"vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
+assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
 assert_contains "$SCRIPT" '[agent-skills]="curated TDD/debug/review/doc skills'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]agent-skills([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'agent-skills must be an optional section'
@@ -119,6 +119,10 @@ assert_skill_tree() {
         fail 'diagnosing-bugs script is not executable'
     [[ -f "$dest/../agent-skills/manifest.json" ]] || fail 'manifest.json missing'
     [[ -f "$dest/../agent-skills/licenses/LICENSE" ]] || fail 'LICENSE copy missing'
+    [[ -L "$home/.agents/skills/tdd" && -L "$home/.claude/skills/tdd" ]] ||
+        fail 'Codex/Claude compatibility skill links missing'
+    [[ "$(readlink -f "$home/.agents/skills/tdd")" == "$(readlink -f "$dest/tdd")" ]] ||
+        fail 'Codex skill link does not point at the installed skill'
     [[ -f "$dest/tdd/.installed-from" ]] || fail 'per-skill .installed-from record missing'
     python3 -m json.tool "$dest/../agent-skills/manifest.json" >/dev/null ||
         fail 'manifest.json is not valid JSON'

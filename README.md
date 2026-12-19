@@ -21,8 +21,8 @@ curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/
 ```
 
 That is all. With **no arguments**, the script opens a step-by-step picker: it walks through
-twelve categories — System, Hardware, Desktop, Utilities, Dev tools, Languages, Editors & AI,
-Gaming, Media, Creativity, Communication and Productivity — one screen at a time. Nothing starts checked: you mark the sections to install, so
+seven categories — System, Hardware, Desktop & info, Development, Gaming,
+Media & creativity and Productivity — one screen at a time. Nothing starts checked: you mark the sections to install, so
 nothing runs unseen. Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip),
 `←`/`→` to change category, `a`/`n` to select or clear the current category, `d` to restore the
 default set, and `ENTER` to advance. The last screen shows the
@@ -57,13 +57,13 @@ catalog order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
+| `privacy` | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Works with Proton VPN: only the encrypted tunnel link relaxes DoT (see below). Off unless you select it in the picker |
 | `base` | dnf tuning (auto-probed parallel downloads), full update, RPM Fusion (free + nonfree + tainted), firmware updates via LVFS, faster boot, **screen/keyboard backlight restore after suspend/hibernate**, an `update-all` helper |
 | `codecs` | Full `ffmpeg`, GStreamer plugins, and per-GPU hardware video acceleration (AMD / Intel / NVIDIA) |
 | `snapper` | Btrfs snapshots **around every dnf transaction** (dnf5 actions hook, verified at install time), **Btrfs Assistant** GUI, and a **GRUB snapshot submenu** (`grub-btrfs`) so a broken system can boot back into an older snapshot. Skipped if root isn't Btrfs. See [Snapshots and rollback](#snapshots-and-rollback-default-snapper-section) |
 | `virt` | KVM/QEMU + virt-manager |
 | `tailscale` | **Tailscale** mesh VPN from Fedora's own repos (no vendor repo), with the official **systray** configured for your desktop user. Login stays a manual browser flow. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
 | `protonvpn` | **Proton VPN** GUI + CLI from Proton's **official per-Fedora RPM repo**, with the signing-key fingerprint verified before import. Includes Stealth/Smart Protocol on Linux; adds a vendor repo that needs checking before a Fedora upgrade. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
-| `privacy` | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Works with Proton VPN: only the encrypted tunnel link relaxes DoT (see below). Off unless you select it in the picker |
 
 #### Hardware
 
@@ -81,7 +81,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `openmouse` | **OpenMouse Desktop**, a native GPUI/Rust configurator for 100+ gaming mice and keyboards (Logitech, Razer, plus ODM brands such as Ajazz, Attack Shark, VXE and ATK that Solaar/Piper do not reach). Latest Linux tarball from GitHub with SHA-256 verification, installed under `~/.local` so its in-app updater can replace it; a mouse-only `udev` rule opens the vendor `hidraw` collection without exposing a combo receiver's keyboard. It is not a driver, and it needs no Chromium/WebHID or Bridge. Opt-in only; autostart stays off by default |
 | `printing` | **Printers and scanners with no vendor drivers.** CUPS + `ipp-usb` handle IPP Everywhere printers (USB and network), `sane-airscan` finds network scanners over eSCL/AirPrint, and mDNS discovery is enabled. A GUI per desktop: Plasma Print Manager + Skanlite on KDE, printer settings + Simple Scan elsewhere. No PPD, no proprietary driver, nothing to rebuild when CUPS moves |
 
-#### Desktop
+#### Desktop & info
 
 | Section      | What it does |
 |--------------|--------------|
@@ -97,11 +97,6 @@ catalog order; the headings below only make the choices easier to scan.
 | `aura` | **Aura** — live wallpapers via its upstream checksum-verified installer (GNOME support experimental) |
 | `disk-usage` | Graphical disk usage viewer for the desktop: **Filelight** on KDE or **Baobab** on COSMIC |
 | `gnome-tweaks` | **GNOME Tweaks** — shell, theme and font settings (GNOME only) |
-
-#### Utilities
-
-| Section      | What it does |
-|--------------|--------------|
 | `archives` | Archive formats (`unzip`, `p7zip`, `p7zip-plugins`, `unrar`) plus the desktop archive GUI (file-roller or ark) |
 | `fonts` | Open fonts — Noto Emoji/Sans, JetBrains Mono and Fira Code — plus metric-compatible Liberation/Carlito/Caladea substitutes |
 | `msttcorefonts` | Genuine **Microsoft core fonts**, downloaded and SHA-256 verified (no RPM), with `cabextract`/fontconfig tooling |
@@ -112,29 +107,19 @@ catalog order; the headings below only make the choices easier to scan.
 | `wl-clipboard` | **wl-clipboard** — Wayland clipboard CLI (`wl-copy`/`wl-paste`) |
 | `mission-center` | **Mission Center** — graphical system monitor with per-process GPU, VRAM and encoder load (Flathub) |
 
-#### Dev tools
+#### Development
 
 | Section      | What it does |
 |--------------|--------------|
 | `cli-tools` | Core CLI/build tools: `git`, `gh`, `make`, `gcc`, `gcc-c++`, `zsh`, `tmux`, `jq`, `ripgrep`, `fd-find`, `fzf`, and the `script` terminal recorder (`util-linux-script`) |
 | `podman` | **Podman-as-Docker** — rootless `docker` alias, Docker Compose v2 static binary, per-user Podman socket and `DOCKER_HOST` — plus **Podman Desktop** (container GUI, Flathub); build with `podman build` and `up --no-build` |
 | `distrobox` | Containerized dev environments (Podman-backed) + DistroShelf GUI |
-
-#### Languages
-
-| Section      | What it does |
-|--------------|--------------|
 | `nvm` | **nvm + Node.js LTS** — per-user Node version manager and the current LTS release |
 | `uv` | **uv** — Python project/tool manager (Fedora package) |
 | `go` | The **Go toolchain** (`golang`) |
 | `rust` | **Rust via rustup** — stable toolchain with `rustc`, `cargo`, `rustfmt` and `clippy`, user-level in `~/.cargo` |
 | `fvm` | **FVM** — Flutter Version Management: standalone binary from GitHub Releases, SHA-256 verified, linked into `~/.local/bin`; Flutter SDKs downloaded on demand into `~/fvm` |
 | `javm` | **javm** — Java/JDK version manager: standalone static binary from GitHub Releases, SHA-256 verified, installed in `~/.local/bin/javm`, installs and uses the current **LTS** JDK by default, per-project `.java-version` without touching system Java, shell integration added for bash/zsh/fish |
-
-#### Editors & AI
-
-| Section      | What it does |
-|--------------|--------------|
 | `vscode` | **Visual Studio Code** from Microsoft’s signed repo |
 | `dbeaver` | **DBeaver Community** — database IDE (Flathub) |
 | `orca` | **Orca** — Stably’s Agent Development Environment for coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`; latest `.rpm` from GitHub Releases, no vendor repo |
@@ -142,10 +127,10 @@ catalog order; the headings below only make the choices easier to scan.
 | `claude` | **Claude Code CLI** — Anthropic's terminal coding agent, installed per-user with the official native installer (`curl -fsSL https://claude.ai/install.sh \| bash`) into `~/.local/bin/claude`; native installs self-update |
 | `codex` | **Codex CLI** — OpenAI's terminal coding agent, installed per-user with the official standalone installer (`CODEX_NON_INTERACTIVE=1`) into `~/.local/bin/codex`; also installs the `bubblewrap` sandbox prerequisite |
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
-| `agent-skills` | Curated **Pocock** skills for OpenCode 2 — **core** (9), **extras** (15) or **full** (18) — pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
-| `agent-pipeline` | The Pocock **spec → tickets → implement** workflow (`to-spec`, `to-tickets`, `implement`, `setup-matt-pocock-skills`) on top of `core`. Opt-in and single-workspace: one ticket at a time in the current checkout, no per-ticket worktrees. See [Pipeline](#pipeline-optional-agent-pipeline-section) |
-| `agent-guardrails` | An OpenCode `AGENTS.md` with proportionality, delegation and verification rules, plus a **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits an existing `AGENTS.md` or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
-| `engram` | **Engram**, persistent local memory for OpenCode 2: a pinned, SHA-256-verified binary plus the upstream plugin and MCP server. Data stays in `~/.engram/engram.db`; opt-in and never installed without OpenCode 2. See [Engram](#engram-optional-engram-section) |
+| `agent-skills` | Curated **Pocock** skills for **OpenCode 2, Codex CLI and Claude Code** — **core** (9), **extras** (15) or **full** (18) — pinned by commit and copied to `~/.config/opencode/skills/`, with compatibility links in `~/.agents/skills/` (Codex) and `~/.claude/skills/` (Claude Code). Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
+| `agent-pipeline` | The Pocock **spec → tickets → implement** workflow (`to-spec`, `to-tickets`, `implement`, `setup-matt-pocock-skills`) on top of `core`, installed for **OpenCode 2, Codex CLI and Claude Code**. Opt-in and single-workspace: one ticket at a time in the current checkout, no per-ticket worktrees. See [Pipeline](#pipeline-optional-agent-pipeline-section) |
+| `agent-guardrails` | Proportionality, delegation and verification rules written for **OpenCode 2** (`~/.config/opencode/AGENTS.md`), **Codex CLI** (`~/.codex/AGENTS.md`) and **Claude Code** (`~/.claude/CLAUDE.md`), plus an OpenCode **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits existing rules files or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
+| `engram` | **Engram**, persistent local memory for **OpenCode 2, Claude Code and Codex CLI**: a pinned, SHA-256-verified binary plus the upstream plugin/MCP setup for every detected agent. Data stays in `~/.engram/engram.db`; opt-in. See [Engram](#engram-optional-engram-section) |
 
 #### Gaming
 
@@ -163,7 +148,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `nexus` | **Nexus Launcher**, an unofficial Xodus-based client for **Microsoft Store / Xbox (PC Game Pass)** games. Latest GitHub release AppImage with SHA-256 verification, installed under `~/.local` so its in-app updater can replace it; the desktop entry and icon come from the verified AppImage. On first run it downloads the Nexus backend and its Wine-based runtime. Opt-in only, not part of the Steam stack; a valid Microsoft Store purchase or PC Game Pass subscription is required |
 | `anvildroid` | **AnvilDroid** + Waydroid for Android games, including **COD Mobile**. Opt-in only: the installer adds Waydroid from Fedora's repos, enables its container service and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification. AMD + Mesa is the default; NVIDIA requires answering `s` to an interactive prompt. See [AnvilDroid / COD Mobile](#anvildroid--cod-mobile-optional-anvildroid-section) for the manual validation gates, GUI steps and account-risk warning |
 
-#### Media
+#### Media & creativity
 
 | Section      | What it does |
 |--------------|--------------|
@@ -173,11 +158,6 @@ catalog order; the headings below only make the choices easier to scan.
 | `streaming` | OBS Studio + virtual camera (`v4l2loopback`) — screen capture and streaming; native because the virtual camera is a host kernel module |
 | `ytdlgui` | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the GUI manages its own yt-dlp downloader |
 | `limusic` | **limusic**, a music player installed as `~/AppImages/limusic.AppImage` from the latest GitHub release AppImage with SHA-256 verification from the release API. Its desktop entry and icon are taken from the verified AppImage and installed in the user's app menu; it is a self-updating AppImage that replaces itself in place, so no RPM Fusion or `mpv-libs` is needed. FUSE 2 is installed when needed |
-
-#### Creativity
-
-| Section      | What it does |
-|--------------|--------------|
 | `gimp` | **GIMP** — raster image editor (Flathub) |
 | `inkscape` | **Inkscape** — vector graphics editor (Flathub) |
 | `krita` | **Krita** — tablet-first digital painting and animation (Flathub) |
@@ -189,7 +169,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `upscayl` | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
 | `photos` | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
 
-#### Communication
+#### Productivity
 
 | Section      | What it does |
 |--------------|--------------|
@@ -198,11 +178,6 @@ catalog order; the headings below only make the choices easier to scan.
 | `whatsapp` | **ZapFast**, a native WhatsApp companion client (Rust/egui, no browser engine). WhatsApp has no official Linux client; ZapFast links as a companion device. Installed from Plenty's signed Fedora repo (`pkgs.plenty.is`, key fingerprint verified before import) so it updates with `dnf` |
 | `slack` | **Slack** (Flathub, official build). Slack's Linux app is x86_64/beta upstream; Flathub keeps it current via `flatpak update`/`update-all` with no vendor RPM repo to maintain |
 | `quoth` | **Quoth**, offline private voice dictation for Linux: press a key, speak, and the text is pasted into the focused app. Installed from the signed upstream flatpakref (`dev.quoth.Quoth`), which adds Quoth's signed update remote; `update-all` keeps it current through `flatpak update`. Requires x86_64 and a Wayland session — X11 is not supported. The sandbox runs host commands for text insertion, so use it only from this trusted upstream source |
-
-#### Productivity
-
-| Section      | What it does |
-|--------------|--------------|
 | `foliate` | **Foliate** PDF/EPUB reader (PDF, EPUB, MOBI, FB2, CBZ, dark mode, notes) with **natural narration**: Microsoft Edge neural voices through `speech-dispatcher` and eSpeak NG offline fallback; native for mounted drives |
 | `newsflash` | **NewsFlash** — modern GTK RSS feed reader (Flathub) |
 | `browser` | Brave (Chromium-based, Flathub build from Brave itself). Fedora's default browser stays Firefox; this section only installs an alternative. **No vendor RPM repo, deliberately** — Brave ships one channel with no per-Fedora chroots, the same upgrade risk that keeps ONLYOFFICE off its vendor repo |
@@ -251,7 +226,9 @@ commands. Update the package with `uv tool upgrade cli-anything-hub`.
 
 Installs curated skills from [mattpocock/skills](https://github.com/mattpocock/skills), pinned to
 `v1.3.2` (`d1478fcb140db0b93c0c8df17bcfd311844749d0`), into `~/.config/opencode/skills/` (or
-`$XDG_CONFIG_HOME/opencode/skills`). When `agent-skills` is marked in the picker, a profile step
+`$XDG_CONFIG_HOME/opencode/skills`). Each installed skill is also symlinked into
+`~/.agents/skills/` for **Codex CLI** and `~/.claude/skills/` for **Claude Code** (existing
+user-owned entries are left untouched), so the same skill set serves all three agents. When `agent-skills` is marked in the picker, a profile step
 lets you choose `core` (9), `extras` (15) or `full` (18); `core` is the default. Unattended runs
 can pass `--agent-skills-profile core|extras|full` (see [ADVANCED.md](ADVANCED.md)). Profiles are
 cumulative, so `extras` already contains `core` and `full` contains both:
@@ -284,8 +261,9 @@ and `code-review`; `grill-me` uses `grilling`; and the pipeline skills call
 `/setup-matt-pocock-skills`. Every target is in a lower or equal profile, so a cumulative profile
 never leaves a dangling reference. `pr` also ships its `CREDITS.md`, `prototype` its `LOGIC.md`
 and `UI.md`, `improve-codebase-architecture` its `HTML-REPORT.md`, `setup-matt-pocock-skills`
-its tracker/domain templates, and `wizard` its `template.sh`. The Codex-only `agents/`
-directories are dropped because OpenCode does not read them. An existing directory is never
+its tracker/domain templates, and `wizard` its `template.sh`. The Codex-only `agents/` metadata
+directories are dropped; the skills themselves follow the open Agent Skills layout read by
+OpenCode, Codex CLI and Claude Code. An existing directory is never
 overwritten, and a locally edited skill is reported and left alone — including when a later
 profile is installed around it.
 
@@ -357,14 +335,16 @@ the three is installed by any section.
 
 ### Agent guardrails (optional `agent-guardrails` section)
 
-Writes two things for OpenCode 2:
+Writes rules for the three coding agents and a deny-list for OpenCode:
 
-1. `~/.config/opencode/AGENTS.md` (or `$XDG_CONFIG_HOME/opencode/AGENTS.md`) with the rules the
-   agent should follow: work inline by default; size a task by understanding and risk, never by
+1. `~/.config/opencode/AGENTS.md` (or `$XDG_CONFIG_HOME/opencode/AGENTS.md`) for **OpenCode**,
+   `~/.codex/AGENTS.md` for **Codex CLI** and `~/.claude/CLAUDE.md` for **Claude Code**, with
+   the rules each agent should follow: work inline by default; size a task by understanding and risk, never by
    file count; delegate a writer only for real parallelism, a context backstop, or independent
    verification of a high-risk change; use one `git worktree` per parallel writer; pass a spec by
    path; and quote the repository's verification output before claiming success.
-2. A **deny-list** in `opencode.json` (or `opencode.jsonc`) for the `read` and `edit` tools:
+2. An **OpenCode deny-list** in `opencode.json` (or `opencode.jsonc`) for the `read` and `edit` tools
+   (the rules files above apply to all three agents):
    `.env`, `.env.local`, `.env.production`, `.env.staging`, `.env.development`, `*.pem`,
    `id_rsa*`, `id_ed25519*`, `.ssh/*`, `.aws/*`, `.gnupg/*`, `.kube/config`,
    `.docker/config.json` and `.config/gh/*`. `.env.example`, `.env.sample` and `.env.template`
@@ -382,8 +362,9 @@ any of them. Real isolation means running the agent where it cannot see `~/.ssh`
 for example a container with explicit mounts. A default Distrobox shares `$HOME` with the host,
 so it is **not** a boundary unless you give it its own home and mount only the work tree.
 
-The section never edits an existing file. If `AGENTS.md` already exists it writes
-`agent-guardrails/AGENTS.snippet.md` and leaves yours alone. For configuration it follows this
+The section never edits an existing file. If any rules file already exists it leaves it alone and
+writes the matching snippet (`AGENTS.snippet.md`, `codex.AGENTS.snippet.md` or
+`claude.CLAUDE.snippet.md`). For configuration it follows this
 matrix, using the fact that OpenCode 2 loads and unions both `opencode.json` and `opencode.jsonc`:
 
 | State | Action |
@@ -404,14 +385,18 @@ of left behind. To uninstall, delete the `AGENTS.md` rules you want to drop and 
 Installs [Engram](https://github.com/Gentleman-Programming/engram), a local memory store for coding
 agents (Go + SQLite/FTS5, MCP over stdio). It is pinned to `v3.7.2`: the section downloads the
 Linux tarball for the host architecture and verifies its SHA-256 against the digest published in
-that release's `checksums.txt` before installing only `/usr/local/bin/engram`. It then runs the
-upstream `engram setup opencode` as the real user, which installs
-`~/.config/opencode/plugins/engram.ts`, registers the `engram` MCP server (with `--tools=agent`)
-and adds the sub-agent statusline to `tui.json(c)`.
+that release's `checksums.txt` before installing only `/usr/local/bin/engram`. It then configures
+every detected agent as the real user:
+- **OpenCode:** `engram setup opencode` — installs `~/.config/opencode/plugins/engram.ts`,
+  registers the `engram` MCP server (with `--tools=agent`) and adds the sub-agent statusline to
+  `tui.json(c)`.
+- **Claude Code:** `engram setup claude-code` — registers the Engram MCP server.
+- **Codex CLI:** `engram setup codex` — installs the Codex integration and writes MCP/instruction
+  configuration.
 
-A marker in `~/.config/opencode/engram-setup/` records the version and the plugin digest. A re-run
-with both unchanged skips `setup` (so it does not rewrite `tui.json`) and only runs `engram doctor`.
-Without OpenCode 2 the section does nothing: no binary, no plugin.
+Markers in `~/.config/opencode/engram-setup/` (one per agent) record the installed version; a
+re-run with unchanged version skips setup and only runs `engram doctor`. Without any of OpenCode 2,
+Claude Code or Codex CLI the section does nothing: no binary, no configuration.
 
 **Privacy.** Engram stores prompts, decisions and code context in `~/.engram/engram.db`. It is
 local and its cloud is off by default, but it is sensitive history. Under an NDA, review what it
@@ -423,8 +408,8 @@ project does not quote a made-up number. Measure it on a test machine by compari
 with and without the section (`opencode stats`), and treat the difference as part of the price.
 
 **Update is manual.** Change `ENGRAM_VERSION` and both `ENGRAM_SHA256_*` constants, then re-run the
-section; the marker makes it redo `setup` once. The plugin records the absolute binary path, so if
-the binary moves, run `engram setup opencode` again.
+section; the marker makes it redo `setup` once. The setup records the absolute binary path, so if the binary moves run the matching `engram setup`
+command again.
 
 To uninstall: `sudo rm -f /usr/local/bin/engram`, delete
 `~/.config/opencode/plugins/engram.ts`, remove the `mcp.engram` entry and the statusline plugin

@@ -13,26 +13,24 @@
 # Optional sections (only with --with, or pick them in the interactive picker):
 #   The catalog is intentionally granular: applications and tools are individual
 #   checkboxes; only drivers, tweaks and coherent packages stay grouped.
-#   System: privacy, automount, tailscale, protonvpn, battery, legion, asus,
-#           solaar, piper, openrgb, input-remapper, openmouse, printing
-#   Desktop: flatseal, warehouse, gearlever, extension-manager, appearance,
-#           mycomputer, mousam, gsconnect, aura, disk-usage, gnome-tweaks
-#   Utilities: archives, fonts, msttcorefonts, htop, btop, fastfetch, tldr,
-#           wl-clipboard, mission-center
-#   Dev tools: cli-tools (git, gh, make/gcc, zsh, tmux, jq, ripgrep, fd-find,
-#           fzf, script), podman (Podman-as-Docker + Podman Desktop), distrobox
-#   Languages: nvm, uv, go, rust, fvm, javm
-#   Editors & AI: vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
+#   System: base, codecs, snapper, virt, tailscale, protonvpn, privacy
+#   Hardware: nvidia, automount, battery, legion, asus, solaar, piper, openrgb,
+#           input-remapper, openmouse, printing
+#   Desktop & info: flatpak, flatseal, warehouse, gearlever, extension-manager,
+#           appearance, mycomputer, mousam, gsconnect, aura, disk-usage,
+#           gnome-tweaks, archives, fonts, msttcorefonts, htop, btop, fastfetch,
+#           tldr, wl-clipboard, mission-center
+#   Development: cli-tools, podman, distrobox, nvm, uv, go, rust, fvm, javm,
+#           vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
 #           agent-skills, agent-pipeline, agent-guardrails, engram
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
 #           tweaks), faugus, lutris, heroic, aurora, heronite, fastclient,
 #           fullsteam, nexus, anvildroid
-#   Media: mpv, easyeffects, aptx, streaming, ytdlgui, limusic
-#   Creativity: gimp, inkscape, krita, kdenlive, drift, audacity, blender,
-#           drawio, upscayl, photos
-#   Communication: discord, telegram, whatsapp, slack, quoth
-#   Productivity: foliate, newsflash, browser, localsend, freefilesync,
-#           syncthing, onlyoffice, morrow
+#   Media & creativity: mpv, easyeffects, aptx, streaming, ytdlgui, limusic,
+#           gimp, inkscape, krita, kdenlive, drift, audacity, blender, drawio,
+#           upscayl, photos
+#   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
+#           browser, localsend, freefilesync, syncthing, onlyoffice, morrow
 #   morrow      Morrow — local-first notes/PKM workspace replacing Obsidian. Reads
 #            existing Obsidian Markdown vaults; self-updating AppImage in the
 #            user's app folder, SHA-256 verified
@@ -697,8 +695,8 @@ declare -A SECTION_DESC=(
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
     [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
-    [agent-guardrails]="proportionality rules + secret deny-list for OpenCode"
-    [engram]="persistent memory for OpenCode (SQLite + MCP)"
+    [agent-guardrails]="proportionality rules + secret deny-list for OpenCode, Codex and Claude"
+    [engram]="persistent memory for OpenCode/Claude Code/Codex (SQLite + MCP)"
     [steam]="Steam + steam-devices (RPM Fusion Steam repo)"
     [gametweaks]="Gaming tools/tweaks — gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, scx_lavd, split-lock, vm.max_map_count"
     [faugus]="Faugus Launcher — minimal UMU/Proton launcher (native COPR)"
@@ -752,30 +750,20 @@ declare -A SECTION_NOTICE=(
 MENU_CATEGORY_NAMES=(
     "System"
     "Hardware"
-    "Desktop"
-    "Utilities"
-    "Dev tools"
-    "Languages"
-    "Editors & AI"
+    "Desktop & info"
+    "Development"
     "Gaming"
-    "Media"
-    "Creativity"
-    "Communication"
+    "Media & creativity"
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
     "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
-    "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"
-    "archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"
-    "cli-tools podman distrobox"
-    "nvm uv go rust fvm javm"
-    "vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
+    "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"
+    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
-    "mpv easyeffects aptx streaming ytdlgui limusic"
-    "gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"
-    "discord telegram whatsapp slack quoth"
-    "foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
+    "mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"
+    "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
@@ -2627,6 +2615,23 @@ agent_skills_state_dir() {
     printf '%s\n' "$cfg/opencode/agent-skills"
 }
 
+claude_cli_present() {
+    [[ -n "${REAL_HOME:-}" && -x "$REAL_HOME/.local/bin/claude" ]] ||
+        command -v claude >/dev/null 2>&1
+}
+
+codex_cli_present() {
+    [[ -n "${REAL_HOME:-}" && -x "$REAL_HOME/.local/bin/codex" ]] ||
+        command -v codex >/dev/null 2>&1
+}
+
+agent_any_present() {
+    local major
+    major=$(opencode_major_version 2>/dev/null || true)
+    [[ -n "$major" ]] && (( major >= 2 )) && return 0
+    claude_cli_present || codex_cli_present
+}
+
 agent_hash_files() {
     local dir="$1" out="$2"
     ( cd "$dir" && find . -type f ! -name '.installed-from' -print0 |
@@ -2677,6 +2682,28 @@ write_agent_skills_manifest() {
     mv -f "$tmp" "$state/manifest.json"
 }
 
+# Codex discovers personal skills in ~/.agents/skills, Claude Code in
+# ~/.claude/skills, and OpenCode reads its own ~/.config/opencode/skills first.
+# Link each installed skill into both compatibility locations without ever
+# overwriting a user-owned skill or symlink.
+link_agent_skill_compat() {
+    local skill="$1" src="$2" group="$3" root target
+    for root in "$REAL_HOME/.agents/skills" "$REAL_HOME/.claude/skills"; do
+        install -d -o "$REAL_USER" -g "$group" -m 0755 "$root" || return 1
+        target="$root/$skill"
+        if [[ -L "$target" ]]; then
+            if [[ "$(readlink "$target")" != "$src" ]]; then
+                warn "Skill link $target points elsewhere — left untouched"
+            fi
+        elif [[ -e "$target" ]]; then
+            warn "Skill path $target already exists — left untouched"
+        else
+            ln -s "$src" "$target" || return 1
+            chown -h "$REAL_USER:$group" "$target" || return 1
+        fi
+    done
+}
+
 install_agent_skills() {
     local profile="${1:-$AGENT_SKILLS_PROFILE}"
     local cfg dest state group tmp top skill src dst
@@ -2709,10 +2736,15 @@ install_agent_skills() {
     fi
 
     # Nothing missing: do not download, and do not rewrite a manifest for
-    # directories we did not create.
+    # directories we did not create. Still make sure the Codex/Claude links exist.
     if [[ ${#missing[@]} -eq 0 ]]; then
+        for skill in "${skills[@]}"; do
+            if [[ -d "$dest/$skill" ]]; then
+                link_agent_skill_compat "$skill" "$dest/$skill" "$group" || return 1
+            fi
+        done
         if [[ -f "$state/manifest.json" ]]; then
-            ok "Curated skills already installed in $dest"
+            ok "Curated skills already installed in $dest (OpenCode, Codex, Claude Code)"
         else
             ok "Skill directories already present in $dest (left untouched)"
         fi
@@ -2783,6 +2815,12 @@ install_agent_skills() {
         chown "$REAL_USER:$group" "$dst/.installed-from" || { rm -rf "$tmp"; return 1; }
     done
 
+    for skill in "${skills[@]}"; do
+        if [[ -d "$dest/$skill" ]]; then
+            link_agent_skill_compat "$skill" "$dest/$skill" "$group" || { rm -rf "$tmp"; return 1; }
+        fi
+    done
+
     if [[ -f "$top/LICENSE" ]]; then
         install -o "$REAL_USER" -g "$group" -m 0644 \
             "$top/LICENSE" "$state/licenses/LICENSE" || { rm -rf "$tmp"; return 1; }
@@ -2795,7 +2833,7 @@ install_agent_skills() {
     chown -R "$REAL_USER:$group" "$state" || { rm -rf "$tmp"; return 1; }
 
     rm -rf "$tmp"
-    ok "Installed ${#missing[@]} skill(s) into $dest (profile: $profile)"
+    ok "Installed ${#missing[@]} skill(s) into $dest (OpenCode, Codex, Claude Code; profile: $profile)"
 }
 
 # --- end agent-skills -----------------------------------------------------
@@ -2929,6 +2967,23 @@ agent_path_exists() {
 # Picks the one file OpenCode will merge without editing anything that already
 # exists. Matrix from the verified behaviour: both opencode.json and
 # opencode.jsonc are loaded and their policies are unioned.
+install_guardrails_rules_for() {
+    local path="$1" snippet="$2" group="$3" dir
+    dir=$(dirname "$path")
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir" || return 1
+    if ! agent_path_exists "$path"; then
+        agent_guardrails_agents_md > "$path" || return 1
+        chown "$REAL_USER:$group" "$path" || return 1
+        chmod 0644 "$path" || return 1
+        ok "Guardrail rules written to $path"
+    else
+        agent_guardrails_agents_md > "$snippet" || return 1
+        chown "$REAL_USER:$group" "$snippet" || return 1
+        chmod 0644 "$snippet" || return 1
+        warn "$path already exists — left untouched; snippet: $snippet"
+    fi
+}
+
 install_agent_guardrails() {
     local cfg state group json jsonc target=""
     local agents_md
@@ -2954,6 +3009,11 @@ install_agent_guardrails() {
         chmod 0644 "$state/AGENTS.snippet.md" || return 1
         warn "AGENTS.md already exists — left untouched; snippet: $state/AGENTS.snippet.md"
     fi
+
+    install_guardrails_rules_for "$REAL_HOME/.codex/AGENTS.md" \
+        "$state/codex.AGENTS.snippet.md" "$group" || return 1
+    install_guardrails_rules_for "$REAL_HOME/.claude/CLAUDE.md" \
+        "$state/claude.CLAUDE.snippet.md" "$group" || return 1
 
     agent_guardrails_policies_json > "$state/opencode.policies.snippet.json" || return 1
     chown "$REAL_USER:$group" "$state/opencode.policies.snippet.json" || return 1
@@ -3137,6 +3197,58 @@ configure_engram_opencode() {
     engram_run_doctor "$bin"
 }
 
+engram_configure_codex() {
+    local bin="${1:-/usr/local/bin/engram}" cfg state marker group want have
+    cfg=$(agent_config_home) || return 1
+    state="$cfg/opencode/engram-setup"
+    marker="$state/codex"
+    group=$(id -gn "$REAL_USER") || return 1
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$cfg/opencode" "$state" || return 1
+    want="${ENGRAM_VERSION#v}"
+    if [[ -f "$marker" ]]; then
+        have=$(sed -n 's/^version=//p' "$marker" | head -n1)
+        if [[ "$have" == "$want" ]]; then
+            ok "Engram Codex CLI integration already configured"
+            return 0
+        fi
+    fi
+    if ! as_user "'$bin' setup codex" >>"$LOG_FILE" 2>&1; then
+        return 1
+    fi
+    {
+        printf 'version=%s\n' "$want"
+        printf 'configured_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    } > "$marker" || return 1
+    chown -R "$REAL_USER:$group" "$state" || return 1
+    engram_run_doctor "$bin"
+}
+
+engram_configure_claude() {
+    local bin="${1:-/usr/local/bin/engram}" cfg state marker group want have
+    cfg=$(agent_config_home) || return 1
+    state="$cfg/opencode/engram-setup"
+    marker="$state/claude-code"
+    group=$(id -gn "$REAL_USER") || return 1
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$cfg/opencode" "$state" || return 1
+    want="${ENGRAM_VERSION#v}"
+    if [[ -f "$marker" ]]; then
+        have=$(sed -n 's/^version=//p' "$marker" | head -n1)
+        if [[ "$have" == "$want" ]]; then
+            ok "Engram Claude Code integration already configured"
+            return 0
+        fi
+    fi
+    if ! as_user "'$bin' setup claude-code" >>"$LOG_FILE" 2>&1; then
+        return 1
+    fi
+    {
+        printf 'version=%s\n' "$want"
+        printf 'configured_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    } > "$marker" || return 1
+    chown -R "$REAL_USER:$group" "$state" || return 1
+    engram_run_doctor "$bin"
+}
+
 opencode_bin() {
     if [[ -n "$REAL_HOME" && -x "$REAL_HOME/.opencode/bin/opencode" ]]; then
         printf '%s\n' "$REAL_HOME/.opencode/bin/opencode"
@@ -3147,12 +3259,11 @@ opencode_bin() {
 # --- end engram -----------------------------------------------------------
 
 section_agent-skills() {
-    header "AGENT-SKILLS — curated Pocock skills for OpenCode 2 (opt-in)"
+    header "AGENT-SKILLS — curated Pocock skills for OpenCode, Claude Code and Codex (opt-in)"
 
-    local major skills
-    major=$(opencode_major_version)
-    if [[ -z "$major" ]] || (( major < 2 )); then
-        warn "OpenCode 2 not found — skipping agent-skills (install it with --with dev)"
+    local skills
+    if ! agent_any_present; then
+        warn "No coding agent (OpenCode 2, Claude Code or Codex CLI) found — skipping agent-skills"
         return
     fi
     if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
@@ -3186,10 +3297,9 @@ section_agent-skills() {
 section_agent-pipeline() {
     header "AGENT-PIPELINE — spec → tickets → implement in one workspace (opt-in)"
 
-    local major skills
-    major=$(opencode_major_version)
-    if [[ -z "$major" ]] || (( major < 2 )); then
-        warn "OpenCode 2 not found — skipping agent-pipeline (install it with --with dev)"
+    local skills
+    if ! agent_any_present; then
+        warn "No coding agent (OpenCode 2, Claude Code or Codex CLI) found — skipping agent-pipeline"
         return
     fi
     if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
@@ -3217,12 +3327,10 @@ section_agent-pipeline() {
 }
 
 section_agent-guardrails() {
-    header "AGENT-GUARDRAILS — OpenCode AGENTS.md rules + secret deny-list (opt-in)"
+    header "AGENT-GUARDRAILS — rules for OpenCode/Codex/Claude + OpenCode secret deny-list (opt-in)"
 
-    local major
-    major=$(opencode_major_version)
-    if [[ -z "$major" ]] || (( major < 2 )); then
-        warn "OpenCode 2 not found — skipping agent-guardrails (install it with --with dev)"
+    if ! agent_any_present; then
+        warn "No coding agent (OpenCode 2, Claude Code or Codex CLI) found — skipping agent-guardrails"
         return
     fi
     if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
@@ -3238,7 +3346,7 @@ section_agent-guardrails() {
 
     log "Write AGENTS.md rules and the secret deny-list"
     if install_agent_guardrails; then
-        ok "Guardrails in $(agent_config_home)/opencode"
+        ok "Guardrails in $(agent_config_home)/opencode, ~/.codex/AGENTS.md and ~/.claude/CLAUDE.md"
         warn "The deny-list reduces accidental reads of read/edit; bash, grep and"
         warn "glob can bypass it. It is not a security boundary."
     else
@@ -3248,12 +3356,15 @@ section_agent-guardrails() {
 }
 
 section_engram() {
-    header "ENGRAM — persistent memory for OpenCode 2 (SQLite + MCP, opt-in)"
+    header "ENGRAM — persistent memory for OpenCode/Claude Code/Codex (SQLite + MCP, opt-in)"
 
-    local major arch bin
+    local major arch bin have_opencode=0 have_claude=0 have_codex=0
     major=$(opencode_major_version)
-    if [[ -z "$major" ]] || (( major < 2 )); then
-        warn "OpenCode 2 not found — skipping engram (install it with --with dev)"
+    [[ -n "$major" ]] && (( major >= 2 )) && have_opencode=1
+    claude_cli_present && have_claude=1
+    codex_cli_present && have_codex=1
+    if (( have_opencode + have_claude + have_codex == 0 )); then
+        warn "No coding agent (OpenCode 2, Claude Code or Codex CLI) found — skipping engram"
         return
     fi
     if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
@@ -3280,17 +3391,39 @@ section_engram() {
         warn "engram is not on $REAL_USER's PATH — open a new shell or add /usr/local/bin"
     fi
 
-    log "Configure the OpenCode plugin and MCP server for $REAL_USER"
-    if configure_engram_opencode /usr/local/bin/engram; then
-        ok "Engram configured for OpenCode"
-        bin=$(opencode_bin || true)
-        if [[ -n "$bin" ]]; then
-            step_soft "Check OpenCode MCP registration" as_user "'$bin' mcp list"
+    if (( have_opencode )); then
+        log "Configure the OpenCode plugin and MCP server for $REAL_USER"
+        if configure_engram_opencode /usr/local/bin/engram; then
+            ok "Engram configured for OpenCode"
+            bin=$(opencode_bin || true)
+            if [[ -n "$bin" ]]; then
+                step_soft "Check OpenCode MCP registration" as_user "'$bin' mcp list"
+            fi
+            warn "Restart OpenCode, then confirm Engram with: opencode mcp list"
+        else
+            err "FAILED: engram OpenCode setup (see $LOG_FILE)"
+            FAILED_STEPS+=("engram (OpenCode setup)")
         fi
-        warn "Restart OpenCode, then confirm Engram with: opencode mcp list"
-    else
-        err "FAILED: engram OpenCode setup (see $LOG_FILE)"
-        FAILED_STEPS+=("engram (OpenCode setup)")
+    fi
+    if (( have_claude )); then
+        log "Configure Engram MCP for Claude Code ($REAL_USER)"
+        if engram_configure_claude /usr/local/bin/engram; then
+            ok "Engram configured for Claude Code"
+            warn "Restart Claude Code to load Engram MCP"
+        else
+            err "FAILED: engram Claude Code setup (see $LOG_FILE)"
+            FAILED_STEPS+=("engram (Claude Code setup)")
+        fi
+    fi
+    if (( have_codex )); then
+        log "Configure Engram MCP/plugin for Codex CLI ($REAL_USER)"
+        if engram_configure_codex /usr/local/bin/engram; then
+            ok "Engram configured for Codex CLI"
+            warn "Restart Codex CLI to load Engram"
+        else
+            err "FAILED: engram Codex setup (see $LOG_FILE)"
+            FAILED_STEPS+=("engram (Codex setup)")
+        fi
     fi
 }
 

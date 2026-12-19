@@ -98,10 +98,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `disk-usage` | Graphical disk usage viewer for the desktop: **Filelight** on KDE or **Baobab** on COSMIC |
 | `gnome-tweaks` | **GNOME Tweaks** — shell, theme and font settings (GNOME only) |
 | `archives` | Archive formats (`unzip`, `p7zip`, `p7zip-plugins`, `unrar`) plus the desktop archive GUI (file-roller or ark) |
-| `fonts` | Open fonts — Noto Emoji/Sans, JetBrains Mono and Fira Code — plus metric-compatible Liberation/Carlito/Caladea substitutes |
-| `msttcorefonts` | Genuine **Microsoft core fonts**, downloaded and SHA-256 verified (no RPM), with `cabextract`/fontconfig tooling |
-| `htop` | **htop** — interactive terminal process viewer |
-| `btop` | **btop** — terminal resource monitor with graphs |
+| `fonts` | Open fonts — Noto Emoji/Sans, JetBrains Mono and Fira Code — plus metric-compatible Liberation/Carlito/Caladea substitutes and genuine **Microsoft core fonts** (downloaded and SHA-256 verified, with `cabextract`/fontconfig tooling) |
 | `fastfetch` | **fastfetch** — system information display for the terminal |
 | `tldr` | **tldr** — simplified man pages with community examples |
 | `wl-clipboard` | **wl-clipboard** — Wayland clipboard CLI (`wl-copy`/`wl-paste`) |
@@ -138,9 +135,7 @@ catalog order; the headings below only make the choices easier to scan.
 |--------------|--------------|
 | `steam` | **Steam + `steam-devices`** from RPM Fusion’s Steam repo |
 | `gametweaks` | Gaming tools and tweaks: **gamescope**, **MangoHud** (64- and 32-bit overlay stack), **GOverlay**, **vkBasalt**, **GameMode**, **protontricks**, **ProtonPlus**, plus kernel tweaks (`scx_lavd` scheduler as a toggle, `split_lock_detect=off`, `vm.max_map_count` SteamOS value) |
-| `faugus` | **Faugus Launcher**, a minimal native UMU/Proton launcher (the Bottles replacement), installed from its own COPR (`faugus/faugus-launcher`). It integrates with gamescope, MangoHud and GameMode and works without Steam, so it stays separate from the Steam stack |
-| `lutris` | Lutris launcher (Epic / GOG / emulators / community install scripts) |
-| `heroic` | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. Overlaps `lutris`: Heroic is store-first, Lutris is the full platform |
+| `heroic` | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. |
 | `aurora` | **Aurora**, a Steam-style game launcher, installed from the latest GitHub release with SHA-256 verification from the release API. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or the Steam stack. You accept the risk of whatever the latest beta tag ships |
 | `heronite` | **Heronite**, a multi-store game library and launcher, installed from the latest Fedora RPM on GitHub Releases and verified against that release's `SHA256SUMS`. Opt-in only, not part of the Steam stack |
 | `fastclient` | **FastClient**, a Minecraft launcher installed as `~/.local/opt/FastClient/FastClient.AppImage` from the official latest release at `https://files.fastclient.net/`. Its RPM build is a system package whose Tauri updater refuses to replace itself, so the user-owned AppImage is the self-updating channel. Upstream publishes a minisign signature but no SHA-256 digest; the launcher verifies the signed update feed itself |

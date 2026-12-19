@@ -42,31 +42,30 @@ fi
 if grep -Fq 'com.usebottles.bottles' "$SCRIPT"; then
     fail 'Bottles must be replaced by Faugus'
 fi
-# Faugus is a launcher in its own right, not part of the Steam stack: it gets
-# its own opt-in section so either can be installed without the other.
-if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]faugus([[:space:]]|\)|$)' "$SCRIPT"; then
-    fail 'faugus must be its own optional section'
-fi
-assert_contains "$SCRIPT" 'section_faugus() {'
+# Faugus and Lutris are intentionally not shipped.
+for gone in faugus lutris; do
+    if grep -Eq "^section_${gone}\(\) \{|\[${gone}\]=" "$SCRIPT"; then
+        fail "$gone section must be removed"
+    fi
+done
 assert_contains "$SCRIPT" '[steam]="Steam + steam-devices (RPM Fusion Steam repo)"'
 steam_body=$(awk -v start="section_steam() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
-if grep -Fq 'faugus' <<<"$steam_body"; then
-    fail 'steam section must not install Faugus'
+if grep -Eq 'faugus|lutris' <<<"$steam_body"; then
+    fail 'steam section must not install removed launchers'
 fi
-faugus_body=$(awk -v start="section_faugus() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
-grep -Fq 'faugus-launcher' <<<"$faugus_body" || fail 'faugus section must install Faugus'
-grep -Fq 'copr_enable_guarded faugus/faugus-launcher' <<<"$faugus_body" ||
-    fail 'faugus section must install from its own COPR'
-assert_contains "$SCRIPT" '"steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
-assert_contains "$SCRIPT" '"steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"'
 assert_contains "$README" '| `heronite`'
 for bad in Heronite Bottles Faugus; do
     if sed -n '/^| `steam`/p' "$README" | grep -Fq "$bad"; then
         fail "README steam row must not mention $bad"
     fi
 done
-assert_contains "$README" '| `faugus`'
-assert_contains "$README" 'Faugus'
+for gone in faugus lutris; do
+    if grep -Fq "| \`$gone\`" "$README"; then
+        fail "README must not list removed $gone"
+    fi
+done
 assert_contains "$SCRIPT" 'Aura'
 
 # Console Wine and the standalone yt-dlp CLI are intentionally not shipped:
@@ -79,7 +78,7 @@ if grep -Fq 'Wine + winetricks **CLI**' "$README" || grep -Fq '| `ytdlp`' "$READ
 fi
 assert_contains "$SCRIPT" 'section_photos() {'
 assert_contains "$SCRIPT" '"mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"'
-assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"'
+assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"'
 assert_contains "$README" 'Heronite'
 assert_contains "$README" 'Aura'
 assert_contains "$README" 'Ente Photos'
@@ -98,7 +97,7 @@ assert_contains "$README" 'Upscayl'
 
 # Aurora is a BETA opt-in: the user accepts latest-release risk, but the API
 # digest still verifies the downloaded RPM.
-assert_contains "$SCRIPT" '"steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"'
 assert_contains "$SCRIPT" 'section_aurora() {'
 assert_contains "$SCRIPT" '[aurora]="Aurora game launcher — BETA (latest release), not for daily use"'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "mollie2999/Aurora" "-1.x86_64.rpm" "aurora.rpm"'

@@ -18,14 +18,14 @@
 #           input-remapper, openmouse, printing
 #   Desktop & info: flatpak, flatseal, warehouse, gearlever, extension-manager,
 #           appearance, mycomputer, mousam, gsconnect, aura, disk-usage,
-#           gnome-tweaks, archives, fonts, msttcorefonts, htop, btop, fastfetch,
-#           tldr, wl-clipboard, mission-center
+#           gnome-tweaks, archives, fonts, fastfetch, tldr, wl-clipboard,
+#           mission-center
 #   Development: cli-tools, podman, distrobox, nvm, uv, go, rust, fvm, javm,
 #           vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
 #           agent-skills, agent-pipeline, agent-guardrails, engram
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
-#           tweaks), faugus, lutris, heroic, aurora, heronite, fastclient,
-#           fullsteam, nexus, anvildroid
+#           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
+#           anvildroid
 #   Media & creativity: mpv, easyeffects, aptx, streaming, ytdlgui, limusic,
 #           gimp, inkscape, krita, kdenlive, drift, audacity, blender, drawio,
 #           upscayl, photos
@@ -84,7 +84,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -669,10 +669,7 @@ declare -A SECTION_DESC=(
     [disk-usage]="disk usage viewer for KDE (Filelight) or COSMIC (Baobab)"
     [gnome-tweaks]="GNOME Tweaks — shell/theme/font settings (GNOME only)"
     [archives]="archive formats (unzip, 7zip, unrar) + desktop archive GUI"
-    [fonts]="open fonts — Noto, JetBrains Mono, Fira Code + metric MS substitutes"
-    [msttcorefonts]="Microsoft core fonts (verified download + cabextract)"
-    [htop]="htop — interactive terminal process viewer"
-    [btop]="btop — resource monitor with graphs (terminal)"
+    [fonts]="fonts — Noto, JetBrains Mono, Fira Code, metric substitutes + Microsoft core fonts"
     [fastfetch]="fastfetch — system information display (terminal)"
     [tldr]="tldr — simplified man pages with community examples"
     [wl-clipboard]="wl-clipboard — Wayland clipboard CLI (wl-copy/wl-paste)"
@@ -699,8 +696,6 @@ declare -A SECTION_DESC=(
     [engram]="persistent memory for OpenCode/Claude Code/Codex (SQLite + MCP)"
     [steam]="Steam + steam-devices (RPM Fusion Steam repo)"
     [gametweaks]="Gaming tools/tweaks — gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, scx_lavd, split-lock, vm.max_map_count"
-    [faugus]="Faugus Launcher — minimal UMU/Proton launcher (native COPR)"
-    [lutris]="launcher for Epic/GOG/emulators/install scripts"
     [heroic]="GOG/Epic/Amazon library launcher (Flathub)"
     [aurora]="Aurora game launcher — BETA (latest release), not for daily use"
     [heronite]="Heronite game library and launcher (latest Fedora RPM, SHA-256 verified)"
@@ -759,9 +754,9 @@ MENU_CATEGORY_NAMES=(
 MENU_CATEGORY_MEMBERS=(
     "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
-    "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"
+    "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
-    "steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
+    "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
 )
@@ -1677,19 +1672,6 @@ section_steam() {
     step "Install Steam" dnf -y install steam steam-devices
 }
 
-section_faugus() {
-    header "FAUGUS — minimal UMU/Proton launcher (native COPR)"
-
-    if rpm -q faugus-launcher >/dev/null 2>&1; then
-        ok "Faugus Launcher already installed"
-    elif copr_enable_guarded faugus/faugus-launcher faugus-launcher; then
-        step "Faugus Launcher (UMU/Proton, replaces Bottles)" \
-            dnf -y install faugus-launcher
-    else
-        err "Faugus COPR unusable on Fedora $FEDORA_VER — skipping Faugus install"
-        FAILED_STEPS+=("faugus-launcher — COPR has no packages for F$FEDORA_VER")
-    fi
-}
 
 # Upstream publishes a Fedora RPM on each GitHub release. Install that file
 # from a private temporary directory, checking it against the SHA256SUMS of
@@ -3560,15 +3542,7 @@ section_gnome-tweaks() {
     step "GNOME Tweaks" dnf -y install gnome-tweaks
 }
 
-section_htop() {
-    header "HTOP — interactive process viewer"
-    step "htop" dnf -y install htop
-}
 
-section_btop() {
-    header "BTOP — resource monitor"
-    step "btop" dnf -y install btop
-}
 
 section_fastfetch() {
     header "FASTFETCH — system information"
@@ -3604,7 +3578,7 @@ section_aura() {
 }
 
 section_fonts() {
-    header "FONTS — open fonts + metric-compatible substitutes"
+    header "FONTS — open fonts, metric substitutes + Microsoft core fonts"
 
     step_soft "Fonts" dnf -y install \
         google-noto-emoji-fonts google-noto-sans-fonts jetbrains-mono-fonts \
@@ -3616,14 +3590,11 @@ section_fonts() {
     # asks for a font that is not installed.
     step_soft "Metric-compatible MS font substitutes" dnf -y install \
         liberation-fonts google-carlito-fonts google-crosextra-caladea-fonts
-}
-
-section_msttcorefonts() {
-    header "MICROSOFT CORE FONTS — verified download"
 
     step "Font extraction tooling" dnf -y install curl cabextract fontconfig
     step_soft "Microsoft core fonts (verified download)" install_msttcorefonts
 }
+
 
 # ---------------------------------------------------------------------------
 # Optional sections (require --with)
@@ -5115,11 +5086,6 @@ GMODE
     fi
 }
 
-section_lutris() {
-    header "LUTRIS — launcher for Epic/GOG/emulators/non-Steam games"
-
-    step "Install Lutris" dnf -y install lutris
-}
 
 section_heroic() {
     header "HEROIC — GOG / Epic / Amazon library launcher"

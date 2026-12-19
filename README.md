@@ -147,7 +147,7 @@ catalog order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
-| `mpv` | **mpv** — lightweight media player (native Fedora package) |
+| `vlc` | **VLC** — media player, installed from RPM Fusion free (the section enables the free repo automatically if needed) |
 | `easyeffects` | **EasyEffects** — per-device EQ and mic noise reduction via RNNoise, a PipeWire effect chain (Flathub) |
 | `aptx` | **aptX** Bluetooth audio — the patent-encumbered PipeWire codec from RPM Fusion |
 | `streaming` | OBS Studio + virtual camera (`v4l2loopback`) — screen capture and streaming; native because the virtual camera is a host kernel module |

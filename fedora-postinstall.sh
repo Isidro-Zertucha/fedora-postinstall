@@ -26,7 +26,7 @@
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid
-#   Media & creativity: mpv, easyeffects, aptx, streaming, ytdlgui, limusic,
+#   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
 #           gimp, inkscape, krita, kdenlive, drift, audacity, blender, drawio,
 #           upscayl, photos
 #   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
@@ -70,7 +70,7 @@
 #   sudo ./fedora-postinstall.sh --parallel 1               # bad network: serial downloads
 #   sudo ./fedora-postinstall.sh --parallel 10              # force max parallelism
 #   sudo ./fedora-postinstall.sh --only codecs,steam
-#   sudo ./fedora-postinstall.sh --skip virt,mpv
+#   sudo ./fedora-postinstall.sh --skip virt,vlc
 #   sudo ./fedora-postinstall.sh --list
 #
 # Safe to re-run: every step is idempotent.
@@ -84,7 +84,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -703,7 +703,7 @@ declare -A SECTION_DESC=(
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [nexus]="Nexus Launcher — Microsoft Store / Xbox games (latest AppImage)"
     [anvildroid]="AnvilDroid + Waydroid for Android games (COD Mobile) — AMD/Mesa default, NVIDIA opt-in"
-    [mpv]="mpv — lightweight media player"
+    [vlc]="VLC — media player (RPM Fusion)"
     [easyeffects]="EasyEffects — per-device EQ, RNNoise mic noise reduction (Flathub)"
     [aptx]="aptX Bluetooth codec (PipeWire, RPM Fusion)"
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
@@ -757,7 +757,7 @@ MENU_CATEGORY_MEMBERS=(
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
-    "mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"
+    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
 )
 
@@ -1859,10 +1859,15 @@ GRUBPATH
     ok "Caveats: 'snapper rollback' is a no-op on Fedora; /boot (kernel) is not snapshotted"
 }
 
-section_mpv() {
-    header "MPV — lightweight media player"
+section_vlc() {
+    header "VLC — media player"
 
-    step "mpv (lightweight media player)" dnf -y install mpv
+    # VLC lives in RPM Fusion free, so the section can run alone and enable it.
+    if ! rpm -q rpmfusion-free-release >/dev/null 2>&1; then
+        step "Enable RPM Fusion (free)" dnf -y install \
+            "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm"
+    fi
+    step "VLC media player" dnf -y install vlc
 }
 
 

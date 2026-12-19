@@ -41,8 +41,8 @@
 #               is documented in CAELESTIA.md
 #   distrobox   containerized dev environments (Podman-backed) + DistroShelf GUI
 #   dev         git/tooling, Podman-as-Docker, nvm (Node), uv (Python), Go,
-#               Rust (rustup), Flutter (FVM), VS Code, DBeaver Community,
-#               Orca (Agent Development Environment), OpenCode
+#               Rust (rustup), Flutter (FVM), Java (javm), VS Code,
+#               DBeaver Community, Orca (Agent Development Environment), OpenCode
 #   cli-anything CLI-Hub — browse/install agent-native CLIs for GUI apps, plus the
 #               OpenCode /cli-anything commands (uv tool, PyPI)
 #   agent-skills  curated Pocock skills (core/extras/full profiles) for OpenCode 2
@@ -701,7 +701,7 @@ declare -A SECTION_DESC=(
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
     [media]="mpv video player, yt-dlp downloads, EasyEffects EQ + RNNoise, aptX"
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
-    [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, Rust (rustup), Flutter (FVM), VS Code, DBeaver, Orca, OpenCode"
+    [dev]="git tooling, Podman-as-Docker + Podman Desktop UI, nvm, uv, Go, Rust (rustup), Flutter (FVM), Java (javm), VS Code, DBeaver, Orca, OpenCode"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
     [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
@@ -2086,8 +2086,145 @@ install_fvm_user() {
     ok "FVM $version — Flutter SDKs are downloaded on demand (fvm install <version>)"
 }
 
+# javm is a single static Java version-manager binary that installs JDKs from
+# Temurin/Zulu/Corretto/etc. per project (.java-version), without touching the
+# system Java. Install the latest GitHub release with its API-published
+# SHA-256 digest into ~/.local/bin and wire the optional shell integration for
+# the invoking user's shell.
+install_javm_user() {
+    local bin group arch suffix url sha tmp archive found version license
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping javm/Java"
+        FAILED_STEPS+=("javm (no home directory for $REAL_USER)")
+        return 0
+    fi
+    bin="$REAL_HOME/.local/bin/javm"
+    group=$(id -gn "$REAL_USER") || return 1
+
+    if [[ -x "$bin" ]]; then
+        version=$(as_user "'$bin' --version" 2>/dev/null | head -n1 || true)
+        if [[ -n "$version" ]]; then
+            ok "javm $version already present"
+        else
+            ok "javm already present"
+        fi
+        return 0
+    fi
+
+    case "$(uname -m)" in
+        x86_64|amd64) arch=x86_64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        *)  err "javm: unsupported architecture $(uname -m)"
+            FAILED_STEPS+=("javm (unsupported architecture)")
+            return 1 ;;
+    esac
+    suffix="-linux-${arch}.tar.gz"
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "felipebz/javm" "$suffix") || true
+    if [[ -z "$url" || -z "$sha" ]]; then
+        err "Could not resolve the latest javm release with SHA-256 for $suffix"
+        FAILED_STEPS+=("javm (release lookup failed)")
+        return 1
+    fi
+
+    tmp=$(mktemp -d) || return 1
+    archive="$tmp/javm.tar.gz"
+    if ! curl -fsSL "$url" -o "$archive" 2>/dev/null; then
+        rm -rf "$tmp"
+        err "Could not download javm ($url)"
+        FAILED_STEPS+=("javm (download failed)")
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$sha" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+        rm -rf "$tmp"
+        err "javm download failed SHA-256 verification"
+        FAILED_STEPS+=("javm (checksum mismatch)")
+        return 1
+    fi
+    if ! tar -xzf "$archive" -C "$tmp"; then
+        rm -rf "$tmp"
+        err "Could not extract the javm archive"
+        FAILED_STEPS+=("javm (extract failed)")
+        return 1
+    fi
+    found=$(find "$tmp" -type f -name javm -print -quit 2>/dev/null || true)
+    if [[ -z "$found" ]]; then
+        rm -rf "$tmp"
+        err "javm archive did not contain the javm binary"
+        FAILED_STEPS+=("javm (binary missing in archive)")
+        return 1
+    fi
+
+    if ! install -d -o "$REAL_USER" -g "$group" -m 0755 \
+           "$REAL_HOME/.local/bin" "$REAL_HOME/.local/share/doc/javm" ||
+       ! install -o "$REAL_USER" -g "$group" -m 0755 "$found" "$bin"; then
+        rm -rf "$tmp"
+        err "Could not install javm into $bin"
+        FAILED_STEPS+=("javm (install failed)")
+        return 1
+    fi
+    license=$(find "$tmp" -maxdepth 2 -type f -iname 'LICENSE*' -print -quit 2>/dev/null || true)
+    if [[ -n "$license" ]]; then
+        install -o "$REAL_USER" -g "$group" -m 0644 \
+            "$license" "$REAL_HOME/.local/share/doc/javm/" || true
+    fi
+    rm -rf "$tmp"
+
+    version=$(as_user "'$bin' --version" 2>/dev/null | head -n1 || true)
+    if [[ -z "$version" ]]; then
+        err "javm was installed to $bin but did not run"
+        FAILED_STEPS+=("javm (binary did not execute)")
+        return 1
+    fi
+    ok "javm $version — install JDKs with: javm install 25 (or pin .java-version)"
+}
+
+configure_javm_shell() {
+    local shell="${1:-}" rc dir line group
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        return 0
+    fi
+    if [[ -z "$shell" ]]; then
+        shell=$(getent passwd "$REAL_USER" | cut -d: -f7)
+    fi
+    case "${shell##*/}" in
+        bash) rc="$REAL_HOME/.bashrc"; line='eval "$(javm init bash)"' ;;
+        zsh)  rc="$REAL_HOME/.zshrc";  line='eval "$(javm init zsh)"' ;;
+        fish) rc="$REAL_HOME/.config/fish/config.fish"; line='javm init fish | source' ;;
+        *)  warn "javm: shell ${shell:-unknown} not recognised — add 'javm init <shell>' to its config manually"
+            return 0 ;;
+    esac
+    if [[ -f "$rc" ]] && grep -Fq 'javm init' "$rc"; then
+        ok "javm shell integration already in $rc"
+        return 0
+    fi
+
+    group=$(id -gn "$REAL_USER") || return 1
+    dir=$(dirname "$rc")
+    if [[ ! -d "$dir" ]] &&
+       ! install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir"; then
+        err "Could not create $dir for javm shell integration"
+        FAILED_STEPS+=("javm (shell integration failed)")
+        return 1
+    fi
+    if [[ ! -e "$rc" ]] &&
+       ! install -o "$REAL_USER" -g "$group" -m 0644 /dev/null "$rc"; then
+        err "Could not create $rc for javm shell integration"
+        FAILED_STEPS+=("javm (shell integration failed)")
+        return 1
+    fi
+    if ! printf '\n# Java version manager (fedora-postinstall)\n%s\n' "$line" >> "$rc"; then
+        err "Could not append javm shell integration to $rc"
+        FAILED_STEPS+=("javm (shell integration failed)")
+        return 1
+    fi
+    ok "javm shell integration added to $rc (open a new shell or reload it)"
+}
+
 section_dev() {
-    header "DEV — tooling, Podman-as-Docker (+ Desktop UI), nvm (Node), uv (Python), Go, Rust, Flutter (FVM), VS Code, Orca, OpenCode"
+    header "DEV — tooling, Podman-as-Docker (+ Desktop UI), nvm (Node), uv (Python), Go, Rust, Flutter (FVM), Java (javm), VS Code, Orca, OpenCode"
 
     step "Core dev tools" dnf -y install \
         git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf
@@ -2104,6 +2241,11 @@ section_dev() {
 
     # --- Flutter: FVM (standalone; Flutter SDKs downloaded on demand) --------
     install_fvm_user
+
+    # --- Java: javm (per-user JDK manager; leaves system Java untouched) ------
+    if install_javm_user; then
+        configure_javm_shell
+    fi
 
     # --- Python: uv (no direct pip usage) ----------------------------------
     step "uv (Python project/tool manager)" dnf -y install uv

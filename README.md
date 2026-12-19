@@ -140,7 +140,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `go` | The **Go toolchain** (`golang`) |
 | `rust` | **Rust via rustup** — stable toolchain with `rustc`, `cargo`, `rustfmt` and `clippy`, user-level in `~/.cargo` |
 | `fvm` | **FVM** — Flutter Version Management: standalone binary from GitHub Releases, SHA-256 verified, linked into `~/.local/bin`; Flutter SDKs downloaded on demand into `~/fvm` |
-| `javm` | **javm** — Java/JDK version manager: standalone static binary from GitHub Releases, SHA-256 verified, installed in `~/.local/bin/javm`, per-project `.java-version` without touching system Java, shell integration added for bash/zsh/fish |
+| `javm` | **javm** — Java/JDK version manager: standalone static binary from GitHub Releases, SHA-256 verified, installed in `~/.local/bin/javm`, installs and uses the current **LTS** JDK by default, per-project `.java-version` without touching system Java, shell integration added for bash/zsh/fish |
 
 #### Editors & AI
 

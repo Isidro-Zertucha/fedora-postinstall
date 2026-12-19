@@ -104,6 +104,7 @@ WITH_SECTIONS=""
 FAILED_STEPS=()
 REBOOT_BLOCKED=""        # set ONLY by failures that make rebooting unsafe (NVIDIA module/signing)
 NVM_VERSION="v0.40.3"    # bump when nvm releases; check github.com/nvm-sh/nvm
+JAVA_LTS_VERSION="25"    # current OpenJDK LTS; bump when the next LTS ships
 # Agent-section pins. Update deliberately, then re-run the section: these are
 # not "latest" lookups, so a release cannot change what an install receives.
 POCOCK_SKILLS_VERSION="v1.3.2"
@@ -697,7 +698,7 @@ declare -A SECTION_DESC=(
     [go]="Go toolchain (golang)"
     [rust]="Rust via rustup — stable, rustc, cargo, rustfmt, clippy"
     [fvm]="FVM — Flutter Version Management (SDKs downloaded on demand)"
-    [javm]="javm — Java/JDK version manager"
+    [javm]="javm — Java/JDK version manager (installs current LTS)"
     [vscode]="VS Code from Microsoft repo"
     [dbeaver]="DBeaver Community — database IDE (Flathub)"
     [orca]="Orca — Stably's Agent Development Environment + orca-ide CLI (latest RPM)"
@@ -2425,10 +2426,42 @@ section_fvm() {
     install_fvm_user
 }
 
+install_javm_lts() {
+    local bin selector
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        return 0
+    fi
+    bin="$REAL_HOME/.local/bin/javm"
+    selector="temurin@${JAVA_LTS_VERSION}"
+    if [[ ! -x "$bin" ]]; then
+        err "javm is missing at $bin — cannot install Java LTS"
+        FAILED_STEPS+=("javm LTS (javm missing)")
+        return 1
+    fi
+
+    if as_user "'$bin' which '$selector'" >/dev/null 2>&1; then
+        ok "Java LTS ($selector) already installed"
+    else
+        step "Install Java LTS ($selector) via javm" \
+            as_user "'$bin' install '$selector'"
+    fi
+    if ! as_user "'$bin' which '$selector'" >/dev/null 2>&1; then
+        err "Java LTS ($selector) is not installed after javm install"
+        FAILED_STEPS+=("javm LTS ($selector) install failed")
+        return 1
+    fi
+
+    step "Set Java LTS ($selector) as javm default" \
+        as_user "'$bin' default '$selector'"
+    ok "Java LTS ($selector) ready — new shells use it via javm default"
+}
+
 section_javm() {
-    header "JAVM — Java/JDK version manager"
+    header "JAVM — Java/JDK version manager (current LTS)"
     if install_javm_user; then
         configure_javm_shell
+        install_javm_lts
     fi
 }
 

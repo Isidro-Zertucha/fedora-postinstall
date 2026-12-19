@@ -16,11 +16,16 @@ bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 # SHA-256 verification, linked into ~/.local/bin and shell-integrated per user.
 assert_contains "$SCRIPT" 'install_javm_user() {'
 assert_contains "$SCRIPT" 'configure_javm_shell() {'
+assert_contains "$SCRIPT" 'install_javm_lts() {'
 assert_contains "$SCRIPT" 'latest_github_asset "felipebz/javm" "$suffix"'
+assert_contains "$SCRIPT" 'JAVA_LTS_VERSION="25"'
+assert_contains "$SCRIPT" 'selector="temurin@${JAVA_LTS_VERSION}"'
+assert_contains "$SCRIPT" 'step "Install Java LTS ($selector) via javm"'
+assert_contains "$SCRIPT" 'step "Set Java LTS ($selector) as javm default"'
 assert_contains "$SCRIPT" 'javm install 25 (or pin .java-version)'
 assert_contains "$SCRIPT" "javm init fish | source"
 assert_contains "$SCRIPT" 'eval "$(javm init bash)"'
-assert_contains "$SCRIPT" '[javm]="javm — Java/JDK version manager"'
+assert_contains "$SCRIPT" '[javm]="javm — Java/JDK version manager (installs current LTS)"'
 assert_contains "$README" '| `javm`'
 assert_contains "$README" 'javm'
 assert_contains "$README" '.java-version'
@@ -32,7 +37,9 @@ awk '/^install_javm_user\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' \
     "$SCRIPT" > "$tmp/install.sh"
 awk '/^configure_javm_shell\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' \
     "$SCRIPT" > "$tmp/shell.sh"
-[[ -s "$tmp/install.sh" && -s "$tmp/shell.sh" ]] ||
+awk '/^install_javm_lts\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' \
+    "$SCRIPT" > "$tmp/lts.sh"
+[[ -s "$tmp/install.sh" && -s "$tmp/shell.sh" && -s "$tmp/lts.sh" ]] ||
     fail 'could not extract javm helpers'
 
 # Fixture shaped like the published release: javm + LICENSE at archive root.
@@ -48,6 +55,7 @@ tar -czf "$FIXTURE_TGZ" -C "$tmp/fixture" javm-linux-x86_64
 FIXTURE_SHA=$(sha256sum "$FIXTURE_TGZ" | awk '{ print $1 }')
 
 REAL_USER=$(id -un)
+JAVA_LTS_VERSION=25
 REAL_HOME="$tmp/home"
 mkdir -p "$REAL_HOME"
 FAILED_STEPS=()
@@ -59,6 +67,15 @@ warn() { printf 'WARN %s\n' "$*"; }
 ok() { printf 'OK %s\n' "$*"; }
 err() { printf 'ERR %s\n' "$*" >&2; }
 as_user() { bash -c "$1"; }
+step() {
+    local desc="$1"; shift
+    if "$@"; then
+        ok "$desc"
+    else
+        err "FAILED: $desc"
+        FAILED_STEPS+=("$desc")
+    fi
+}
 latest_github_asset() {
     printf 'LATEST %s %s\n' "$1" "$2" >> "$CALL_LOG"
     if [[ "${LOOKUP_FAIL:-0}" == 1 ]]; then
@@ -83,6 +100,7 @@ curl() {
 
 source "$tmp/install.sh"
 source "$tmp/shell.sh"
+source "$tmp/lts.sh"
 
 # 1. Fresh install places the binary in ~/.local/bin, keeps the license, and
 # looks up the Linux x86_64 release asset.
@@ -169,4 +187,72 @@ for spec in \
 done
 [[ ${#FAILED_STEPS[@]} -eq 0 ]] || fail 'shell integration recorded a failure'
 
-echo 'PASS: dev installs javm from a SHA-256-verified release and wires shell integration'
+# 7. With no shell argument, fish from the passwd entry is detected and gets
+# `javm init fish | source` in config.fish.
+REAL_HOME="$tmp/autodetect-home"
+mkdir -p "$REAL_HOME"
+getent() {
+    if [[ "$1" == "passwd" && "$2" == "$REAL_USER" ]]; then
+        printf '%s:x:1000:1000::%s:/usr/bin/fish\n' "$REAL_USER" "$REAL_HOME"
+    fi
+}
+configure_javm_shell > "$tmp/shell-auto.out" 2>&1 ||
+    fail 'automatic shell detection failed'
+grep -Fq 'javm init fish | source' "$REAL_HOME/.config/fish/config.fish" ||
+    fail 'fish shell integration was not added automatically'
+[[ ${#FAILED_STEPS[@]} -eq 0 ]] || fail 'fish autodetection recorded a failure'
+unset -f getent
+
+# 8. javm installs and selects the current LTS automatically, and a re-run
+# skips the download once the JDK is present.
+LTS_HOME="$tmp/lts-home"
+mkdir -p "$LTS_HOME/.local/bin" "$tmp/lts-state"
+cat > "$LTS_HOME/.local/bin/javm" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$JAVM_TEST_LOG"
+case "${1:-}" in
+    which)   [[ -f "$JAVM_TEST_STATE/installed" ]] ;;
+    install) touch "$JAVM_TEST_STATE/installed"; printf 'installed\n' ;;
+    default) printf '%s\n' "${2:-}" > "$JAVM_TEST_STATE/default" ;;
+esac
+EOF
+chmod +x "$LTS_HOME/.local/bin/javm"
+export JAVM_TEST_LOG="$tmp/lts.log"
+export JAVM_TEST_STATE="$tmp/lts-state"
+: > "$JAVM_TEST_LOG"
+REAL_HOME="$LTS_HOME"
+FAILED_STEPS=()
+install_javm_lts > "$tmp/lts-install.out" 2>&1 ||
+    fail "install_javm_lts failed: $(<"$tmp/lts-install.out")"
+grep -Fq 'OK Java LTS (temurin@25) ready' "$tmp/lts-install.out" ||
+    fail 'LTS install did not report success'
+grep -Fxq 'install temurin@25' "$JAVM_TEST_LOG" ||
+    fail 'LTS JDK was not installed'
+grep -Fxq 'default temurin@25' "$JAVM_TEST_LOG" ||
+    fail 'LTS JDK was not set as javm default'
+[[ $(<"$tmp/lts-state/default") == 'temurin@25' ]] ||
+    fail 'javm default is not temurin@25'
+[[ ${#FAILED_STEPS[@]} -eq 0 ]] || fail 'LTS install recorded a failure'
+
+: > "$JAVM_TEST_LOG"
+install_javm_lts > "$tmp/lts-second.out" 2>&1 ||
+    fail 'second install_javm_lts failed'
+grep -Fq 'already installed' "$tmp/lts-second.out" ||
+    fail 'second LTS run did not skip the installed JDK'
+if grep -Fxq 'install temurin@25' "$JAVM_TEST_LOG"; then
+    fail 'second LTS run re-installed the JDK'
+fi
+grep -Fxq 'default temurin@25' "$JAVM_TEST_LOG" ||
+    fail 'second LTS run did not keep the default set'
+
+# Missing javm binary is reported as a failure.
+REAL_HOME="$tmp/lts-missing-home"
+mkdir -p "$REAL_HOME"
+FAILED_STEPS=()
+if install_javm_lts > "$tmp/lts-missing.out" 2>&1; then
+    fail 'install_javm_lts succeeded without javm'
+fi
+[[ " ${FAILED_STEPS[*]:-} " == *'javm LTS (javm missing)'* ]] ||
+    fail 'missing javm was not recorded by install_javm_lts'
+
+echo 'PASS: dev installs javm from a SHA-256-verified release, wires fish/bash/zsh and selects the current LTS JDK'

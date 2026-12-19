@@ -280,11 +280,12 @@ if grep -Fq 'update-all does not refresh this app' <<<"$quoth_body"; then
     fail 'quoth is a Flatpak and must update through update-all, not the GitHub notice'
 fi
 
-# Brave Origin replaces the Flathub Brave package with the minimalist Linux build.
+# Brave Origin uses Brave's official Fedora RPM repository for auto-updates.
 assert_contains "$SCRIPT" 'section_browser() {'
-assert_contains "$SCRIPT" '[browser]="Brave Origin — minimalist privacy browser (latest stable RPM, SHA-256 verified)"'
-assert_contains "$SCRIPT" 'install_latest_github_rpm "brave/brave-browser" "-1.${arch_suffix}.rpm"'
-assert_contains "$SCRIPT" '"brave-origin.rpm" "-origin-"'
+assert_contains "$SCRIPT" '[browser]="Brave Origin — minimalist privacy browser (official Brave RPM repo)"'
+assert_contains "$SCRIPT" 'step "Brave repo tooling (dnf-plugins-core)" dnf -y install dnf-plugins-core'
+assert_contains "$SCRIPT" '--from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo'
+assert_contains "$SCRIPT" 'step "Brave Origin (official RPM repo)" dnf -y install brave-origin'
 assert_contains "$README" 'Brave Origin'
 assert_not_contains "$SCRIPT" 'com.brave.Browser'
 
@@ -349,7 +350,7 @@ assert_contains "$SCRIPT" '#   ytdlgui     Open Video Downloader (youtube-dl-gui
 # does not refresh these assets, so the notice points to the project release page.
 assert_contains "$SCRIPT" 'UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."'
 assert_contains "$SCRIPT" '# A file-based RPM install does not leave dnf managing future updates.'
-for name in ytdlgui aurora anvildroid heronite browser; do
+for name in ytdlgui aurora anvildroid heronite; do
     body=$(awk -v start="section_${name}() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
     [[ -n "$body" ]] || fail "could not extract section_${name}"
     grep -Fq 'ok "$UPDATE_NOTICE"' <<<"$body" ||

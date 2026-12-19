@@ -158,7 +158,7 @@ step_soft() {
 # integrity against what upstream published; unlike a checked-in pin, it does
 # not preserve a human-reviewed version checkpoint.
 latest_github_asset() {
-    local repo="$1" suffix="$2" filter="${3:-}" payload url sha code
+    local repo="$1" suffix="$2" payload url sha code
     local -a auth=()
     [[ -n "${GITHUB_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
 
@@ -178,7 +178,6 @@ latest_github_asset() {
     fi
     while IFS=$'\t' read -r url sha; do
         [[ "$url" == *"$suffix" ]] || continue
-        [[ -z "$filter" || "$url" == *"$filter"* ]] || continue
         printf '%s\t%s\n' "$url" "$sha"
         return 0
     done < <(
@@ -201,10 +200,10 @@ latest_github_asset() {
 
 install_latest_github_rpm() (
     set -euo pipefail
-    local repo="$1" suffix="$2" filename="$3" filter="${4:-}"
+    local repo="$1" suffix="$2" filename="$3"
     local url sha tmp rpm
 
-    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix" "$filter")
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
     [[ -n "$url" && -n "$sha" ]]
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
@@ -727,7 +726,7 @@ declare -A SECTION_DESC=(
     [quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"
     [foliate]="Foliate PDF/e-book reader + natural narration (native)"
     [newsflash]="NewsFlash — RSS feed reader (Flathub)"
-    [browser]="Brave Origin — minimalist privacy browser (latest stable RPM, SHA-256 verified)"
+    [browser]="Brave Origin — minimalist privacy browser (official Brave RPM repo)"
     [localsend]="LocalSend — AirDrop-style LAN file transfer (Flathub)"
     [freefilesync]="FreeFileSync + RealTimeSync — comparison-first folder sync (Flathub)"
     [syncthing]="Syncthing — continuous private sync + per-user service (Fedora repo)"
@@ -1256,7 +1255,7 @@ fw_phase() {
 # Resolve a latest GitHub release asset and its API SHA-256. The digest proves
 # integrity against what upstream published, but does not pin a reviewed version.
 latest_github_asset() {
-    local repo="$1" suffix="$2" filter="${3:-}" payload url sha code
+    local repo="$1" suffix="$2" payload url sha code
     local -a auth=()
     [[ -n "${GITHUB_TOKEN:-}" ]] && auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
 
@@ -5657,25 +5656,30 @@ section_newsflash() {
 }
 
 section_browser() {
-    header "BROWSER — Brave Origin (latest stable RPM, SHA-256 verified)"
-
-    local arch_suffix="x86_64"
-    [[ "$(uname -m)" == "aarch64" || "$(uname -m)" == "arm64" ]] && arch_suffix="aarch64"
+    header "BROWSER — Brave Origin (official Brave RPM repo)"
 
     # Brave Origin is the standalone minimalist build: Shields, Chromium
     # security/privacy patches, and none of Rewards/Wallet/VPN/Leo/News/etc.
-    # It is free on Linux. Install the latest stable GitHub release RPM with
-    # the API-published SHA-256 instead of adding Brave's vendor dnf repo (one
-    # channel, no per-Fedora chroots — the vendor-repo risk that keeps
-    # ONLYOFFICE off its vendor repo). Fedora's default browser stays Firefox.
+    # It is free on Linux. Use Brave's official Fedora RPM repository as
+    # documented at https://brave.com/origin/linux/ so dnf/update-all keep it
+    # current. This adds a vendor repo; check its Fedora support before a
+    # system-upgrade, same caveat as the other vendor repos in the catalog.
+    step "Brave repo tooling (dnf-plugins-core)" dnf -y install dnf-plugins-core
+
+    if [[ ! -f /etc/yum.repos.d/brave-browser.repo ]]; then
+        step "Add official Brave RPM repository" \
+            dnf config-manager addrepo \
+                --from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
+    else
+        ok "Brave RPM repository already configured"
+    fi
+
     if command -v brave-origin >/dev/null 2>&1; then
         ok "Brave Origin already present"
     else
-        step "Brave Origin (latest stable RPM, SHA-256 verified)" \
-            install_latest_github_rpm "brave/brave-browser" "-1.${arch_suffix}.rpm" \
-                "brave-origin.rpm" "-origin-"
+        step "Brave Origin (official RPM repo)" dnf -y install brave-origin
     fi
-    ok "$UPDATE_NOTICE"
+    ok "Brave Origin updates with dnf/update-all via Brave's official repo"
 }
 
 section_localsend() {

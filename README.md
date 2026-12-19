@@ -21,9 +21,8 @@ curl -fsSL https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/
 ```
 
 That is all. With **no arguments**, the script opens a step-by-step picker: it walks through
-thirteen categories — System, Hardware, Desktop, Utilities, Dev tools, Languages, Editors & AI,
-Gaming, Game launchers, Media, Creativity, Communication and Productivity — one screen at a
-time. Nothing starts checked: you mark the sections to install, so
+twelve categories — System, Hardware, Desktop, Utilities, Dev tools, Languages, Editors & AI,
+Gaming, Media, Creativity, Communication and Productivity — one screen at a time. Nothing starts checked: you mark the sections to install, so
 nothing runs unseen. Use `↑`/`↓` to move, `SPACE` to toggle (`x` = install, blank = skip),
 `←`/`→` to change category, `a`/`n` to select or clear the current category, `d` to restore the
 default set, and `ENTER` to advance. The last screen shows the
@@ -58,13 +57,13 @@ catalog order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
-| `privacy` | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Works with Proton VPN: only the encrypted tunnel link relaxes DoT (see below). Off unless you select it in the picker |
 | `base` | dnf tuning (auto-probed parallel downloads), full update, RPM Fusion (free + nonfree + tainted), firmware updates via LVFS, faster boot, **screen/keyboard backlight restore after suspend/hibernate**, an `update-all` helper |
 | `codecs` | Full `ffmpeg`, GStreamer plugins, and per-GPU hardware video acceleration (AMD / Intel / NVIDIA) |
 | `snapper` | Btrfs snapshots **around every dnf transaction** (dnf5 actions hook, verified at install time), **Btrfs Assistant** GUI, and a **GRUB snapshot submenu** (`grub-btrfs`) so a broken system can boot back into an older snapshot. Skipped if root isn't Btrfs. See [Snapshots and rollback](#snapshots-and-rollback-default-snapper-section) |
 | `virt` | KVM/QEMU + virt-manager |
 | `tailscale` | **Tailscale** mesh VPN from Fedora's own repos (no vendor repo), with the official **systray** configured for your desktop user. Login stays a manual browser flow. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
 | `protonvpn` | **Proton VPN** GUI + CLI from Proton's **official per-Fedora RPM repo**, with the signing-key fingerprint verified before import. Includes Stealth/Smart Protocol on Linux; adds a vendor repo that needs checking before a Fedora upgrade. See [VPNs](#vpns-optional-tailscale-and-protonvpn-sections) |
+| `privacy` | Encrypted DNS (**DNS-over-TLS**) via systemd-resolved. **Quad9** by default — malware/phishing blocking, DNSSEC validation, no user IP logging. Works with Proton VPN: only the encrypted tunnel link relaxes DoT (see below). Off unless you select it in the picker |
 
 #### Hardware
 
@@ -140,6 +139,8 @@ catalog order; the headings below only make the choices easier to scan.
 | `dbeaver` | **DBeaver Community** — database IDE (Flathub) |
 | `orca` | **Orca** — Stably’s Agent Development Environment for coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`; latest `.rpm` from GitHub Releases, no vendor repo |
 | `opencode` | **OpenCode 2** — terminal AI coding agent, installed per-user via the official V2 installer into `~/.opencode/bin` and wired into the shell rc |
+| `claude` | **Claude Code CLI** — Anthropic's terminal coding agent, installed per-user with the official native installer (`curl -fsSL https://claude.ai/install.sh \| bash`) into `~/.local/bin/claude`; native installs self-update |
+| `codex` | **Codex CLI** — OpenAI's terminal coding agent, installed per-user with the official standalone installer (`CODEX_NON_INTERACTIVE=1`) into `~/.local/bin/codex`; also installs the `bubblewrap` sandbox prerequisite |
 | `cli-anything` | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) via `uv tool install cli-anything-hub`: the **`cli-hub`** package manager for agent-native CLIs (browse, search, install, update). Each generated CLI drives the real app, so install that app too (GIMP, Blender, LibreOffice…). When OpenCode is present, also installs the upstream `/cli-anything`, `/cli-anything-refine`, `/cli-anything-test`, `/cli-anything-validate` and `/cli-anything-list` commands plus `HARNESS.md` into `~/.config/opencode/commands/` (or `command/` on older builds). Update with `uv tool upgrade cli-anything-hub` |
 | `agent-skills` | Curated **Pocock** skills for OpenCode 2 — **core** (9), **extras** (15) or **full** (18) — pinned by commit and copied to `~/.config/opencode/skills/`. Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
 | `agent-pipeline` | The Pocock **spec → tickets → implement** workflow (`to-spec`, `to-tickets`, `implement`, `setup-matt-pocock-skills`) on top of `core`. Opt-in and single-workspace: one ticket at a time in the current checkout, no per-ticket worktrees. See [Pipeline](#pipeline-optional-agent-pipeline-section) |
@@ -151,23 +152,10 @@ catalog order; the headings below only make the choices easier to scan.
 | Section      | What it does |
 |--------------|--------------|
 | `steam` | **Steam + `steam-devices`** from RPM Fusion’s Steam repo |
-| `gamescope` | **gamescope** — gaming compositor |
-| `mangohud` | **MangoHud** (64- and 32-bit overlay stack, so the overlay also shows in old titles) |
-| `goverlay` | **GOverlay** — graphical MangoHud configurator |
-| `vkbasalt` | **vkBasalt** — Vulkan post-processing layer |
-| `gamemode` | **GameMode** — CPU/GPU game performance governor |
-| `protontricks` | **protontricks** — Winetricks for Proton prefixes |
-| `protonplus` | **ProtonPlus** — GE-Proton manager (Flathub) |
-| `gametweaks` | Gaming kernel tweaks: `scx_lavd` scheduler as a **toggle** (stock kernel), `split_lock_detect=off` and `vm.max_map_count` SteamOS value |
-
-#### Game launchers
-
-| Section      | What it does |
-|--------------|--------------|
+| `gametweaks` | Gaming tools and tweaks: **gamescope**, **MangoHud** (64- and 32-bit overlay stack), **GOverlay**, **vkBasalt**, **GameMode**, **protontricks**, **ProtonPlus**, plus kernel tweaks (`scx_lavd` scheduler as a toggle, `split_lock_detect=off`, `vm.max_map_count` SteamOS value) |
 | `faugus` | **Faugus Launcher**, a minimal native UMU/Proton launcher (the Bottles replacement), installed from its own COPR (`faugus/faugus-launcher`). It integrates with gamescope, MangoHud and GameMode and works without Steam, so it stays separate from the Steam stack |
 | `lutris` | Lutris launcher (Epic / GOG / emulators / community install scripts) |
 | `heroic` | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. Overlaps `lutris`: Heroic is store-first, Lutris is the full platform |
-| `wine` | Wine + winetricks **CLI** for non-Steam Windows software. Not needed for Faugus, Steam, etc.; they manage their own Wine/Proton prefixes |
 | `aurora` | **Aurora**, a Steam-style game launcher, installed from the latest GitHub release with SHA-256 verification from the release API. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or the Steam stack. You accept the risk of whatever the latest beta tag ships |
 | `heronite` | **Heronite**, a multi-store game library and launcher, installed from the latest Fedora RPM on GitHub Releases and verified against that release's `SHA256SUMS`. Opt-in only, not part of the Steam stack |
 | `fastclient` | **FastClient**, a Minecraft launcher installed as `~/.local/opt/FastClient/FastClient.AppImage` from the official latest release at `https://files.fastclient.net/`. Its RPM build is a system package whose Tauri updater refuses to replace itself, so the user-owned AppImage is the self-updating channel. Upstream publishes a minisign signature but no SHA-256 digest; the launcher verifies the signed update feed itself |
@@ -180,11 +168,10 @@ catalog order; the headings below only make the choices easier to scan.
 | Section      | What it does |
 |--------------|--------------|
 | `mpv` | **mpv** — lightweight media player (native Fedora package) |
-| `ytdlp` | **yt-dlp** — video/audio downloader CLI (Fedora package) |
 | `easyeffects` | **EasyEffects** — per-device EQ and mic noise reduction via RNNoise, a PipeWire effect chain (Flathub) |
 | `aptx` | **aptX** Bluetooth audio — the patent-encumbered PipeWire codec from RPM Fusion |
 | `streaming` | OBS Studio + virtual camera (`v4l2loopback`) — screen capture and streaming; native because the virtual camera is a host kernel module |
-| `ytdlgui` | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the `ytdlp` section installs the `yt-dlp` CLI |
+| `ytdlgui` | **Open Video Downloader** ([youtube-dl-gui](https://github.com/jely2002/youtube-dl-gui)), a desktop GUI for `yt-dlp` — video/audio, subtitles, playlists and quality choice. Latest GitHub release with SHA-256 verification from the release API; the GUI manages its own yt-dlp downloader |
 | `limusic` | **limusic**, a music player installed as `~/AppImages/limusic.AppImage` from the latest GitHub release AppImage with SHA-256 verification from the release API. Its desktop entry and icon are taken from the verified AppImage and installed in the user's app menu; it is a self-updating AppImage that replaces itself in place, so no RPM Fusion or `mpv-libs` is needed. FUSE 2 is installed when needed |
 
 #### Creativity

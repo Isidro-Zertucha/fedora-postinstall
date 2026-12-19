@@ -15,7 +15,7 @@ assert_contains "$SCRIPT" 'MENU_CATEGORY_NAMES=('
 assert_contains "$SCRIPT" 'MENU_CATEGORY_MEMBERS=('
 categories=(
     "System" "Hardware" "Desktop" "Utilities" "Dev tools" "Languages"
-    "Editors & AI" "Gaming" "Game launchers" "Media" "Creativity"
+    "Editors & AI" "Gaming" "Media" "Creativity"
     "Communication" "Productivity"
 )
 for heading in "${categories[@]}"; do
@@ -36,7 +36,7 @@ assert_contains "$SCRIPT" '(( top + vis > ${#members[@]} )) && top=$(( ${#member
 assert_contains "$SCRIPT" 'vis=$(( vis - 8 ))'
 
 # Every catalog section must have a picker step, one checkbox per app/tool.
-assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn"'
+assert_contains "$SCRIPT" '"base codecs snapper virt tailscale protonvpn privacy"'
 assert_contains "$SCRIPT" '"nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"'
 assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"'
 assert_contains "$SCRIPT" '"archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"'
@@ -55,17 +55,17 @@ podman_body=$(awk -v start="section_podman() {" '$0 == start { p=1 } p { print }
 grep -Fq 'io.podman_desktop.PodmanDesktop' <<<"$podman_body" ||
     fail 'podman section must include Podman Desktop' 
 assert_contains "$SCRIPT" '"nvm uv go rust fvm javm"'
-assert_contains "$SCRIPT" '"vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram"'
-assert_contains "$SCRIPT" '"steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks"'
-assert_contains "$SCRIPT" '"faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid"'
-assert_contains "$SCRIPT" '"mpv ytdlp easyeffects aptx streaming ytdlgui limusic"'
+assert_contains "$SCRIPT" '"vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
+assert_contains "$SCRIPT" '"steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"mpv easyeffects aptx streaming ytdlgui limusic"'
 assert_contains "$SCRIPT" '"gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"'
 assert_contains "$SCRIPT" '"discord telegram whatsapp slack quoth"'
 assert_contains "$SCRIPT" '"foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"'
 
 # The old mega-bundles must be gone so users mark one app/tool at a time.
 optional_line=$(sed -n 's/^OPTIONAL_SECTIONS=(\(.*\))$/\1/p' "$SCRIPT")
-for old in media qol dev creative gaming peripherals reading filesharing; do
+for old in media qol dev creative gaming peripherals reading filesharing gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus podman-desktop; do
     if [[ " $optional_line " == *" $old "* ]]; then
         fail "old bundled section '$old' must not remain in OPTIONAL_SECTIONS"
     fi

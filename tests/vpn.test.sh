@@ -21,7 +21,7 @@ assert_contains "$SCRIPT" 'section_tailscale() {'
 assert_contains "$SCRIPT" 'section_protonvpn() {'
 assert_contains "$SCRIPT" '[tailscale]="'
 assert_contains "$SCRIPT" '[protonvpn]="'
-assert_contains "$SCRIPT" '"privacy base codecs snapper virt tailscale protonvpn"'
+assert_contains "$SCRIPT" '"base codecs snapper virt tailscale protonvpn privacy"'
 if grep -Eq '^DEFAULT_SECTIONS=.*(tailscale|protonvpn)' "$SCRIPT"; then
     fail 'VPN sections must not be defaults'
 fi

@@ -22,13 +22,12 @@
 #   Dev tools: cli-tools (git, gh, make/gcc, zsh, tmux, jq, ripgrep, fd-find,
 #           fzf, script), podman (Podman-as-Docker + Podman Desktop), distrobox
 #   Languages: nvm, uv, go, rust, fvm, javm
-#   Editors & AI: vscode, dbeaver, orca, opencode, cli-anything, agent-skills,
-#           agent-pipeline, agent-guardrails, engram
-#   Gaming: steam, gamescope, mangohud, goverlay, vkbasalt, gamemode,
-#           protontricks, protonplus, gametweaks
-#   Game launchers: faugus, lutris, heroic, wine, aurora, heronite, fastclient,
+#   Editors & AI: vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
+#           agent-skills, agent-pipeline, agent-guardrails, engram
+#   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
+#           tweaks), faugus, lutris, heroic, aurora, heronite, fastclient,
 #           fullsteam, nexus, anvildroid
-#   Media: mpv, ytdlp, easyeffects, aptx, streaming, ytdlgui, limusic
+#   Media: mpv, easyeffects, aptx, streaming, ytdlgui, limusic
 #   Creativity: gimp, inkscape, krita, kdenlive, drift, audacity, blender,
 #           drawio, upscayl, photos
 #   Communication: discord, telegram, whatsapp, slack, quoth
@@ -87,7 +86,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid mpv ytdlp easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid mpv easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -693,24 +692,18 @@ declare -A SECTION_DESC=(
     [dbeaver]="DBeaver Community — database IDE (Flathub)"
     [orca]="Orca — Stably's Agent Development Environment + orca-ide CLI (latest RPM)"
     [opencode]="OpenCode 2 — terminal AI coding agent (per-user installer)"
+    [claude]="Claude Code CLI — Anthropic's terminal coding agent (official installer)"
+    [codex]="Codex CLI — OpenAI's terminal coding agent (official standalone installer)"
     [cli-anything]="CLI-Hub — browse/install agent-native CLIs + OpenCode /cli-anything commands"
     [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
     [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
     [agent-guardrails]="proportionality rules + secret deny-list for OpenCode"
     [engram]="persistent memory for OpenCode (SQLite + MCP)"
     [steam]="Steam + steam-devices (RPM Fusion Steam repo)"
-    [gamescope]="gamescope — gaming compositor"
-    [mangohud]="MangoHud + 32-bit overlay stack"
-    [goverlay]="GOverlay — graphical MangoHud configurator"
-    [vkbasalt]="vkBasalt — Vulkan post-processing layer"
-    [gamemode]="GameMode — CPU/GPU game performance governor"
-    [protontricks]="protontricks — Winetricks for Proton prefixes"
-    [protonplus]="ProtonPlus — GE-Proton manager (Flathub)"
-    [gametweaks]="scx_lavd game-mode toggle, split-lock off, vm.max_map_count tweak"
+    [gametweaks]="Gaming tools/tweaks — gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, scx_lavd, split-lock, vm.max_map_count"
     [faugus]="Faugus Launcher — minimal UMU/Proton launcher (native COPR)"
     [lutris]="launcher for Epic/GOG/emulators/install scripts"
     [heroic]="GOG/Epic/Amazon library launcher (Flathub)"
-    [wine]="Wine + winetricks CLI (not needed for Faugus, Steam, etc.)"
     [aurora]="Aurora game launcher — BETA (latest release), not for daily use"
     [heronite]="Heronite game library and launcher (latest Fedora RPM, SHA-256 verified)"
     [fastclient]="FastClient — Minecraft launcher (self-updating AppImage)"
@@ -718,7 +711,6 @@ declare -A SECTION_DESC=(
     [nexus]="Nexus Launcher — Microsoft Store / Xbox games (latest AppImage)"
     [anvildroid]="AnvilDroid + Waydroid for Android games (COD Mobile) — AMD/Mesa default, NVIDIA opt-in"
     [mpv]="mpv — lightweight media player"
-    [ytdlp]="yt-dlp — video/audio downloader (CLI)"
     [easyeffects]="EasyEffects — per-device EQ, RNNoise mic noise reduction (Flathub)"
     [aptx]="aptX Bluetooth codec (PipeWire, RPM Fusion)"
     [streaming]="OBS Studio + virtual camera (v4l2loopback) — screen capture/streaming"
@@ -766,23 +758,21 @@ MENU_CATEGORY_NAMES=(
     "Languages"
     "Editors & AI"
     "Gaming"
-    "Game launchers"
     "Media"
     "Creativity"
     "Communication"
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
-    "privacy base codecs snapper virt tailscale protonvpn"
+    "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks"
     "archives fonts msttcorefonts htop btop fastfetch tldr wl-clipboard mission-center"
     "cli-tools podman distrobox"
     "nvm uv go rust fvm javm"
-    "vscode dbeaver orca opencode cli-anything agent-skills agent-pipeline agent-guardrails engram"
-    "steam gamescope mangohud goverlay vkbasalt gamemode protontricks protonplus gametweaks"
-    "faugus lutris heroic wine aurora heronite fastclient fullsteam nexus anvildroid"
-    "mpv ytdlp easyeffects aptx streaming ytdlgui limusic"
+    "vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
+    "steam gametweaks faugus lutris heroic aurora heronite fastclient fullsteam nexus anvildroid"
+    "mpv easyeffects aptx streaming ytdlgui limusic"
     "gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth"
     "foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
@@ -1699,57 +1689,6 @@ section_steam() {
     step "Install Steam" dnf -y install steam steam-devices
 }
 
-section_gamescope() {
-    header "GAMESCOPE — gaming compositor"
-    step "gamescope" dnf -y install gamescope
-}
-
-section_mangohud() {
-    header "MANGOHUD — performance overlay"
-
-    step "MangoHud" dnf -y install mangohud
-
-    # MangoHud's Vulkan layer is arch-specific: without the i686 build the
-    # overlay silently never appears in 32-bit games (many older Steam titles).
-    step_soft "32-bit graphics stack (MangoHud overlay included)" dnf -y install \
-        mesa-vulkan-drivers.i686 mesa-dri-drivers.i686 mangohud.i686
-
-    ok "Tip: launch options →  gamescope -f -- mangohud %command%"
-}
-
-section_goverlay() {
-    header "GOVERLAY — graphical MangoHud configurator"
-    step "GOverlay" dnf -y install goverlay
-    ok "Configure MangoHud graphically with GOverlay"
-}
-
-section_vkbasalt() {
-    header "VKBASALT — Vulkan post-processing"
-    step "vkBasalt" dnf -y install vkBasalt
-}
-
-section_gamemode() {
-    header "GAMEMODE — game performance governor"
-    step "GameMode" dnf -y install gamemode
-}
-
-section_protontricks() {
-    header "PROTONTRICKS — Winetricks for Proton"
-    step "protontricks" dnf -y install protontricks
-}
-
-section_protonplus() {
-    header "PROTONPLUS — GE-Proton manager"
-
-    step "Flatpak + Flathub" ensure_flatpak
-    step "ProtonPlus (GE-Proton manager)" \
-        flatpak install -y --noninteractive flathub com.vysp3r.ProtonPlus
-}
-
-# Faugus replaces Bottles: a minimal native UMU/Proton launcher that integrates
-# with gamescope/MangoHud/GameMode better than the Flatpak. It is its own
-# section because it is a launcher, not part of the Steam stack: you can run it
-# without Steam, and the rest of `gaming` without it.
 section_faugus() {
     header "FAUGUS — minimal UMU/Proton launcher (native COPR)"
 
@@ -1956,11 +1895,6 @@ section_mpv() {
     step "mpv (lightweight media player)" dnf -y install mpv
 }
 
-section_ytdlp() {
-    header "YT-DLP — media downloader"
-
-    step "yt-dlp" dnf -y install yt-dlp
-}
 
 section_aptx() {
     header "APT-X — aptX Bluetooth codec (PipeWire)"
@@ -2483,6 +2417,54 @@ section_opencode() {
                 FAILED_STEPS+=("OpenCode 2 (installer produced $opencode_major)")
             fi
         fi
+    fi
+}
+
+section_claude() {
+    header "CLAUDE — Claude Code CLI"
+
+    local bin="$REAL_HOME/.local/bin/claude"
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping Claude Code"
+        FAILED_STEPS+=("claude (no home directory for $REAL_USER)")
+        return
+    fi
+    if [[ -x "$bin" ]]; then
+        ok "Claude Code already present: $(as_user "'$bin' --version" 2>/dev/null | head -n1)"
+        return
+    fi
+    step "Install Claude Code ($REAL_USER)" as_user \
+        "curl -fsSL https://claude.ai/install.sh | bash"
+    if [[ -x "$bin" ]]; then
+        ok "Claude Code: $(as_user "'$bin' --version" 2>/dev/null | head -n1)"
+    else
+        err "Claude Code did not install its launcher at $bin"
+        FAILED_STEPS+=("Claude Code (launcher missing)")
+    fi
+}
+
+section_codex() {
+    header "CODEX — OpenAI Codex CLI"
+
+    local bin="$REAL_HOME/.local/bin/codex"
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping Codex CLI"
+        FAILED_STEPS+=("codex (no home directory for $REAL_USER)")
+        return
+    fi
+    # Codex's Linux sandbox uses bubblewrap.
+    step "Codex sandbox prerequisite (bubblewrap)" dnf -y install bubblewrap
+    if [[ -x "$bin" ]]; then
+        ok "Codex CLI already present: $(as_user "'$bin' --version" 2>/dev/null | head -n1)"
+        return
+    fi
+    step "Install Codex CLI ($REAL_USER)" as_user \
+        "curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh"
+    if [[ -x "$bin" ]]; then
+        ok "Codex CLI: $(as_user "'$bin' --version" 2>/dev/null | head -n1)"
+    else
+        err "Codex CLI did not install its launcher at $bin"
+        FAILED_STEPS+=("Codex CLI (launcher missing)")
     fi
 }
 
@@ -4872,23 +4854,29 @@ section_printing() {
     ok "Printers appear in system settings; scanners appear in the scanner app, no driver install needed."
 }
 
-section_wine() {
-    header "WINE — Wine + winetricks CLI (not needed for Faugus or Steam)"
-
-    step "Install Wine + winetricks" dnf -y install wine winetricks
-
-    # Steam pulls ntsync-autoload in as a weak dependency, so the 'gaming'
-    # section never needed it. Fedora's plain 'wine' package does not, which
-    # leaves anyone running --with wine alone without the ntsync module loaded
-    # at boot. step_soft: the package may not exist on every Fedora release.
-    step_soft "ntsync-autoload (loads the ntsync module at boot)" \
-        dnf -y install ntsync-autoload
-
-    ok "This section is only for running Windows software from the console; Faugus and Steam manage their own prefixes."
-}
 
 section_gametweaks() {
-    header "GAMETWEAKS — scx_lavd toggle, split-lock off, vm.max_map_count"
+    header "GAMING TWEAKS — gamescope, MangoHud, overlays, proton tools and kernel tweaks"
+
+    step "gamescope" dnf -y install gamescope
+    step "MangoHud" dnf -y install mangohud
+
+    # MangoHud's Vulkan layer is arch-specific: without the i686 build the
+    # overlay silently never appears in 32-bit games (many older Steam titles).
+    step_soft "32-bit graphics stack (MangoHud overlay included)" dnf -y install \
+        mesa-vulkan-drivers.i686 mesa-dri-drivers.i686 mangohud.i686
+
+    step "GOverlay (graphical MangoHud configurator)" dnf -y install goverlay
+    step "vkBasalt" dnf -y install vkBasalt
+    step "GameMode" dnf -y install gamemode
+    step "protontricks" dnf -y install protontricks
+
+    step "Flatpak + Flathub" ensure_flatpak
+    step "ProtonPlus (GE-Proton manager)" \
+        flatpak install -y --noninteractive flathub com.vysp3r.ProtonPlus
+
+    ok "Tip: launch options →  gamescope -f -- mangohud %command%"
+    ok "Configure MangoHud graphically with GOverlay"
 
     # sched_ext schedulers run on Fedora's STOCK kernel (6.12+) — no custom
     # kernel needed, Secure Boot stays happy. scx_lavd is latency-oriented
@@ -5272,7 +5260,7 @@ section_ytdlgui() {
 
     # jely2002/youtube-dl-gui publishes a Fedora x86_64 RPM with a release API
     # SHA-256. Resolve the latest release and verify the file before dnf installs
-    # it. The default `media` section provides yt-dlp itself.
+    # it. The GUI carries its own yt-dlp downloader; no CLI section is needed.
     step "Open Video Downloader (latest release, SHA-256 verified)" \
         install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"
     ok "$UPDATE_NOTICE"

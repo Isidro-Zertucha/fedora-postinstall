@@ -49,7 +49,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export ACTION_LOG="$tmp/actions.log"
 
-awk '/^section_printing\(\) \{/ { p=1 } /^section_wine\(\) \{/ { p=0 } p' \
+awk '/^section_printing\(\) \{/ { p=1 } /^section_gametweaks\(\) \{/ { p=0 } p' \
     "$SCRIPT" > "$tmp/section.sh"
 grep -Fq 'section_printing() {' "$tmp/section.sh" ||
     fail 'could not extract section_printing'

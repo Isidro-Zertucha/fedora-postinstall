@@ -37,7 +37,7 @@ export DUMP_DIR="$tmp/dump"
 mkdir -p "$DUMP_DIR"
 : > "$ACTION_LOG"
 
-awk '/^section_openmouse\(\) \{/ { p=1 } /^section_wine\(\) \{/ { p=0 } p' \
+awk '/^section_openmouse\(\) \{/ { p=1 } /^section_printing\(\) \{/ { p=0 } p' \
     "$SCRIPT" > "$tmp/section.sh"
 grep -Fq 'section_openmouse() {' "$tmp/section.sh" ||
     fail 'could not extract section_openmouse'

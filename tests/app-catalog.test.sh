@@ -77,7 +77,7 @@ if grep -Fq 'Wine + winetricks **CLI**' "$README" || grep -Fq '| `ytdlp`' "$READ
     fail 'README must not document removed console wine or yt-dlp CLI sections'
 fi
 assert_contains "$SCRIPT" 'section_photos() {'
-assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft resolve drift audacity blender drawio upscayl photos"'
+assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"'
 assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"'
 assert_contains "$README" 'Heronite'
 assert_contains "$README" 'Aura'
@@ -215,7 +215,7 @@ assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub dev.creep
 assert_contains "$README" 'dev.creeperkatze.full-steam-ahead'
 
 # Open Video Downloader (youtube-dl-gui): latest official RPM with API digest.
-assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft resolve drift audacity blender drawio upscayl photos"'
+assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"'
 assert_contains "$SCRIPT" 'section_ytdlgui() {'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"'
 assert_contains "$README" 'Open Video Downloader'
@@ -228,16 +228,6 @@ assert_contains "$README" '| `filmcraft`'
 if grep -Fq 'kdenlive' "$SCRIPT" "$README"; then
     fail 'Kdenlive must be fully replaced by FilmCraft'
 fi
-
-# DaVinci Resolve is an opt-in section that installs the user's official
-# Linux archive (Blackmagic gates the free download behind an account).
-assert_contains "$SCRIPT" 'section_resolve() {'
-assert_contains "$SCRIPT" '[resolve]="DaVinci Resolve — pro video editor (official Linux zip in ~/Downloads)"'
-assert_contains "$SCRIPT" 'find_resolve_installer() {'
-assert_contains "$SCRIPT" 'SKIP_PACKAGE_CHECK=1'
-assert_contains "$SCRIPT" 'libxcrypt-compat apr apr-util mesa-libGLU'
-assert_contains "$README" '| `resolve`'
-assert_contains "$README" 'RESOLVE_INSTALLER=/path/to/file.zip'
 
 # Nexus Launcher: Microsoft Store / Xbox games as a latest-release AppImage.
 # It is opt-in, lives in the user's own folder so it can update itself, and

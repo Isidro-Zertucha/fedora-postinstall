@@ -179,6 +179,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `localsend` | **LocalSend** — AirDrop-style device-to-device LAN file transfer, no account (Flathub) |
 | `freefilesync` | **FreeFileSync + RealTimeSync** — comparison-first folder synchronization (Flathub) |
 | `syncthing` | **Syncthing** — continuous private sync across your own devices from Fedora’s repo, enabled per-user at boot (web UI at `localhost:8384`) |
+| `alto` | **Alto**, the Celeste successor: a desktop GUI for **two-way folder sync** across Google Drive, Dropbox, OneDrive, Proton Drive, Nextcloud, ownCloud, Jottacloud and WebDAV. Built on rclone’s remote-control API with its own bundled rclone, and supports custom OAuth clients for Google Drive and Dropbox. Fedora has no official package or Flatpak yet and upstream’s Snap channel needs snapd, so this installs the latest x86_64 `.rpm` from GitHub Releases with SHA-256 verification from the release API — no vendor repo. Re-run the section or install the latest release to update; `update-all` does not refresh it. If an Alto Snap install is detected, the script prints the exact manual command (`sudo snap remove alto`) instead of removing it |
 | `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
 | `morrow` | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API, installed as `~/AppImages/Morrow.AppImage` with a `~/.local/bin/morrow` shortcut and its own desktop entry/icon in your user directories. The AppImage updates itself in place from Settings → About, so it lives in a user-writable folder; FUSE 2 is installed when needed |
 ### AnvilDroid / COD Mobile (optional `anvildroid` section)
@@ -710,8 +711,8 @@ updates itself too.
 limusic also publishes an RPM, but that package does not update itself and only
 a community COPR provides a repository, so the AppImage is the better-maintained
 channel; Morrow publishes no RPM or Flatpak for Linux.
-`ytdlgui`, AnvilDroid and Aurora come from local RPM files or AppImages without a
-repository, so `dnf upgrade` cannot refresh them. `update-all` deliberately does
+`ytdlgui`, `alto`, AnvilDroid and Aurora come from local RPM files or AppImages
+without a repository, so `dnf upgrade` cannot refresh them. `update-all` deliberately does
 not refresh them either: install the latest release from each project's GitHub
 releases page in the browser. Morrow checks for updates when enabled in Settings
 → About, and the limusic AppImage updates itself in place; AnvilDroid checks them

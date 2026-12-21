@@ -42,7 +42,7 @@ assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manag
 assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
 assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"'
 assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"'
-assert_contains "$SCRIPT" '"discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"'
+assert_contains "$SCRIPT" '"discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"'
 assert_contains "$SCRIPT" 'section_cli-tools() {'
 assert_contains "$SCRIPT" 'section_podman() {'
 if grep -Fq 'section_podman-desktop() {' "$SCRIPT"; then

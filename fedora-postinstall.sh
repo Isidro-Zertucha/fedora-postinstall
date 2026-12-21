@@ -30,7 +30,10 @@
 #           gimp, inkscape, krita, filmcraft, drift, audacity, blender, drawio,
 #           upscayl, photos
 #   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
-#           browser, localsend, freefilesync, syncthing, onlyoffice, morrow
+#           browser, localsend, freefilesync, syncthing, alto, onlyoffice, morrow
+#   alto        Alto (Celeste successor) — desktop two-way folder sync for
+#            Google Drive, OneDrive, Dropbox, Proton Drive, Nextcloud, ownCloud
+#            and WebDAV; latest GitHub release RPM, SHA-256 verified
 #   morrow      Morrow — local-first notes/PKM workspace replacing Obsidian. Reads
 #            existing Obsidian Markdown vaults; self-updating AppImage in the
 #            user's app folder, SHA-256 verified
@@ -84,7 +87,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -730,6 +733,7 @@ declare -A SECTION_DESC=(
     [localsend]="LocalSend — AirDrop-style LAN file transfer (Flathub)"
     [freefilesync]="FreeFileSync + RealTimeSync — comparison-first folder sync (Flathub)"
     [syncthing]="Syncthing — continuous private sync + per-user service (Fedora repo)"
+    [alto]="Alto — two-way cloud folder sync for Google Drive, OneDrive, Dropbox & more (latest RPM)"
     [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
     [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (self-updating AppImage)"
 )
@@ -758,7 +762,7 @@ MENU_CATEGORY_MEMBERS=(
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
-    "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
+    "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
@@ -5713,6 +5717,31 @@ section_syncthing() {
         dnf -y install syncthing
     step "Enable Syncthing for $REAL_USER at boot" \
         systemctl enable "syncthing@$REAL_USER.service"
+}
+
+section_alto() {
+    header "ALTO — two-way cloud folder sync (latest RPM, SHA-256 verified)"
+
+    # Alto is the Celeste successor: a desktop GUI that keeps local folders in
+    # true two-way sync with Google Drive, Dropbox, OneDrive, Proton Drive,
+    # Nextcloud, ownCloud, Jottacloud and WebDAV. It drives rclone through its
+    # remote-control API and has bundled its own rclone since 0.10.0, so no
+    # system rclone package is required; since 0.12.0 it also accepts custom
+    # OAuth clients for Google Drive and Dropbox (recommended over rclone's
+    # shared Google client, which Google will heavily rate-limit from 2027).
+    #
+    # Fedora has no official package or Flatpak yet (upstream lists Flathub as
+    # "coming soon"), and its recommended Snap channel would require snapd.
+    # Install the official x86_64 RPM from the latest GitHub release instead:
+    # no vendor repo, installed through dnf, and checked against the SHA-256 digest
+    # published in the release API before dnf sees the file.
+    if command -v snap >/dev/null 2>&1 && snap list alto >/dev/null 2>&1; then
+        warn "Alto is also installed as a Snap. Remove the duplicate to avoid two copies syncing: sudo snap remove alto"
+    fi
+
+    step "Alto (latest release RPM, SHA-256 verified)" \
+        install_latest_github_rpm "hwittenborn/alto" ".x86_64.rpm" "alto.rpm"
+    ok "$UPDATE_NOTICE"
 }
 
 section_photos() {

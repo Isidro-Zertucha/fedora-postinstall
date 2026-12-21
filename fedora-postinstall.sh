@@ -27,7 +27,7 @@
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid
 #   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
-#           gimp, inkscape, krita, kdenlive, drift, audacity, blender, drawio,
+#           gimp, inkscape, krita, filmcraft, drift, audacity, blender, drawio,
 #           upscayl, photos
 #   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
 #           browser, localsend, freefilesync, syncthing, onlyoffice, morrow
@@ -84,7 +84,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -712,7 +712,7 @@ declare -A SECTION_DESC=(
     [gimp]="GIMP — raster image editor (Flathub)"
     [inkscape]="Inkscape — vector graphics editor (Flathub)"
     [krita]="Krita — digital painting/animation (Flathub)"
-    [kdenlive]="Kdenlive — video editor (Flathub)"
+    [filmcraft]="FilmCraft — Premiere-style video editor + MCP (latest RPM)"
     [drift]="Drift — quick-export video editor (Flathub)"
     [audacity]="Audacity — audio editor (Flathub)"
     [blender]="Blender — 3D creation suite (Flathub)"
@@ -757,7 +757,7 @@ MENU_CATEGORY_MEMBERS=(
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
-    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"
+    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
 )
 
@@ -5123,10 +5123,16 @@ section_krita() {
     step "Krita (digital painting)" flatpak install -y --noninteractive flathub org.kde.krita
 }
 
-section_kdenlive() {
-    header "KDENLIVE — video editor"
-    step "Flatpak + Flathub" ensure_flatpak
-    step "Kdenlive" flatpak install -y --noninteractive flathub org.kde.kdenlive
+section_filmcraft() {
+    header "FILMCRAFT — open-source video editor with MCP"
+
+    # FilmCraft is not on Flathub (upstream ships a standalone Flatpak bundle).
+    # Fedora gets the official RPM from the latest GitHub release, verified
+    # against the release API SHA-256. The filmcraft-cli MCP server ships with
+    # the desktop app, so agents can drive the timeline.
+    step "FilmCraft (latest release, SHA-256 verified)" \
+        install_latest_github_rpm "storytold/filmcraft" "-linux-x86_64.rpm" "filmcraft.rpm"
+    ok "$UPDATE_NOTICE"
 }
 
 section_drift() {

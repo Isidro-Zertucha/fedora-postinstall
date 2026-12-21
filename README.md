@@ -156,7 +156,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `gimp` | **GIMP** — raster image editor (Flathub) |
 | `inkscape` | **Inkscape** — vector graphics editor (Flathub) |
 | `krita` | **Krita** — tablet-first digital painting and animation (Flathub) |
-| `kdenlive` | **Kdenlive** — professional video editor (Flathub) |
+| `filmcraft` | **FilmCraft** — open-source Premiere-style video editor ([storytold/filmcraft](https://github.com/storytold/filmcraft)) with a built-in MCP server for AI agents. Latest GitHub release RPM with SHA-256 verification from the release API; ships `filmcraft-cli` |
 | `drift` | **Drift** — quick-export Qt6/FFmpeg video editor for Reels/Shorts and game clips (Flathub) |
 | `audacity` | **Audacity** — audio editor (Flathub) |
 | `blender` | **Blender** — 3D creation suite (Flathub) |

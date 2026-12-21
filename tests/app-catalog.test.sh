@@ -77,7 +77,7 @@ if grep -Fq 'Wine + winetricks **CLI**' "$README" || grep -Fq '| `ytdlp`' "$READ
     fail 'README must not document removed console wine or yt-dlp CLI sections'
 fi
 assert_contains "$SCRIPT" 'section_photos() {'
-assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"'
+assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"'
 assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"'
 assert_contains "$README" 'Heronite'
 assert_contains "$README" 'Aura'
@@ -215,11 +215,19 @@ assert_contains "$SCRIPT" 'flatpak install -y --noninteractive flathub dev.creep
 assert_contains "$README" 'dev.creeperkatze.full-steam-ahead'
 
 # Open Video Downloader (youtube-dl-gui): latest official RPM with API digest.
-assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita kdenlive drift audacity blender drawio upscayl photos"'
+assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"'
 assert_contains "$SCRIPT" 'section_ytdlgui() {'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "jely2002/youtube-dl-gui" "-1.x86_64.rpm" "open-video-downloader.rpm"'
 assert_contains "$README" 'Open Video Downloader'
 assert_contains "$README" 'ytdlgui'
+
+# FilmCraft replaces Kdenlive as the MCP-capable video editor (latest RPM).
+assert_contains "$SCRIPT" 'section_filmcraft() {'
+assert_contains "$SCRIPT" 'install_latest_github_rpm "storytold/filmcraft" "-linux-x86_64.rpm" "filmcraft.rpm"'
+assert_contains "$README" '| `filmcraft`'
+if grep -Fq 'kdenlive' "$SCRIPT" "$README"; then
+    fail 'Kdenlive must be fully replaced by FilmCraft'
+fi
 
 # Nexus Launcher: Microsoft Store / Xbox games as a latest-release AppImage.
 # It is opt-in, lives in the user's own folder so it can update itself, and

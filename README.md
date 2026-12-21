@@ -157,6 +157,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `inkscape` | **Inkscape** — vector graphics editor (Flathub) |
 | `krita` | **Krita** — tablet-first digital painting and animation (Flathub) |
 | `filmcraft` | **FilmCraft** — open-source Premiere-style video editor ([storytold/filmcraft](https://github.com/storytold/filmcraft)) with a built-in MCP server for AI agents. Latest GitHub release RPM with SHA-256 verification from the release API; ships `filmcraft-cli` |
+| `resolve` | **DaVinci Resolve** — professional video editor, color, Fusion and Fairlight ([blackmagicdesign.com](https://www.blackmagicdesign.com/products/davinciresolve)). Opt-in and manual download: Blackmagic gates the free Linux installer behind an account, so the section installs the official `DaVinci_Resolve_*_Linux.zip/.run` you save in `~/Downloads` (or pass `RESOLVE_INSTALLER=/path/to/file.zip`), installs Fedora runtime dependencies, runs Blackmagic's installer with `SKIP_PACKAGE_CHECK=1`, and moves Resolve's bundled legacy GLib/GIO libraries aside so it starts on current Fedora. Re-run `--only resolve` after downloading a newer build |
 | `drift` | **Drift** — quick-export Qt6/FFmpeg video editor for Reels/Shorts and game clips (Flathub) |
 | `audacity` | **Audacity** — audio editor (Flathub) |
 | `blender` | **Blender** — 3D creation suite (Flathub) |

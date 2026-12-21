@@ -27,7 +27,7 @@
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid
 #   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
-#           gimp, inkscape, krita, filmcraft, drift, audacity, blender, drawio,
+#           gimp, inkscape, krita, filmcraft, resolve, drift, audacity, blender, drawio,
 #           upscayl, photos
 #   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
 #           browser, localsend, freefilesync, syncthing, onlyoffice, morrow
@@ -84,7 +84,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft resolve drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -713,6 +713,7 @@ declare -A SECTION_DESC=(
     [inkscape]="Inkscape — vector graphics editor (Flathub)"
     [krita]="Krita — digital painting/animation (Flathub)"
     [filmcraft]="FilmCraft — Premiere-style video editor + MCP (latest RPM)"
+    [resolve]="DaVinci Resolve — pro video editor (official Linux zip in ~/Downloads)"
     [drift]="Drift — quick-export video editor (Flathub)"
     [audacity]="Audacity — audio editor (Flathub)"
     [blender]="Blender — 3D creation suite (Flathub)"
@@ -738,6 +739,7 @@ declare -A SECTION_DESC=(
 # that need a decision keep their full warnings in the section itself too.
 declare -A SECTION_NOTICE=(
     [anvildroid]="experimental Waydroid/COD Mobile account risk; NVIDIA needs an explicit 's'; controller Guide-button overlay needs Wayland layer-shell (KDE, Hyprland, Sway), not GNOME or X11"
+    [resolve]="needs the official Linux zip downloaded from Blackmagic (free account) saved in ~/Downloads before running"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -757,7 +759,7 @@ MENU_CATEGORY_MEMBERS=(
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
-    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
+    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft resolve drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing onlyoffice morrow"
 )
 
@@ -5133,6 +5135,103 @@ section_filmcraft() {
     step "FilmCraft (latest release, SHA-256 verified)" \
         install_latest_github_rpm "storytold/filmcraft" "-linux-x86_64.rpm" "filmcraft.rpm"
     ok "$UPDATE_NOTICE"
+}
+
+# Resolve's free Linux download is gated behind a Blackmagic account, so the
+# installer cannot fetch it unattended. Accept an explicit path in
+# RESOLVE_INSTALLER or pick the newest official archive in the user's Downloads.
+find_resolve_installer() {
+    local dir candidate
+    for dir in "$REAL_HOME/Downloads" "$REAL_HOME/Descargas" "$REAL_HOME/Download"; do
+        [[ -d "$dir" ]] || continue
+        candidate=$(find "$dir" -maxdepth 1 -type f \
+            \( -iname 'DaVinci_Resolve_*_Linux.zip' -o -iname 'DaVinci_Resolve_*_Linux.run' \) \
+            -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n1 | cut -d' ' -f2-)
+        if [[ -n "$candidate" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+install_resolve_archive() {
+    local input="$1" tmp run
+    tmp=$(mktemp -d /var/tmp/resolve-install.XXXXXX) || return 1
+    if [[ "$input" == *.zip || "$input" == *.ZIP ]]; then
+        unzip -q "$input" -d "$tmp" || { rm -rf "$tmp"; return 1; }
+        run=$(find "$tmp" -maxdepth 2 -type f -name 'DaVinci_Resolve_*_Linux.run' | head -n1)
+    else
+        run="$input"
+    fi
+    if [[ -z "$run" || ! -f "$run" ]]; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    chmod +x "$run" || { rm -rf "$tmp"; return 1; }
+    # Fedora >= 40 ships zlib-ng-compat, so Resolve's distro check refuses to
+    # run; SKIP_PACKAGE_CHECK=1 skips that Rocky/CentOS-only check.
+    if ! ( cd "$(dirname "$run")" && SKIP_PACKAGE_CHECK=1 "./$(basename "$run")" -i ); then
+        rm -rf "$tmp"
+        return 1
+    fi
+    rm -rf "$tmp"
+}
+
+section_resolve() {
+    header "DAVINCI RESOLVE — professional video editor (manual official download)"
+
+    if [[ -x /opt/resolve/bin/resolve && -z "${RESOLVE_INSTALLER:-}" ]]; then
+        ok "DaVinci Resolve already installed at /opt/resolve"
+        ok "To reinstall or update: sudo RESOLVE_INSTALLER=/path/to/DaVinci_Resolve_..._Linux.zip ./fedora-postinstall.sh --only resolve"
+    else
+        local installer=""
+        if [[ -n "${RESOLVE_INSTALLER:-}" ]]; then
+            if [[ -f "$RESOLVE_INSTALLER" ]]; then
+                installer="$RESOLVE_INSTALLER"
+            else
+                err "RESOLVE_INSTALLER does not point to a file: $RESOLVE_INSTALLER"
+                FAILED_STEPS+=("DaVinci Resolve — RESOLVE_INSTALLER not found: $RESOLVE_INSTALLER")
+                return 1
+            fi
+        else
+            installer=$(find_resolve_installer || true)
+        fi
+        if [[ -z "$installer" ]]; then
+            err "DaVinci Resolve installer not found in $REAL_HOME/Downloads"
+            warn "Blackmagic gates the free Linux download behind an account, so it cannot be fetched unattended."
+            warn "  1. Download DaVinci Resolve (free) for Linux from https://www.blackmagicdesign.com/products/davinciresolve"
+            warn "  2. Save the .zip in $REAL_HOME/Downloads (or pass RESOLVE_INSTALLER=/path/to/file.zip)"
+            warn "  3. Re-run: sudo ./fedora-postinstall.sh --only resolve"
+            FAILED_STEPS+=("DaVinci Resolve — download the free Linux installer from blackmagicdesign.com, then re-run --only resolve")
+            return 1
+        fi
+
+        step "DaVinci Resolve runtime dependencies" dnf -y install \
+            libxcrypt-compat apr apr-util mesa-libGLU alsa-plugins-pulseaudio fuse-libs unzip
+        step "DaVinci Resolve installer (official archive: $installer)" \
+            install_resolve_archive "$installer"
+    fi
+
+    # Fedora's newer GLib/Pango clash with the legacy copies bundled in
+    # /opt/resolve/libs ("undefined symbol: g_once_init_leave_pointer"). Move
+    # them aside so the loader uses Fedora's system stack.
+    local lib moved=0
+    if [[ -d /opt/resolve/libs ]]; then
+        for lib in /opt/resolve/libs/libglib* /opt/resolve/libs/libgio* /opt/resolve/libs/libgmodule*; do
+            [[ -e "$lib" ]] || continue
+            install -d /opt/resolve/libs/disabled-libraries
+            mv "$lib" /opt/resolve/libs/disabled-libraries/
+            moved=1
+        done
+    fi
+    if (( moved )); then
+        ok "Moved bundled legacy GLib/GIO libraries to /opt/resolve/libs/disabled-libraries"
+    fi
+    if [[ -x /opt/resolve/bin/resolve ]]; then
+        ok "Launch DaVinci Resolve from the app menu (or /opt/resolve/bin/resolve)"
+        ok "Free Linux limits: AAC is unsupported and H.264/H.265 need Studio + NVIDIA; X11 session recommended"
+    fi
 }
 
 section_drift() {

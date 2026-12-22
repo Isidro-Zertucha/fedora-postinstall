@@ -19,7 +19,7 @@ assert_contains "$SCRIPT" 'ENGRAM_SHA256_ARM64="cdbbcb68d3e842d3e52e27edccef55e6
 assert_contains "$SCRIPT" "'\$bin' setup codex"
 assert_contains "$SCRIPT" "'\$bin' setup claude-code"
 assert_contains "$SCRIPT" '[engram]="persistent memory for OpenCode'
-assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
+assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]engram([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'engram must be an optional section'
 fi

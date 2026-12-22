@@ -128,6 +128,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `agent-pipeline` | The Pocock **spec → tickets → implement** workflow (`to-spec`, `to-tickets`, `implement`, `setup-matt-pocock-skills`) on top of `core`, installed for **OpenCode 2, Codex CLI and Claude Code**. Opt-in and single-workspace: one ticket at a time in the current checkout, no per-ticket worktrees. See [Pipeline](#pipeline-optional-agent-pipeline-section) |
 | `agent-guardrails` | Proportionality, delegation and verification rules written for **OpenCode 2** (`~/.config/opencode/AGENTS.md`), **Codex CLI** (`~/.codex/AGENTS.md`) and **Claude Code** (`~/.claude/CLAUDE.md`), plus an OpenCode **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits existing rules files or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
 | `engram` | **Engram**, persistent local memory for **OpenCode 2, Claude Code and Codex CLI**: a pinned, SHA-256-verified binary plus the upstream plugin/MCP setup for every detected agent. Data stays in `~/.engram/engram.db`; opt-in. See [Engram](#engram-optional-engram-section) |
+| `context7` | **Context7 MCP** — Upstash's hosted library documentation server for **OpenCode 2, Claude Code and Codex CLI**. Remote Streamable HTTP (`https://mcp.context7.com/mcp`), no Node/npm and no API key required; registers for every detected agent and leaves existing `context7` entries untouched. See [Context7](#context7-optional-context7-section) |
 
 #### Gaming
 
@@ -410,6 +411,42 @@ command again.
 To uninstall: `sudo rm -f /usr/local/bin/engram`, delete
 `~/.config/opencode/plugins/engram.ts`, remove the `mcp.engram` entry and the statusline plugin
 from `tui.json(c)`, and delete `~/.config/opencode/engram-setup/` and `~/.engram/`.
+
+### Context7 (optional `context7` section)
+
+Registers [Context7](https://context7.com), Upstash's hosted MCP server for up-to-date library
+documentation, for every detected coding agent. It uses the remote **Streamable HTTP** endpoint
+`https://mcp.context7.com/mcp`: no npm package, `npx`, Node runtime or local daemon is installed.
+The free tier works without an API key; a free key from
+[context7.com/dashboard](https://context7.com/dashboard) only raises rate limits and can be added
+later with that agent's own MCP command. The server exposes `resolve-library-id` and `query-docs`,
+so asking an agent to “use context7” makes it fetch current API docs before writing code.
+
+- **OpenCode 2:** `opencode mcp add --global --url https://mcp.context7.com/mcp context7` (writes
+  `mcp.servers.context7` to the global `opencode.json(c)`). The section first reads the config and
+  leaves an existing `context7` entry untouched; invalid JSONC, or both `opencode.json` and
+  `opencode.jsonc` together, are left alone with the manual command shown.
+- **Claude Code:** `claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp`.
+  An existing `context7` entry is checked with `claude mcp get context7` and left untouched (with a
+  replace command warned) if it points elsewhere.
+- **Codex CLI:** writes `[mcp_servers.context7]` with `url = "https://mcp.context7.com/mcp"` directly
+  to `~/.codex/config.toml` and validates the result with Python's `tomllib`, because
+  `codex mcp add --url` probes OAuth and starts an interactive browser login for Context7. Existing
+  `context7` entries are left untouched, as are invalid TOML or a config that cannot take the table
+  (the exact manual block is shown in the warning).
+
+Without any of OpenCode 2, Claude Code or Codex CLI the section does nothing.
+
+**Privacy.** Context7 is a third-party hosted service: the library queries and code questions your
+agent sends to `query-docs` go to `mcp.context7.com` (Upstash), not to a local process. Do not paste
+private code into a Context7 query if that matters for your project. The section itself installs no
+package and writes no secrets.
+
+**Update is manual.** The URL is stable upstream; to update or switch to an API key, edit the
+`context7` entry using the agent's MCP command or config file. To uninstall: `opencode mcp` has no
+remove subcommand, so delete `mcp.servers.context7` from `~/.config/opencode/opencode.json(c)`;
+run `claude mcp remove context7 --scope user`; remove `[mcp_servers.context7]` from
+`~/.codex/config.toml` (or run `codex mcp remove context7`).
 
 ### VPNs (optional `tailscale` and `protonvpn` sections)
 

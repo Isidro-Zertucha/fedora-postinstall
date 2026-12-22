@@ -24,7 +24,7 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*agent-guardrails' "$SCRIPT"; then
     fail 'agent-guardrails must not be a default section'
 fi
-assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"'
+assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7"'
 assert_contains "$README" '| `agent-guardrails`'
 
 # The rules must say the things that were missing from the old draft: a named

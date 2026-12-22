@@ -22,7 +22,7 @@
 #           mission-center
 #   Development: cli-tools, podman, distrobox, nvm, uv, go, rust, fvm, javm,
 #           vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
-#           agent-skills, agent-pipeline, agent-guardrails, engram
+#           agent-skills, agent-pipeline, agent-guardrails, engram, context7
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid
@@ -87,7 +87,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -116,6 +116,7 @@ AGENT_SKILLS_PROFILE="core"
 ENGRAM_VERSION="v3.7.2"
 ENGRAM_SHA256_AMD64="8db9d5db1c1574b8b830aac4ffbe86c024014aed6b9a3f0406ac3361a152cdf0"
 ENGRAM_SHA256_ARM64="cdbbcb68d3e842d3e52e27edccef55e6fe98ce3cdbc90cd79894323b029efb50"
+CONTEXT7_MCP_URL="https://mcp.context7.com/mcp"  # Upstash Context7 hosted Streamable HTTP MCP server
 PARALLEL_DL=""           # "" = auto-detect from network probe; or forced via --parallel N
 DNS_PROVIDER="quad9"     # --dns: quad9 (default) | cloudflare; used by the privacy section
 DNS_PROVIDER_SET=""      # "yes" when --dns was passed, to warn if privacy is not enabled
@@ -697,6 +698,7 @@ declare -A SECTION_DESC=(
     [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
     [agent-guardrails]="proportionality rules + secret deny-list for OpenCode, Codex and Claude"
     [engram]="persistent memory for OpenCode/Claude Code/Codex (SQLite + MCP)"
+    [context7]="Context7 live library docs MCP for OpenCode, Claude Code and Codex (remote HTTP)"
     [steam]="Steam + steam-devices (RPM Fusion Steam repo)"
     [gametweaks]="Gaming tools/tweaks — gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, scx_lavd, split-lock, vm.max_map_count"
     [heroic]="GOG/Epic/Amazon library launcher (Flathub)"
@@ -759,7 +761,7 @@ MENU_CATEGORY_MEMBERS=(
     "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"
-    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram"
+    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
@@ -2606,14 +2608,28 @@ agent_skills_state_dir() {
     printf '%s\n' "$cfg/opencode/agent-skills"
 }
 
+claude_cli_bin() {
+    if [[ -n "${REAL_HOME:-}" && -x "$REAL_HOME/.local/bin/claude" ]]; then
+        printf '%s\n' "$REAL_HOME/.local/bin/claude"
+    elif command -v claude >/dev/null 2>&1; then
+        command -v claude
+    fi
+}
+
+codex_cli_bin() {
+    if [[ -n "${REAL_HOME:-}" && -x "$REAL_HOME/.local/bin/codex" ]]; then
+        printf '%s\n' "$REAL_HOME/.local/bin/codex"
+    elif command -v codex >/dev/null 2>&1; then
+        command -v codex
+    fi
+}
+
 claude_cli_present() {
-    [[ -n "${REAL_HOME:-}" && -x "$REAL_HOME/.local/bin/claude" ]] ||
-        command -v claude >/dev/null 2>&1
+    [[ -n "$(claude_cli_bin)" ]]
 }
 
 codex_cli_present() {
-    [[ -n "${REAL_HOME:-}" && -x "$REAL_HOME/.local/bin/codex" ]] ||
-        command -v codex >/dev/null 2>&1
+    [[ -n "$(codex_cli_bin)" ]]
 }
 
 agent_any_present() {
@@ -3249,6 +3265,243 @@ opencode_bin() {
 }
 # --- end engram -----------------------------------------------------------
 
+# --- context7 helpers -----------------------------------------------------
+# Context7 is Upstash's hosted documentation MCP server. It is configured over
+# Streamable HTTP at CONTEXT7_MCP_URL, so no npm package or Node runtime is
+# needed. The free tier works without an API key; a key from
+# context7.com/dashboard only raises rate limits and can be added later.
+
+# OpenCode stores MCP servers at mcp.servers.<name> (v2) or mcp.<name> (the
+# accepted v1 shape). Classify the global config so an existing context7 entry
+# is never overwritten: present | absent | invalid | conflict.
+opencode_context7_state() {
+    local cfg="$1"
+    python3 - "$cfg" <<'PY'
+import json
+import os
+import re
+import sys
+
+root = os.path.join(sys.argv[1], "opencode")
+paths = [os.path.join(root, name) for name in ("opencode.json", "opencode.jsonc")]
+existing = [path for path in paths if os.path.exists(path)]
+if len(existing) > 1:
+    print("conflict")
+    raise SystemExit(0)
+if not existing:
+    print("absent")
+    raise SystemExit(0)
+try:
+    with open(existing[0], encoding="utf-8") as fh:
+        text = fh.read()
+except OSError:
+    print("invalid")
+    raise SystemExit(0)
+
+# Strip JSONC comments outside strings, then allow trailing commas before the
+# closing brace/bracket. Strings are matched first so "//" inside a URL or
+# comment stays intact.
+strip = re.compile(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', re.S)
+cleaned = strip.sub(lambda match: match.group(1) or "", text)
+cleaned = re.sub(r",(\s*[}\]])", r"\1", cleaned)
+try:
+    data = json.loads(cleaned)
+except Exception:
+    print("invalid")
+    raise SystemExit(0)
+
+mcp = data.get("mcp") if isinstance(data, dict) else None
+present = False
+if isinstance(mcp, dict):
+    servers = mcp.get("servers")
+    present = (isinstance(servers, dict) and "context7" in servers) or "context7" in mcp
+print("present" if present else "absent")
+PY
+}
+
+configure_context7_opencode() {
+    local cfg state bin
+    if ! command -v python3 >/dev/null 2>&1; then
+        err "Context7 OpenCode detection needs python3"
+        return 1
+    fi
+    cfg=$(agent_config_home) || return 1
+    state=$(opencode_context7_state "$cfg") || return 1
+    case "$state" in
+        present)
+            ok "Context7 already in OpenCode config — left untouched"
+            return 0
+            ;;
+        invalid)
+            warn "OpenCode config is not valid JSON/JSONC — not touching it"
+            warn "Add Context7 manually: opencode mcp add --global --url $CONTEXT7_MCP_URL context7"
+            return 1
+            ;;
+        conflict)
+            warn "Both opencode.json and opencode.jsonc exist — not editing either"
+            warn "Add Context7 manually: opencode mcp add --global --url $CONTEXT7_MCP_URL context7"
+            return 1
+            ;;
+        absent) ;;
+        *)
+            err "Could not inspect OpenCode config ($state)"
+            return 1
+            ;;
+    esac
+    bin=$(opencode_bin || true)
+    [[ -n "$bin" ]] || { err "OpenCode binary not found"; return 1; }
+    if as_user "'$bin' mcp add --global --url $CONTEXT7_MCP_URL context7" >>"$LOG_FILE" 2>&1; then
+        ok "Context7 configured for OpenCode"
+    else
+        err "FAILED: context7 OpenCode registration (see $LOG_FILE)"
+        return 1
+    fi
+}
+
+configure_context7_claude() {
+    local bin out
+    bin=$(claude_cli_bin || true)
+    [[ -n "$bin" ]] || { err "Claude Code binary not found"; return 1; }
+    if out=$(as_user "'$bin' mcp get context7" 2>&1); then
+        if [[ "$out" == *"$CONTEXT7_MCP_URL"* ]]; then
+            ok "Context7 already configured for Claude Code — left untouched"
+            return 0
+        fi
+        if [[ "$out" != *"not found"* && "$out" != *"No MCP server"* && "$out" != *"No server"* ]]; then
+            warn "Claude Code already has a different 'context7' MCP server — left untouched"
+            warn "To replace it: claude mcp remove context7 --scope user && claude mcp add --scope user --transport http context7 $CONTEXT7_MCP_URL"
+            return 0
+        fi
+    fi
+    if as_user "'$bin' mcp add --scope user --transport http context7 $CONTEXT7_MCP_URL" >>"$LOG_FILE" 2>&1; then
+        ok "Context7 configured for Claude Code"
+    else
+        err "FAILED: context7 Claude Code registration (see $LOG_FILE)"
+        return 1
+    fi
+}
+
+configure_context7_codex() {
+    local dir path group mode=0644 tmp status
+    dir="$REAL_HOME/.codex"
+    path="$dir/config.toml"
+    if ! command -v python3 >/dev/null 2>&1; then
+        err "Context7 Codex config needs python3"
+        return 1
+    fi
+    if [[ -L "$path" ]]; then
+        warn "Codex config $path is a symlink — left untouched"
+        warn "Add manually: [mcp_servers.context7] with url = \"$CONTEXT7_MCP_URL\""
+        return 1
+    fi
+    if [[ -e "$path" && ! -f "$path" ]]; then
+        warn "Codex config $path is not a regular file — left untouched"
+        warn "Add manually: [mcp_servers.context7] with url = \"$CONTEXT7_MCP_URL\""
+        return 1
+    fi
+    group=$(id -gn "$REAL_USER") || return 1
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir" || return 1
+    [[ -f "$path" ]] && mode=$(stat -c '%a' "$path" 2>/dev/null || printf '0644')
+    tmp=$(mktemp) || return 1
+
+    # `codex mcp add --url` probes OAuth and starts an interactive browser login
+    # when the server advertises OAuth (Context7 does). Write the TOML table
+    # directly, validate the result with tomllib, and never overwrite an
+    # existing context7 entry.
+    if ! status=$(python3 - "$path" "$tmp" "$CONTEXT7_MCP_URL" <<'PY'
+import sys
+import tomllib
+
+path, out, url = sys.argv[1:4]
+try:
+    with open(path, "rb") as fh:
+        raw = fh.read()
+except FileNotFoundError:
+    raw = None
+
+data = {}
+if raw is not None:
+    try:
+        data = tomllib.loads(raw.decode("utf-8"))
+    except Exception:
+        print("invalid")
+        raise SystemExit(0)
+
+servers = data.get("mcp_servers") if isinstance(data, dict) else None
+entry = servers.get("context7") if isinstance(servers, dict) else None
+if entry is not None:
+    print("present" if isinstance(entry, dict) and entry.get("url") == url else "different")
+    raise SystemExit(0)
+
+block = ('[mcp_servers.context7]\nurl = "' + url + '"\n').encode("utf-8")
+if raw is None:
+    new = block
+else:
+    new = raw
+    if new and not new.endswith(b"\n"):
+        new += b"\n"
+    if new:
+        new += b"\n"
+    new += block
+try:
+    parsed = tomllib.loads(new.decode("utf-8"))
+    if parsed.get("mcp_servers", {}).get("context7", {}).get("url") != url:
+        raise ValueError("url missing after parse")
+except Exception:
+    print("conflict")
+    raise SystemExit(0)
+with open(out, "wb") as fh:
+    fh.write(new)
+print("absent")
+PY
+    ); then
+        rm -f "$tmp"
+        err "Could not inspect Codex config"
+        return 1
+    fi
+
+    case "$status" in
+        present)
+            rm -f "$tmp"
+            ok "Context7 already configured for Codex CLI — left untouched"
+            return 0
+            ;;
+        different)
+            rm -f "$tmp"
+            warn "Codex CLI already has a different 'context7' MCP server — left untouched"
+            warn "To replace it: edit $path or run: codex mcp remove context7"
+            return 0
+            ;;
+        invalid)
+            rm -f "$tmp"
+            warn "Codex config $path is not valid TOML — not touching it"
+            warn "Add manually: [mcp_servers.context7] with url = \"$CONTEXT7_MCP_URL\""
+            return 1
+            ;;
+        conflict)
+            rm -f "$tmp"
+            warn "Codex config $path cannot take a [mcp_servers.context7] table — left untouched"
+            warn "Add manually: [mcp_servers.context7] with url = \"$CONTEXT7_MCP_URL\""
+            return 1
+            ;;
+        absent) ;;
+        *)
+            rm -f "$tmp"
+            err "Could not inspect Codex config ($status)"
+            return 1
+            ;;
+    esac
+
+    if ! install -o "$REAL_USER" -g "$group" -m "$mode" "$tmp" "$path"; then
+        rm -f "$tmp"
+        err "Could not write Codex config $path"
+        return 1
+    fi
+    rm -f "$tmp"
+    ok "Context7 configured for Codex CLI"
+}
+# --- end context7 helpers -------------------------------------------------
+
 section_agent-skills() {
     header "AGENT-SKILLS — curated Pocock skills for OpenCode, Claude Code and Codex (opt-in)"
 
@@ -3415,6 +3668,50 @@ section_engram() {
             err "FAILED: engram Codex setup (see $LOG_FILE)"
             FAILED_STEPS+=("engram (Codex setup)")
         fi
+    fi
+}
+
+section_context7() {
+    header "CONTEXT7 — live library docs MCP for OpenCode/Claude Code/Codex (opt-in)"
+
+    local major have_opencode=0 have_claude=0 have_codex=0 failed_before=${#FAILED_STEPS[@]}
+    major=$(opencode_major_version)
+    [[ -n "$major" ]] && (( major >= 2 )) && have_opencode=1
+    claude_cli_present && have_claude=1
+    codex_cli_present && have_codex=1
+    if (( have_opencode + have_claude + have_codex == 0 )); then
+        warn "No coding agent (OpenCode 2, Claude Code or Codex CLI) found — skipping context7"
+        return
+    fi
+    if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping context7"
+        FAILED_STEPS+=("context7 (no home directory for $REAL_USER)")
+        return
+    fi
+
+    warn "Context7 is Upstash's hosted service: library queries go to mcp.context7.com. The free tier works without an API key; a key from context7.com/dashboard raises rate limits."
+
+    if (( have_opencode )); then
+        log "Register Context7 MCP for OpenCode ($REAL_USER)"
+        if ! configure_context7_opencode; then
+            FAILED_STEPS+=("context7 (OpenCode setup)")
+        fi
+    fi
+    if (( have_claude )); then
+        log "Register Context7 MCP for Claude Code ($REAL_USER)"
+        if ! configure_context7_claude; then
+            FAILED_STEPS+=("context7 (Claude Code setup)")
+        fi
+    fi
+    if (( have_codex )); then
+        log "Register Context7 MCP for Codex CLI ($REAL_USER)"
+        if ! configure_context7_codex; then
+            FAILED_STEPS+=("context7 (Codex setup)")
+        fi
+    fi
+
+    if (( ${#FAILED_STEPS[@]} == failed_before )); then
+        ok "Context7 ready: restart the agent and ask for docs with 'use context7'"
     fi
 }
 

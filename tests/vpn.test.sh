@@ -30,25 +30,36 @@ if ! grep -Eq '^OPTIONAL_SECTIONS=.*tailscale.*protonvpn' "$SCRIPT"; then
 fi
 assert_contains "$README" '| `tailscale`'
 assert_contains "$README" '| `protonvpn`'
-assert_contains "$README" 'Tailscale'
+assert_contains "$README" 'Trayscale'
+assert_contains "$README" 'hide-window'
 assert_contains "$README" 'Stealth'
 assert_contains "$README" 'protonvpn-fedora-stable'
 
-# Tailscale stays on Fedora's own package: no vendor repo, no curl-to-shell,
-# no firewall changes, no root systray, and no automatic login.
+# Tailscale and Trayscale both stay on Fedora's own packages: no vendor repo,
+# no curl-to-shell, no firewall changes, no root tray/GUI, and no automatic
+# login. The GUI is Trayscale from Fedora repos, autostarted hidden in the tray.
 ts_section=$(awk '/^section_tailscale\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
 [[ -n "$ts_section" ]] || fail 'could not extract section_tailscale'
-for forbidden in 'pkgs.tailscale.com' 'curl -fsSL' 'sudo tailscale systray' 'firewall-cmd'; do
+for forbidden in 'pkgs.tailscale.com' 'curl -fsSL' 'sudo tailscale systray' 'firewall-cmd' \
+                 'tailscale configure systray'; do
     if grep -Fq -- "$forbidden" <<<"$ts_section"; then
         fail "section_tailscale must not use '$forbidden'"
     fi
 done
 assert_in "$ts_section" 'dnf -y install tailscale'
+assert_in "$ts_section" 'dnf -y install trayscale'
 assert_in "$ts_section" 'systemctl enable --now tailscaled.service'
 assert_in "$ts_section" 'tailscale set --operator='
-assert_in "$ts_section" 'tailscale configure systray --enable-startup=systemd'
-assert_in "$ts_section" 'systemctl --user enable --now tailscale-systray.service'
-assert_in "$ts_section" 'KDE Plasma'
+assert_in "$ts_section" 'write_trayscale_autostart'
+assert_in "$ts_section" 'systemctl --user disable --now tailscale-systray.service'
+assert_contains "$SCRIPT" 'write_trayscale_autostart() {'
+assert_contains "$SCRIPT" 'dev.deedles.Trayscale.desktop'
+assert_contains "$SCRIPT" 'Exec=/usr/bin/trayscale --hide-window'
+assert_contains "$SCRIPT" 'X-GNOME-Autostart-enabled=true'
+# The old systray service is only mentioned in a warning, never removed here.
+if grep -Eq '^[[:space:]]*rm[[:space:]]' <<<"$ts_section"; then
+    fail 'section_tailscale must not remove an old systray service automatically'
+fi
 
 # Proton uses its official per-release repo, not the Flatpak, and verifies the
 # signing key before importing it. No pinned release RPM version or F45 URL.
@@ -77,10 +88,13 @@ assert_contains "$SCRIPT" 'protonvpn-fedora-stable) label="Proton VPN (per-relea
 # Functional checks with stubbed commands.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+awk '/^write_trayscale_autostart\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/tailscale-autostart.sh"
 awk '/^section_tailscale\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/tailscale.sh"
 awk '/^section_protonvpn\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/protonvpn.sh"
-[[ -s "$tmp/tailscale.sh" && -s "$tmp/protonvpn.sh" ]] || fail 'could not extract VPN sections'
+[[ -s "$tmp/tailscale-autostart.sh" && -s "$tmp/tailscale.sh" && -s "$tmp/protonvpn.sh" ]] ||
+    fail 'could not extract VPN sections'
 
+mkdir -p "$tmp/home"
 OUT_LOG="$tmp/out.log"
 ACTION_LOG="$tmp/actions.log"
 header() { printf '%s\n' "$*" >> "$OUT_LOG"; }
@@ -90,31 +104,53 @@ log()    { printf 'LOG %s\n' "$*" >> "$OUT_LOG"; }
 ok()     { printf 'OK %s\n' "$*" >> "$OUT_LOG"; }
 step()   { printf 'STEP %s\n' "$*" >> "$ACTION_LOG"; }
 id()     { printf '%s\n' "${FAKE_UID:-1000}"; }
-
+# The helper writes files with chown; it is exercised separately below.
 run_tailscale() {
     : > "$OUT_LOG"
     : > "$ACTION_LOG"
     (
         source "$tmp/tailscale.sh"
-        REAL_USER="${FAKE_REAL_USER:-tester}" REAL_HOME="${FAKE_REAL_HOME:-/home/tester}" \
+        REAL_USER="${FAKE_REAL_USER:-tester}" REAL_HOME="${FAKE_REAL_HOME:-$tmp/home}" \
             section_tailscale
     )
 }
 
-# Normal desktop user: daemon, operator, systray autostart and start.
+# Normal desktop user: daemon, operator, GUI package, hidden tray autostart.
 run_tailscale
-assert_contains "$ACTION_LOG" 'dnf -y install tailscale'
-assert_contains "$ACTION_LOG" 'systemctl enable --now tailscaled.service'
-assert_contains "$ACTION_LOG" 'tailscale set --operator=tester'
-assert_contains "$ACTION_LOG" 'tailscale configure systray --enable-startup=systemd'
-assert_contains "$ACTION_LOG" 'systemctl --user daemon-reload'
-assert_contains "$ACTION_LOG" 'systemctl --user enable --now tailscale-systray.service'
+assert_contains "$ACTION_LOG" 'STEP Tailscale (Fedora package) dnf -y install tailscale'
+assert_contains "$ACTION_LOG" 'STEP Trayscale GTK4 GUI and tray (Fedora package) dnf -y install trayscale'
+assert_contains "$ACTION_LOG" 'STEP Tailscale daemon systemctl enable --now tailscaled.service'
+assert_contains "$ACTION_LOG" 'STEP Allow tester to manage Tailscale without sudo tailscale set --operator=tester'
+assert_contains "$ACTION_LOG" 'STEP Trayscale autostart in the tray for tester write_trayscale_autostart'
 assert_not_contains "$ACTION_LOG" 'tailscale up'
+assert_not_contains "$ACTION_LOG" 'tailscale configure systray'
+assert_not_contains "$ACTION_LOG" 'tailscale-systray.service'
 assert_not_contains "$OUT_LOG" 'ERR'
 
-# Running as root must never configure a systray for root.
+# Running as root must never configure an operator or GUI autostart for root.
 FAKE_REAL_USER=root run_tailscale
-assert_not_contains "$ACTION_LOG" 'tailscale configure systray'
+assert_not_contains "$ACTION_LOG" 'tailscale set --operator'
+assert_not_contains "$ACTION_LOG" 'write_trayscale_autostart'
+assert_contains "$OUT_LOG" 'No desktop user session for root'
+
+# An old official systray left over is detected and warned about, never removed.
+mkdir -p "$tmp/home/.config/systemd/user"
+: > "$tmp/home/.config/systemd/user/tailscale-systray.service"
+run_tailscale
+assert_contains "$OUT_LOG" 'systemctl --user disable --now tailscale-systray.service'
+assert_contains "$OUT_LOG" 'rm -f ~/.config/systemd/user/tailscale-systray.service'
+rm -f "$tmp/home/.config/systemd/user/tailscale-systray.service"
+
+# Real autostart helper: writes the XDG entry that starts Trayscale hidden.
+REAL_USER="$(id -un)" REAL_HOME="$tmp/home" bash -c '
+    source "$1"
+    write_trayscale_autostart
+' _ "$tmp/tailscale-autostart.sh"
+autostart="$tmp/home/.config/autostart/dev.deedles.Trayscale.desktop"
+[[ -f "$autostart" ]] || fail 'Trayscale autostart file was not written'
+assert_contains "$autostart" 'Exec=/usr/bin/trayscale --hide-window'
+assert_contains "$autostart" 'X-GNOME-Autostart-enabled=true'
+assert_contains "$autostart" 'Icon=dev.deedles.Trayscale'
 
 curl() {
     printf '%s\n' "$FAKE_KEY" > "${@: -1}"

@@ -127,7 +127,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `agent-skills` | Curated **Pocock** skills for **OpenCode 2, Codex CLI and Claude Code** — **core** (9), **extras** (15) or **full** (18) — pinned by commit and copied to `~/.config/opencode/skills/`, with compatibility links in `~/.agents/skills/` (Codex) and `~/.claude/skills/` (Claude Code). Opt-in, no plugin, never overwrites an existing skill. See [Agent skills](#agent-skills-optional-agent-skills-section) |
 | `agent-pipeline` | The Pocock **spec → tickets → implement** workflow (`to-spec`, `to-tickets`, `implement`, `setup-matt-pocock-skills`) on top of `core`, installed for **OpenCode 2, Codex CLI and Claude Code**. Opt-in and single-workspace: one ticket at a time in the current checkout, no per-ticket worktrees. See [Pipeline](#pipeline-optional-agent-pipeline-section) |
 | `agent-guardrails` | Proportionality, delegation and verification rules written for **OpenCode 2** (`~/.config/opencode/AGENTS.md`), **Codex CLI** (`~/.codex/AGENTS.md`) and **Claude Code** (`~/.claude/CLAUDE.md`), plus an OpenCode **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits existing rules files or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
-| `engram` | **Engram**, persistent local memory for **OpenCode 2, Claude Code and Codex CLI**: a pinned, SHA-256-verified binary plus the upstream plugin/MCP setup for every detected agent. Data stays in `~/.engram/engram.db`; opt-in. See [Engram](#engram-optional-engram-section) |
+| `engram` | **Engram**, persistent local memory for **OpenCode 2**: a pinned, SHA-256-verified binary plus the upstream plugin/MCP setup for OpenCode. Data stays in `~/.engram/engram.db`; opt-in. See [Engram](#engram-optional-engram-section) |
 | `context7` | **Context7 MCP** — Upstash's hosted library documentation server for **OpenCode 2, Claude Code and Codex CLI**. Remote Streamable HTTP (`https://mcp.context7.com/mcp`), no Node/npm and no API key required; registers for every detected agent and leaves existing `context7` entries untouched. See [Context7](#context7-optional-context7-section) |
 
 #### Gaming
@@ -382,18 +382,19 @@ of left behind. To uninstall, delete the `AGENTS.md` rules you want to drop and 
 Installs [Engram](https://github.com/Gentleman-Programming/engram), a local memory store for coding
 agents (Go + SQLite/FTS5, MCP over stdio). It is pinned to `v3.7.2`: the section downloads the
 Linux tarball for the host architecture and verifies its SHA-256 against the digest published in
-that release's `checksums.txt` before installing only `/usr/local/bin/engram`. It then configures
-every detected agent as the real user:
-- **OpenCode:** `engram setup opencode` — installs `~/.config/opencode/plugins/engram.ts`,
-  registers the `engram` MCP server (with `--tools=agent`) and adds the sub-agent statusline to
-  `tui.json(c)`.
-- **Claude Code:** `engram setup claude-code` — registers the Engram MCP server.
-- **Codex CLI:** `engram setup codex` — installs the Codex integration and writes MCP/instruction
-  configuration.
+that release's `checksums.txt` before installing only `/usr/local/bin/engram`. It configures
+**OpenCode 2 only**, as the real user: `engram setup opencode` installs
+`~/.config/opencode/plugins/engram.ts`, registers the `engram` MCP server (with `--tools=agent`)
+and adds the sub-agent statusline to `tui.json(c)`.
 
-Markers in `~/.config/opencode/engram-setup/` (one per agent) record the installed version; a
-re-run with unchanged version skips setup and only runs `engram doctor`. Without any of OpenCode 2,
-Claude Code or Codex CLI the section does nothing: no binary, no configuration.
+The `setup` marker in `~/.config/opencode/engram-setup/` records the installed version and plugin
+hash; a re-run with unchanged values skips setup and only runs `engram doctor`. Without OpenCode 2
+the section does nothing: no binary, no configuration.
+
+Earlier versions also configured Claude Code and Codex CLI. Those integrations are no longer
+managed: if their old markers exist, the section only warns and prints the exact manual removal
+commands (`claude mcp remove engram --scope user`, `claude plugin uninstall engram@engram --scope
+user`, `codex mcp remove engram`, and the matching plugin/marketplace removals).
 
 **Privacy.** Engram stores prompts, decisions and code context in `~/.engram/engram.db`. It is
 local and its cloud is off by default, but it is sensitive history. Under an NDA, review what it

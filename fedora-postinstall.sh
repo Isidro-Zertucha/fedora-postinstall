@@ -697,7 +697,7 @@ declare -A SECTION_DESC=(
     [agent-skills]="curated TDD/debug/review/doc skills — profiles core/extras/full, no plugin"
     [agent-pipeline]="spec → tickets → implement, one ticket at a time in one workspace"
     [agent-guardrails]="proportionality rules + secret deny-list for OpenCode, Codex and Claude"
-    [engram]="persistent memory for OpenCode/Claude Code/Codex (SQLite + MCP)"
+    [engram]="persistent memory for OpenCode (SQLite + MCP)"
     [context7]="Context7 live library docs MCP for OpenCode, Claude Code and Codex (remote HTTP)"
     [steam]="Steam + steam-devices (RPM Fusion Steam repo)"
     [gametweaks]="Gaming tools/tweaks — gamescope, MangoHud, GOverlay, vkBasalt, GameMode, protontricks, ProtonPlus, scx_lavd, split-lock, vm.max_map_count"
@@ -3204,56 +3204,20 @@ configure_engram_opencode() {
     engram_run_doctor "$bin"
 }
 
-engram_configure_codex() {
-    local bin="${1:-/usr/local/bin/engram}" cfg state marker group want have
-    cfg=$(agent_config_home) || return 1
+# Older versions of this script also configured Claude Code and Codex. Leave
+# those integrations untouched, but warn with the exact manual cleanup commands.
+engram_warn_legacy_agents() {
+    local cfg state
+    cfg=$(agent_config_home) || return 0
     state="$cfg/opencode/engram-setup"
-    marker="$state/codex"
-    group=$(id -gn "$REAL_USER") || return 1
-    install -d -o "$REAL_USER" -g "$group" -m 0755 "$cfg/opencode" "$state" || return 1
-    want="${ENGRAM_VERSION#v}"
-    if [[ -f "$marker" ]]; then
-        have=$(sed -n 's/^version=//p' "$marker" | head -n1)
-        if [[ "$have" == "$want" ]]; then
-            ok "Engram Codex CLI integration already configured"
-            return 0
-        fi
+    if [[ -f "$state/claude-code" ]]; then
+        warn "Engram was previously configured for Claude Code; this section now configures OpenCode only"
+        warn "Remove the old Claude Code integration manually: claude mcp remove engram --scope user && claude plugin uninstall engram@engram --scope user && claude plugin marketplace remove engram"
     fi
-    if ! as_user "'$bin' setup codex" >>"$LOG_FILE" 2>&1; then
-        return 1
+    if [[ -f "$state/codex" ]]; then
+        warn "Engram was previously configured for Codex CLI; this section now configures OpenCode only"
+        warn "Remove the old Codex integration manually: codex mcp remove engram && codex plugin remove engram@engram && codex plugin marketplace remove engram"
     fi
-    {
-        printf 'version=%s\n' "$want"
-        printf 'configured_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    } > "$marker" || return 1
-    chown -R "$REAL_USER:$group" "$state" || return 1
-    engram_run_doctor "$bin"
-}
-
-engram_configure_claude() {
-    local bin="${1:-/usr/local/bin/engram}" cfg state marker group want have
-    cfg=$(agent_config_home) || return 1
-    state="$cfg/opencode/engram-setup"
-    marker="$state/claude-code"
-    group=$(id -gn "$REAL_USER") || return 1
-    install -d -o "$REAL_USER" -g "$group" -m 0755 "$cfg/opencode" "$state" || return 1
-    want="${ENGRAM_VERSION#v}"
-    if [[ -f "$marker" ]]; then
-        have=$(sed -n 's/^version=//p' "$marker" | head -n1)
-        if [[ "$have" == "$want" ]]; then
-            ok "Engram Claude Code integration already configured"
-            return 0
-        fi
-    fi
-    if ! as_user "'$bin' setup claude-code" >>"$LOG_FILE" 2>&1; then
-        return 1
-    fi
-    {
-        printf 'version=%s\n' "$want"
-        printf 'configured_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    } > "$marker" || return 1
-    chown -R "$REAL_USER:$group" "$state" || return 1
-    engram_run_doctor "$bin"
 }
 
 opencode_bin() {
@@ -3600,20 +3564,18 @@ section_agent-guardrails() {
 }
 
 section_engram() {
-    header "ENGRAM — persistent memory for OpenCode/Claude Code/Codex (SQLite + MCP, opt-in)"
+    header "ENGRAM — persistent memory for OpenCode (SQLite + MCP, opt-in)"
 
-    local major arch bin have_opencode=0 have_claude=0 have_codex=0
-    major=$(opencode_major_version)
-    [[ -n "$major" ]] && (( major >= 2 )) && have_opencode=1
-    claude_cli_present && have_claude=1
-    codex_cli_present && have_codex=1
-    if (( have_opencode + have_claude + have_codex == 0 )); then
-        warn "No coding agent (OpenCode 2, Claude Code or Codex CLI) found — skipping engram"
-        return
-    fi
+    local major arch bin
     if [[ -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
         warn "No home directory for $REAL_USER — skipping engram"
         FAILED_STEPS+=("engram (no home directory for $REAL_USER)")
+        return
+    fi
+    engram_warn_legacy_agents
+    major=$(opencode_major_version)
+    if [[ -z "$major" ]] || (( major < 2 )); then
+        warn "OpenCode 2 not found — skipping engram"
         return
     fi
     if ! arch=$(engram_arch); then
@@ -3635,39 +3597,17 @@ section_engram() {
         warn "engram is not on $REAL_USER's PATH — open a new shell or add /usr/local/bin"
     fi
 
-    if (( have_opencode )); then
-        log "Configure the OpenCode plugin and MCP server for $REAL_USER"
-        if configure_engram_opencode /usr/local/bin/engram; then
-            ok "Engram configured for OpenCode"
-            bin=$(opencode_bin || true)
-            if [[ -n "$bin" ]]; then
-                step_soft "Check OpenCode MCP registration" as_user "'$bin' mcp list"
-            fi
-            warn "Restart OpenCode, then confirm Engram with: opencode mcp list"
-        else
-            err "FAILED: engram OpenCode setup (see $LOG_FILE)"
-            FAILED_STEPS+=("engram (OpenCode setup)")
+    log "Configure the OpenCode plugin and MCP server for $REAL_USER"
+    if configure_engram_opencode /usr/local/bin/engram; then
+        ok "Engram configured for OpenCode"
+        bin=$(opencode_bin || true)
+        if [[ -n "$bin" ]]; then
+            step_soft "Check OpenCode MCP registration" as_user "'$bin' mcp list"
         fi
-    fi
-    if (( have_claude )); then
-        log "Configure Engram MCP for Claude Code ($REAL_USER)"
-        if engram_configure_claude /usr/local/bin/engram; then
-            ok "Engram configured for Claude Code"
-            warn "Restart Claude Code to load Engram MCP"
-        else
-            err "FAILED: engram Claude Code setup (see $LOG_FILE)"
-            FAILED_STEPS+=("engram (Claude Code setup)")
-        fi
-    fi
-    if (( have_codex )); then
-        log "Configure Engram MCP/plugin for Codex CLI ($REAL_USER)"
-        if engram_configure_codex /usr/local/bin/engram; then
-            ok "Engram configured for Codex CLI"
-            warn "Restart Codex CLI to load Engram"
-        else
-            err "FAILED: engram Codex setup (see $LOG_FILE)"
-            FAILED_STEPS+=("engram (Codex setup)")
-        fi
+        warn "Restart OpenCode, then confirm Engram with: opencode mcp list"
+    else
+        err "FAILED: engram OpenCode setup (see $LOG_FILE)"
+        FAILED_STEPS+=("engram (OpenCode setup)")
     fi
 }
 

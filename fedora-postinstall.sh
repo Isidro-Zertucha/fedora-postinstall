@@ -650,7 +650,7 @@ declare -A SECTION_DESC=(
     [snapper]="Btrfs snapshots per dnf transaction + GRUB rollback submenu"
     [virt]="KVM/QEMU + virt-manager"
     [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
-    [tailscale]="Tailscale mesh VPN from Fedora repos + official systray for your user"
+    [tailscale]="Tailscale mesh VPN from Fedora repos + Trayscale GUI/tray for your user"
     [protonvpn]="Proton VPN GUI + CLI from Proton's official Fedora repo (Stealth capable)"
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [legion]="Lenovo Legion power modes (native kernel check)"
@@ -6071,83 +6071,82 @@ section_anvildroid() {
     ok "$UPDATE_NOTICE"
 }
 
-# Write the app-menu entry so the systray can be reopened after its Quit item
-# exits the systemd user service. Running the service again is idempotent and
-# leaves an already active tray untouched.
-write_tailscale_systray_launcher() {
-    local dir="$REAL_HOME/.local/share/applications"
+# Write the XDG autostart entry for the Flatpak Trayscale as the desktop user.
+# --hide-window keeps the full window out of the way at login while the tray
+# icon stays available; Flatpak also provides the app-menu entry and icon.
+write_trayscale_autostart() {
+    local dir="$REAL_HOME/.config/autostart"
     local group
     group=$(id -gn "$REAL_USER") || return 1
     install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir" || return 1
-    cat > "$dir/tailscale-systray.desktop" <<'DESKTOP'
+    cat > "$dir/dev.deedles.Trayscale.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Tailscale Tray
-Comment=Start the Tailscale system tray
-Exec=systemctl --user start tailscale-systray.service
-TryExec=systemctl
-Icon=network-vpn
+Name=Trayscale
+GenericName=Tailscale Client
+Comment=Unofficial Tailscale GUI (starts in the system tray)
+Exec=flatpak run dev.deedles.Trayscale --hide-window
+TryExec=/usr/bin/flatpak
+Icon=dev.deedles.Trayscale
 Terminal=false
+NoDisplay=false
 StartupNotify=false
-Categories=Network;
+Categories=System;Network;
+X-GNOME-Autostart-enabled=true
 DESKTOP
-    chown "$REAL_USER:$group" "$dir/tailscale-systray.desktop" || return 1
-    chmod 0644 "$dir/tailscale-systray.desktop"
+    chown "$REAL_USER:$group" "$dir/dev.deedles.Trayscale.desktop" || return 1
+    chmod 0644 "$dir/dev.deedles.Trayscale.desktop"
 }
 
 # Tailscale is packaged by Fedora itself, so this section adds no vendor repo.
-# Fedora's Trayscale package (0.18.9) ships an older Tailscale client library
-# and crashes on startup against current tailscaled, so the tray is Tailscale's
-# own systray, which ships in the same package and stays in sync with the
-# daemon. The systray is beta upstream and must never run as root: it is
-# configured for the real desktop user only. Authentication stays manual.
+# The full GUI is Trayscale from Flathub (upstream-verified, currently v0.22+):
+# Fedora 45's trayscale RPM (0.18.9) bundles an older Tailscale client library
+# and crashes against current tailscaled. Trayscale must never run as root:
+# install the Flatpak system-wide but write autostart for the desktop user
+# only. Authentication stays manual.
 section_tailscale() {
-    header "TAILSCALE — mesh VPN from Fedora repos + official systray (opt-in)"
+    header "TAILSCALE — mesh VPN from Fedora repos + Trayscale GUI (opt-in)"
 
-    warn "This installs the client only. Sign in yourself with 'sudo tailscale up'; it opens a browser and this script cannot do it for you."
-    warn "Tailscale's Linux systray is beta. It works natively on KDE Plasma through StatusNotifierItem; GNOME needs the AppIndicator extension."
+    warn "This installs the clients only. Sign in yourself with 'sudo tailscale up'; it opens a browser and this script cannot do it for you."
+    warn "Trayscale is an unofficial beta GUI from Flathub (upstream-verified). Its tray icon works natively on KDE Plasma through StatusNotifierItem; GNOME needs the AppIndicator extension."
 
     step "Tailscale (Fedora package)" dnf -y install tailscale
+    step "Flatpak + Flathub" ensure_flatpak
+    step "Trayscale GUI (Flathub, upstream-verified)" \
+        flatpak install -y --noninteractive flathub dev.deedles.Trayscale
     step "Tailscale daemon" systemctl enable --now tailscaled.service
 
-    local uid
-    uid=$(id -u "$REAL_USER" 2>/dev/null || echo 0)
-    if [[ "$REAL_USER" == "root" || -z "$REAL_HOME" || ! -d "$REAL_HOME" || ! -d "/run/user/$uid" ]]; then
-        warn "No desktop user session for $REAL_USER — systray was not configured."
-        warn "After logging in as your desktop user, run: tailscale set --operator=\$USER && tailscale configure systray --enable-startup=systemd && systemctl --user daemon-reload && systemctl --user enable --now tailscale-systray"
+    if rpm -q trayscale >/dev/null 2>&1; then
+        warn "Old Fedora trayscale RPM (0.18.9) crashes against current tailscaled and is not used by this setup. Remove it: sudo dnf remove trayscale"
+    fi
+
+    if [[ "$REAL_USER" == "root" || -z "$REAL_HOME" || ! -d "$REAL_HOME" ]]; then
+        warn "No desktop user session for $REAL_USER — Trayscale autostart was not configured."
+        warn "After logging in as your desktop user, run: tailscale set --operator=\$USER"
+        warn "Then start Trayscale from the app menu or with: flatpak run dev.deedles.Trayscale"
         return 0
     fi
 
-    # tailscaled runs as root; the operator flag lets the systray manage it
-    # without sudo. Serve/Funnel still require root upstream, which we do not
-    # change.
+    # tailscaled runs as root; the operator flag lets Trayscale and its tray
+    # manage it without sudo. Serve/Funnel still require root upstream, which
+    # we do not change.
     step "Allow $REAL_USER to manage Tailscale without sudo" \
         tailscale set --operator="$REAL_USER"
 
-    step "Tailscale systray autostart for $REAL_USER" \
-        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$uid" \
-        tailscale configure systray --enable-startup=systemd
+    step "Trayscale autostart in the tray for $REAL_USER" \
+        write_trayscale_autostart
 
-    step "Reload user units for $REAL_USER" \
-        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$uid" \
-        systemctl --user daemon-reload
-
-    step "Start Tailscale systray for $REAL_USER" \
-        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$uid" \
-        systemctl --user enable --now tailscale-systray.service
-
-    step "Tailscale tray app-menu launcher for $REAL_USER" \
-        write_tailscale_systray_launcher
-
-    # Previous versions of this script installed Trayscale. Its autostart will
-    # crash alongside or instead of the official systray; warn with the manual
-    # removal command instead of deleting the user's file automatically.
-    if [[ -e "$REAL_HOME/.config/autostart/dev.deedles.Trayscale.desktop" ]]; then
-        warn "Old Trayscale autostart from a previous run crashes with current Tailscale. Remove it as $REAL_USER: rm -f ~/.config/autostart/dev.deedles.Trayscale.desktop && sudo dnf remove trayscale"
+    # Older versions of this script enabled Tailscale's own systray. Running it
+    # next to Trayscale shows two tray icons; warn with the manual removal
+    # command instead of disabling user units automatically.
+    if [[ -e "$REAL_HOME/.config/systemd/user/default.target.wants/tailscale-systray.service" ||
+          -e "$REAL_HOME/.config/systemd/user/tailscale-systray.service" ||
+          -e "$REAL_HOME/.config/autostart/tailscale-systray.desktop" ]]; then
+        warn "Old Tailscale systray is still enabled and will show a second tray icon. Remove it as $REAL_USER: systemctl --user disable --now tailscale-systray.service && rm -f ~/.config/systemd/user/tailscale-systray.service ~/.config/autostart/tailscale-systray.desktop ~/.local/share/applications/tailscale-systray.desktop"
     fi
 
-    ok "Tailscale systray is configured for $REAL_USER."
+    ok "Trayscale: open it from the app menu or click its tray icon. It starts hidden at login."
 }
 
 # Proton has no Fedora package, so the GUI and CLI come from Proton's own

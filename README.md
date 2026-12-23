@@ -534,20 +534,31 @@ through the drop-in.
 **Proton VPN compatibility.** Proton VPN (both its WireGuard and OpenVPN backends) creates a
 NetworkManager link named `proton0` and points it at its own internal resolver, `10.2.0.1`
 and `2a07:b944::2:1`. That resolver does not speak DNS-over-TLS, so strict `DNSOverTLS=yes`
-would make every lookup fail while the VPN is connected. The section therefore installs
-`/etc/NetworkManager/dispatcher.d/90-privacy-vpn-dns`: on every `proton0` up event it switches
-**that link only** to `DNSOverTLS=opportunistic`. Queries to the internal resolver still travel
-inside the encrypted VPN tunnel, so they are not exposed to the network, while ordinary traffic
-keeps strict DoT to Quad9 or Cloudflare. The hook also runs immediately if Proton is already
-connected when the section is applied, and the `protonvpn` section installs it when the privacy
-drop-in is already present. Proton's own **Custom DNS** setting remains compatible:
-`opportunistic` keeps DoT when the chosen resolver supports it.
+would make every lookup fail while the VPN is connected. The section therefore installs:
+
+- `/etc/NetworkManager/conf.d/99-privacy-dns.conf`, which matches `interface-name:proton0` and
+  sets `connection.dns-over-tls=1` (`opportunistic`) for that connection only. NetworkManager
+  re-sends per-link DNS settings on every DNS update — including Proton's IPv6 killswitch link
+  coming up a couple of seconds after `proton0` — so a one-shot `resolvectl` override gets
+  reset to the strict global default. Keeping the exception in NetworkManager's own connection
+  defaults makes it survive those updates.
+- `/etc/NetworkManager/dispatcher.d/90-privacy-vpn-dns`, which applies the same
+  `DNSOverTLS=opportunistic` override immediately on `proton0` up and detects a renamed link by
+  its Proton resolver address.
+
+Queries to the internal resolver still travel inside the encrypted VPN tunnel, so they are not
+exposed to the network, while ordinary traffic keeps strict DoT to Quad9 or Cloudflare. Both
+hooks also run immediately if Proton is already connected when the section is applied, and the
+`protonvpn` section installs them when the privacy drop-in is already present. Proton's own
+**Custom DNS** setting remains compatible: `opportunistic` keeps DoT when the chosen resolver
+supports it.
 
 Revert:
 
 ```bash
 sudo rm -f /etc/systemd/resolved.conf.d/99-privacy.conf
 sudo rm -f /etc/NetworkManager/dispatcher.d/90-privacy-vpn-dns
+sudo rm -f /etc/NetworkManager/conf.d/99-privacy-dns.conf
 sudo systemctl disable --now systemd-resolved
 sudo ln -sfn ../run/NetworkManager/resolv.conf /etc/resolv.conf
 # Restore the per-connection DNS values the script changed, then re-apply them:

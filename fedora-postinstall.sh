@@ -123,6 +123,7 @@ DNS_PROVIDER_SET=""      # "yes" when --dns was passed, to warn if privacy is no
 PRIVACY_STATE_DIR="/var/lib/fedora-postinstall"   # revert script written by the privacy section
 PRIVACY_DROPIN="/etc/systemd/resolved.conf.d/99-privacy.conf"  # strict DoT config
 PRIVACY_DISPATCHER_DIR="/etc/NetworkManager/dispatcher.d"  # Proton tunnel DNS hook written by privacy
+PRIVACY_NM_CONF_DIR="/etc/NetworkManager/conf.d"  # persistent per-link Proton DoT exception
 MENU_MODE=""             # "yes" = force the interactive section picker; opens by default on a TTY with no flags
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -4363,6 +4364,32 @@ DISPATCHER
     ok "VPN DNS dispatcher written: $dispatcher"
 }
 
+# NetworkManager re-sends per-link DNS settings every time its DNS state
+# changes. Proton's protun plugin brings up the IPv6 killswitch link a couple
+# of seconds after proton0, and NetworkManager then resets proton0's DoT to
+# "default" (the strict global setting), undoing a one-shot resolvectl call.
+# Keeping the exception in NetworkManager's own connection defaults makes every
+# DNS update preserve opportunistic DoT on proton0 only.
+write_privacy_vpn_dns_nm_conf() {
+    local dir="${PRIVACY_NM_CONF_DIR:-/etc/NetworkManager/conf.d}"
+    local conf="$dir/99-privacy-dns.conf"
+
+    install -d -m 0755 "$dir"
+    cat > "$conf" <<'NMCONF'
+# Managed by fedora-postinstall.sh --with privacy.
+# Proton VPN's tunnel resolver (proton0, 10.2.0.1 / 2a07:b944::2:1) does not
+# speak DNS-over-TLS. Keep opportunistic DoT for that device only so it never
+# falls back to the strict global DNSOverTLS=yes drop-in; all other links keep
+# strict DoT from systemd-resolved.
+[connection-privacy-proton-vpn]
+match-device=interface-name:proton0
+connection.dns-over-tls=1
+NMCONF
+    chmod 0644 "$conf"
+    chown root:root "$conf" 2>/dev/null || true
+    ok "VPN NetworkManager DNS drop-in written: $conf"
+}
+
 # Apply the hook immediately if Proton is already connected when the section
 # runs, instead of waiting for the next connection.
 apply_privacy_vpn_dns_now() {
@@ -4380,7 +4407,12 @@ apply_privacy_vpn_dns_now() {
 ensure_privacy_vpn_dns_compat() {
     [[ -f "$PRIVACY_DROPIN" ]] || return 0
     declare -F write_privacy_vpn_dns_dispatcher >/dev/null || return 0
+    declare -F write_privacy_vpn_dns_nm_conf >/dev/null || return 0
     write_privacy_vpn_dns_dispatcher
+    write_privacy_vpn_dns_nm_conf
+    if command -v nmcli >/dev/null 2>&1; then
+        nmcli general reload conf >/dev/null 2>&1 || true
+    fi
     apply_privacy_vpn_dns_now
 }
 
@@ -4437,13 +4469,16 @@ RESOLVED
     # Proton's tunnel resolver cannot speak DoT, so keep strict DoT for the
     # normal links and relax it only for proton0 when the VPN connects.
     write_privacy_vpn_dns_dispatcher
+    write_privacy_vpn_dns_nm_conf
     if section_enabled protonvpn || rpm -q proton-vpn-gnome-desktop >/dev/null 2>&1; then
         ok "Proton VPN: strict DoT for normal traffic, plain DNS only inside the encrypted tunnel"
     fi
 
-    # NetworkManager may have started before resolved; reloading its DNS state
-    # makes it switch to the resolved backend without dropping the connection.
+    # NetworkManager may have started before resolved; reloading its config
+    # loads the proton0 exception and its DNS state switches to the resolved
+    # backend without dropping the connection.
     if command -v nmcli >/dev/null 2>&1; then
+        nmcli general reload conf >/dev/null 2>&1 || true
         nmcli general reload dns-rc >/dev/null 2>&1 || true
     fi
     step "Restart systemd-resolved" systemctl restart systemd-resolved
@@ -4479,7 +4514,7 @@ RESOLVED
     resolvectl status 2>/dev/null | grep -E 'Current DNS|DNS Servers|DNSOverTLS' | head -n 5 || true
 
     ok "Revert: rm -f $dropin && systemctl disable --now systemd-resolved"
-    ok "        rm -f $PRIVACY_DISPATCHER_DIR/90-privacy-vpn-dns"
+    ok "        rm -f $PRIVACY_DISPATCHER_DIR/90-privacy-vpn-dns $PRIVACY_NM_CONF_DIR/99-privacy-dns.conf"
     ok "        ln -sfn ../run/NetworkManager/resolv.conf /etc/resolv.conf"
     ok "        bash $PRIVACY_STATE_DIR/privacy-dns-revert.sh && systemctl restart NetworkManager"
 }

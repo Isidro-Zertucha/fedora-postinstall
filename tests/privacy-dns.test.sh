@@ -37,13 +37,20 @@ assert_contains "$SCRIPT" 'nmcli device reapply'
 # Proton VPN's tunnel resolver does not speak DoT. The privacy section must
 # install a NetworkManager hook that relaxes DoT for the proton0 link only.
 assert_contains "$SCRIPT" 'write_privacy_vpn_dns_dispatcher() {'
+assert_contains "$SCRIPT" 'write_privacy_vpn_dns_nm_conf() {'
 assert_contains "$SCRIPT" 'apply_privacy_vpn_dns_now() {'
 assert_contains "$SCRIPT" 'ensure_privacy_vpn_dns_compat() {'
 assert_contains "$SCRIPT" '90-privacy-vpn-dns'
+assert_contains "$SCRIPT" '99-privacy-dns.conf'
+assert_contains "$SCRIPT" 'match-device=interface-name:proton0'
+assert_contains "$SCRIPT" 'connection.dns-over-tls=1'
+assert_contains "$SCRIPT" 'nmcli general reload conf'
 assert_contains "$SCRIPT" 'resolvectl dnsovertls'
 assert_contains "$SCRIPT" 'opportunistic'
 assert_contains "$SCRIPT" '10.2.0.1'
 assert_contains "$README" '90-privacy-vpn-dns'
+assert_contains "$README" '99-privacy-dns.conf'
+assert_contains "$README" 'connection.dns-over-tls=1'
 assert_contains "$README" 'Proton VPN compatibility'
 
 # --list must advertise it without needing root.
@@ -202,6 +209,7 @@ STUB
 chmod +x "$tmp/bin/resolvectl"
 
 export PRIVACY_DISPATCHER_DIR="$tmp/dispatcher.d"
+export PRIVACY_NM_CONF_DIR="$tmp/nm-conf.d"
 export STUB_RESOLVECTL_LOG="$tmp/resolvectl.log"
 : >"$STUB_RESOLVECTL_LOG"
 
@@ -240,7 +248,7 @@ grep -Fq 'dnsovertls tun9 opportunistic' "$STUB_RESOLVECTL_LOG" ||
     fail 'the dispatcher did not detect Proton DNS on a renamed link'
 
 # The protonvpn section calls this helper: it must do nothing unless the
-# privacy drop-in exists, then install the hook.
+# privacy drop-in exists, then install the hooks.
 awk '
     /^write_privacy_vpn_dns_dispatcher\(\) \{/ { f=1 }
     f { print }
@@ -251,16 +259,34 @@ awk '
 # shellcheck disable=SC1090
 . "$tmp/compat-fn.sh"
 
-rm -rf "$tmp/dispatcher.d"
+rm -rf "$tmp/dispatcher.d" "$tmp/nm-conf.d"
 PRIVACY_DROPIN="$tmp/absent.conf" ensure_privacy_vpn_dns_compat ||
     fail 'ensure_privacy_vpn_dns_compat failed without a drop-in'
 [[ ! -e "$tmp/dispatcher.d/90-privacy-vpn-dns" ]] ||
     fail 'the Proton hook was installed without the privacy drop-in'
+[[ ! -e "$tmp/nm-conf.d/99-privacy-dns.conf" ]] ||
+    fail 'the NetworkManager drop-in was installed without the privacy drop-in'
 
 : >"$tmp/present.conf"
+: >"$STUB_LOG"
 PRIVACY_DROPIN="$tmp/present.conf" ensure_privacy_vpn_dns_compat ||
     fail 'ensure_privacy_vpn_dns_compat failed with a drop-in'
 [[ -x "$tmp/dispatcher.d/90-privacy-vpn-dns" ]] ||
     fail 'the Proton hook was not installed when the privacy drop-in exists'
+NM_CONF="$tmp/nm-conf.d/99-privacy-dns.conf"
+[[ -f "$NM_CONF" ]] ||
+    fail 'the NetworkManager VPN DNS drop-in was not installed'
+grep -Fq '[connection-privacy-proton-vpn]' "$NM_CONF" ||
+    fail 'the NetworkManager drop-in has no proton0 connection section'
+grep -Fq 'match-device=interface-name:proton0' "$NM_CONF" ||
+    fail 'the NetworkManager drop-in does not match proton0'
+grep -Fq 'connection.dns-over-tls=1' "$NM_CONF" ||
+    fail 'the NetworkManager drop-in does not set opportunistic DoT'
+if grep -Eq '^\[connection\]$' "$NM_CONF" ||
+    grep -Eq '^connection\.dns-over-tls=2$' "$NM_CONF"; then
+    fail 'the NetworkManager drop-in must not loosen DoT for ordinary links'
+fi
+grep -Fq 'general reload conf' "$STUB_LOG" ||
+    fail 'NetworkManager configuration was not reloaded after writing the drop-in'
 
 echo 'PASS: privacy section is optional, documented, and configures encrypted DNS'

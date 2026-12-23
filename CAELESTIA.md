@@ -8,7 +8,7 @@ video-wallpaper fix, the Orca dock icon, and what to do after every update.
 Caelestia is not installed by the post-install script. It has its own installer, writes outside
 `~/.config` and replaces its shell tree on update, so it is documented separately on purpose.
 
-Tested on **Fedora 45**, **Plasma 6.8.4 Wayland**, **Caelestia v2.7.6**, **Dolphin 26.08.3** and
+Tested on **Fedora 45**, **Plasma 6.8.4 Wayland**, **Caelestia v3.0.0**, **Dolphin 26.08.3** and
 **Matugen 4.2.0**. Paths below use `$HOME`; the one place that needs an absolute path (the systemd
 drop-in) says so explicitly.
 
@@ -22,8 +22,8 @@ drop-in) says so explicitly.
 4. [Matugen 4.2.0 and the colour pipeline](#4-matugen-420-and-the-colour-pipeline)
 5. [KDE integration: Darkly, square maximised corners, local plugin](#5-kde-integration-darkly-square-maximised-corners-local-plugin)
 6. [Shell configuration (`shell.json`)](#6-shell-configuration-shelljson)
-7. [Patch: launcher on the left](#7-patch-launcher-on-the-left)
-8. [Patch: logo sized like the bar](#8-patch-logo-sized-like-the-bar)
+7. [Launcher at the OS logo (built in)](#7-launcher-at-the-os-logo-built-in)
+8. [Patch: logo and dock glyph sizes](#8-patch-logo-and-dock-glyph-sizes)
 9. [Patch: brightness button in the bar](#9-patch-brightness-button-in-the-bar)
 10. [Fix: video wallpapers that change the palette but not the backdrop](#10-fix-video-wallpapers-that-change-the-palette-but-not-the-backdrop)
 11. [Orca dock icon](#11-orca-dock-icon)
@@ -43,8 +43,8 @@ drop-in) says so explicitly.
 | **Darkly** | Qt application style and KWin decoration used by the shell, with Material-minimal window buttons |
 | **Icon theme** | Willow Light for KDE/Plasma/system icons; original vendor marks for third-party apps (Orca, Firefox, Steam, …), on the desktop and the login screen |
 | **Square maximised/full-screen corners** | Floating windows keep the 8 px radius; a maximised or full-screen window loses the rounded corners on the edges it touches (a maximised window keeps the title bar) |
-| **Left launcher** | `Meta` opens the launcher on the left edge; it fades/scales in place instead of sliding from the centre |
-| **Bar-sized logo** | The Caelestia mark is sized off the bar thickness, the same visual weight as the workspace and dock glyphs |
+| **Launcher at the OS logo** | `launcher.openAtOsLogo` (built in since v3.0.0) opens `Meta` anchored to the bottom-left start button instead of the screen centre |
+| **Bar-sized logo and dock glyphs** | The Caelestia mark is sized off the bar thickness (`0.9×`) and the dock glyph ratio is restored to v2's `0.7×`, keeping the bottom row at its previous proportions |
 | **Power entry off** | The power button is disabled in the bar but remains available in the Nexus widget library |
 | **Keyboard layout switcher** | A keyboard glyph aligned with the other bottom-right status icons; click it or press `Win+Space` to switch between Spanish and English (US), Windows-style |
 | **Brightness control** | A sun status icon next to the speaker opens a per-display brightness popout; `Fn+Up`/`Fn+Down` adjust brightness through Caelestia's brightness actions |
@@ -83,25 +83,25 @@ step and the user services:
 curl -fsSL https://raw.githubusercontent.com/caelestia-kde/caelestia/main/install.sh | sh
 ```
 
-The script clones the checkout to `~/caelestia` and runs `scripts/setup.sh` from there. In the
-installer TUI choose the **Install** path (not Update) and accept the package step. When it asks
-about the KDE session, leave the defaults: it deploys the shell, applies the Darkly theme and writes
-the user units.
+The v3 installer/updater keeps its checkout under `~/.config/caelestia-update/repo` and runs
+`scripts/setup.sh` from there (older v2 installs used `~/caelestia`). In the installer TUI choose the
+**Install** path (not Update) and accept the package step. When it asks about the KDE session, leave
+the defaults: it deploys the shell, applies the Darkly theme and writes the user units.
 
 From an existing checkout the equivalent is:
 
 ```bash
-bash ~/caelestia/scripts/setup.sh
+bash ~/.config/caelestia-update/repo/scripts/setup.sh
 ```
 
 What the installer leaves behind:
 
 | Path | Purpose |
 |------|---------|
-| `~/caelestia` | Source checkout; `src/bin/caelestia-color` is the source copy of the CLI |
+| `~/.config/caelestia-update/repo` | v3 source checkout; `src/bin/caelestia-color` is the source copy of the CLI (legacy v2 checkouts lived at `~/caelestia`) |
 | `~/.config/quickshell/caelestia` | Deployed shell tree (QML, assets, services) |
 | `~/.local/lib/caelestia` | Runtime library: version file, Matugen templates, helper scripts |
-| `~/.local/bin/caelestia` | CLI (v2.7.6 in this setup) |
+| `~/.local/bin/caelestia` | CLI (v3.0.0 in this setup) |
 | `~/.local/bin/caelestia-color` | Palette/wallpaper helper (also contains the `caelestia wallpaper` command) |
 | `~/.config/caelestia/shell.json` | User settings; hot-reloads |
 | `~/.config/environment.d/caelestia.conf` | `QML2_IMPORT_PATH`, `CAELESTIA_LIB_DIR`, `CAELESTIA_BIN_DIR` |
@@ -377,9 +377,9 @@ The relevant keys are:
       { "enabled": true,  "id": "dock",            "zone": "middle" },
       { "enabled": true,  "id": "tray",            "zone": "right"  },
       { "enabled": true,  "id": "updateIndicator", "zone": "right"  },
-      { "enabled": true,  "id": "clock",           "zone": "right"  },
       { "enabled": true,  "id": "statusIcons",     "zone": "right"  },
-      { "enabled": false, "id": "power",           "zone": "right"  }
+      { "enabled": false, "id": "power",           "zone": "right"  },
+      { "enabled": true,  "id": "clock",           "zone": "right"  }
     ],
     "statusIcons": [
       { "enabled": true, "id": "lockStatus" },
@@ -405,6 +405,7 @@ The relevant keys are:
   "general": { "logo": "caelestia" },
   "launcher": {
     "favouriteApps": ["firefox"],
+    "openAtOsLogo": true,
     "showOnHover": false
   },
   "osd": { "showOnHover": false },
@@ -415,11 +416,14 @@ The relevant keys are:
 What each bit does:
 
 - **`bar.position: "bottom"`** — bar at the bottom; the dock is an entry in the middle zone.
-- **`bar.dock.iconSize: 40`** — dock icons are slightly larger than the stock size, so the bottom
-  row reads at a glance. Pinned apps are the entries in `pinnedApps`; pin more from the dock's
-  context menu.
-- **`bar.entries`** — order is left-to-right. `logo` is the bottom-left start button, `greeter` is
-  the greeting island, `workspaces` the workspace pills.
+- **`bar.dock.iconSize: 40`** — caps the dock slot at 40 px. v3.0.0 multiplies that slot by `0.85`
+  for the glyph (34 px); the `apply-dock-icon-size.py` patch restores v2's `0.7` ratio (28 px)
+  while keeping the same 40 px slot. Pinned apps are the entries in `pinnedApps`; pin more from the
+  dock's context menu.
+- **`bar.entries`** — order is left-to-right across the whole bar. `logo` is the bottom-left start
+  button, `greeter` is the greeting island, `workspaces` the workspace pills. In the `right` zone
+  the last enabled entry is the rightmost element; keep `clock` last so the calendar/time stays at
+  the far right (disabled entries in between do not render).
 - **`id: "power"`** — the entry stays in the list with `enabled: false`. Removing it from the list
   also removes it from the bar, but keeping the disabled entry is what leaves the widget available in
   the **Nexus → Panels** widget library, ready to re-enable without rebuilding the list.
@@ -442,7 +446,7 @@ What each bit does:
   exposes **Logo size (%)** (`customLogoSize`, 50–200). The size patch below applies to the
   Caelestia mark; distro/custom logos keep the font-sized box unless you change that percentage.
 - **`bar.islands: false`** — one continuous bar instead of separated islands. Set `true` for the
-  floating-island look; the launcher-left patch below uses the same 28 px spacing either way.
+  floating-island look; `launcher.openAtOsLogo` anchors the launcher to the start button either way.
 - **`bar.popouts.greeter: false`** — the greeting opens on hover, not as a stuck popout.
 - **`background.wallpaperEnabled: false`** — leave it false when `skwd-walld` owns the wallpaper.
   `true` adds the Quickshell wallpaper layer on top; that layer covers the skwd backdrop (including
@@ -450,6 +454,9 @@ What each bit does:
 - **`background.disableQuickshellDesktop: false`** — keep the Quickshell desktop/context menu.
 - **`border.rounding: 0`, `border.thickness: 0`** — no coloured outline around the screen edges.
 - **`sidebar.pinned: false`** — the notification sidebar opens on demand.
+- **`launcher.openAtOsLogo: true`** — built-in since v3.0.0: `Meta`/click opens the launcher anchored
+  to the OS logo/start button instead of the screen centre. This replaces the v2 `apply-launcher-left.py`
+  QML patch.
 - **`launcher.showOnHover: false`** — `Meta`/click opens the launcher; it does not pop out from the
   screen edge on hover.
 
@@ -607,6 +614,7 @@ if not any(icon.get("id") == "brightness" for icon in icons):
 cfg.setdefault("border", {})["rounding"] = 0
 cfg.setdefault("border", {})["thickness"] = 0
 cfg.setdefault("general", {})["logo"] = "caelestia"
+cfg.setdefault("launcher", {})["openAtOsLogo"] = True
 cfg.setdefault("osd", {})["showOnHover"] = False
 cfg.setdefault("sidebar", {})["pinned"] = False
 
@@ -625,72 +633,63 @@ systemctl --user restart caelestia-shell.service
 
 ---
 
-## 7. Patch: launcher on the left
+## 7. Launcher at the OS logo (built in)
 
-**Problem.** The launcher is a card anchored to the bottom centre. While it opens it morphs out of
-the bottom dock/bar, so it appears to fly in from the centre of the screen. Anchoring it to the left
-for the whole transition makes it fade and scale in place on the left edge.
-
-**File.** `~/.config/quickshell/caelestia/modules/launcher/Wrapper.qml`
-
-**Patch.** Add a `leftAlignMargin`/`restingCenterOffset` pair after the `lampScaleX` line and replace
-the animated `horizontalCenterOffset` binding with the resting offset. The full script is in
-[§15](#15-patch-scripts-full-source); the installed copy is
-`~/.local/share/caelestia-patches/apply-launcher-left.py`.
+Caelestia v3.0.0 has a built-in setting, `launcher.openAtOsLogo` (default `true`), that opens the
+launcher anchored to the OS logo/start button instead of centring it. The v2 QML patch
+(`apply-launcher-left.py`) is retired: v3 replaced `Wrapper.qml`'s `horizontalCenterOffset` animation
+with `lampScaleX` and the `openAtOsLogo` positioning in `Panels.qml`.
 
 ```bash
-python3 ~/.local/share/caelestia-patches/apply-launcher-left.py
-systemctl --user restart caelestia-shell.service
+# keep it explicitly on in ~/.config/caelestia/shell.json:
+#   "launcher": { "openAtOsLogo": true, "showOnHover": false }
+python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/caelestia/shell.json").read_text()); print(c["launcher"].get("openAtOsLogo"))'
 ```
 
-Verify the marker landed:
-
-```bash
-grep -n 'restingCenterOffset' \
-  ~/.config/quickshell/caelestia/modules/launcher/Wrapper.qml
-```
-
-The patch is idempotent: a second run prints `already patched`. Re-run it after `caelestia update`,
-which replaces the shell tree.
-
-The margin is `Tokens.spacing.extraLarge` (28 px), the same spacing the bar islands use on top of
-the panel margin. If you change the bar's panel margin, adjust `leftAlignMargin` to match.
+If it was turned off in Nexus → Launcher, turn **Open at OS logo** back on. No QML patch or restart
+is needed beyond saving `shell.json`.
 
 ---
 
-## 8. Patch: logo sized like the bar
+## 8. Patch: logo and dock glyph sizes
 
-**Problem.** `OsIcon.qml` sizes every logo from a font metric: `1.2` body-large points for a
-distro/custom icon and `1.6` for the Caelestia mark. The Caelestia mark is not square —
-`Logo.qml` draws it at `128 × 90.4` — so a 26 px box leaves the visible swoosh only about 18 px tall,
-next to ~24 px icon glyphs and a 32 px active workspace. It reads as a small sticker in the corner
-of the bar.
+**Files.** `~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml` and
+`~/.config/quickshell/caelestia/modules/bar/components/Dock.qml`.
 
-**File.** `~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml`
-
-**Patch.** Size the mark off the bar thickness (`bar.thickness × 0.9`, the same basis the greeter and
-workspaces use), give the layout the same box so spacing stays even, and keep the old font-sized
-behaviour for distro/custom logos.
+**Problem.** v3.0.0 sizes the Caelestia mark from the font box (`iconSize * 4 / 3`, where
+`iconSize = 1.2` body-large points) while the dock's glyph formula was raised from `0.7` to `0.85`
+("embiggify dock icons"). The start button looks smaller than the rest of the bar and the dock
+glyphs grow from 28 px to 34 px inside the same 40 px slot. The two scripts restore the previous
+proportions:
+- `apply-logo-size.py` — sizes the Caelestia mark off the bar thickness (`0.9×`, giving a 36 px box
+  on the default 40 px bar) and gives the layout the same box. Distro/custom logos keep the
+  font-sized box.
+- `apply-dock-icon-size.py` — restores Dock.qml's `0.7` glyph ratio (28 px on a 40 px slot).
 
 ```bash
 python3 ~/.local/share/caelestia-patches/apply-logo-size.py
-# or resize the already-patched mark, e.g. 0.8 or 1.0:
+python3 ~/.local/share/caelestia-patches/apply-dock-icon-size.py
+systemctl --user restart caelestia-shell.service
+```
+
+Resize the Caelestia mark later without re-patching:
+
+```bash
+# e.g. 0.8 or 1.0; default is 0.9
 python3 ~/.local/share/caelestia-patches/apply-logo-size.py 0.8
 systemctl --user restart caelestia-shell.service
 ```
 
-Verify:
+Verify the markers:
 
 ```bash
-grep -n 'Caelestia-mark size' \
-  ~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml
+grep -n 'Caelestia-mark size'   ~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml
+grep -n 'Dock glyph size restored'   ~/.config/quickshell/caelestia/modules/bar/components/Dock.qml
 ```
 
-On the default 40 px bar, `0.9` gives a 36 px box and a ~25 px mark — the same visual weight as the
-other glyphs. The patch only touches `SysInfo.isDefaultLogo` (the Caelestia mark); a distro or
-custom logo stays font-sized, and its size is the **Logo size (%)** control in Nexus.
-
-Idempotent; re-run after `caelestia update`.
+On the default 40 px bar, `0.9` gives a 36 px logo box (~25 px mark) and the dock keeps 28 px
+glyphs, matching v2.7.6. Both scripts are idempotent; re-run them after `caelestia update`. If you
+prefer upstream v3's larger 34 px dock glyphs, revert Dock.qml by reinstalling/updating the shell.
 
 ---
 
@@ -758,10 +757,11 @@ set `SKWD_WALLD=1` instead, which is why it worked.
 re-entrant call; `--apply-path` is only a hint about which file is the wallpaper and says nothing
 about who invoked the command.
 
-**Targets.** The script patches both copies:
+**Targets.** The script patches the deployed CLI and the v3 updater's source copy:
 
 - `~/.local/bin/caelestia-color` (deployed CLI)
-- `~/caelestia/src/bin/caelestia-color` (source checkout, so a later deploy keeps the fix)
+- `~/.config/caelestia-update/repo/src/bin/caelestia-color` (v3 source checkout, so a later deploy keeps the fix)
+- `~/caelestia/src/bin/caelestia-color` (legacy v2 checkout, if present)
 
 ```bash
 python3 ~/.local/share/caelestia-patches/apply-cli-apply-path.py
@@ -841,7 +841,7 @@ If the dock still shows the old icon, remove the pinned tile and pin it again fr
 ### After a QML/config change
 
 - `shell.json` **hot-reloads**. No restart is needed after editing it.
-- QML patches (launcher, logo, `OsIcon.qml`, `Wrapper.qml`, any file under
+- QML patches (logo, dock sizing, status icons, brightness popout, any file under
   `~/.config/quickshell/caelestia`) need the shell restarted:
 
   ```bash
@@ -860,14 +860,15 @@ If the dock still shows the old icon, remove the pinned tile and pin it again fr
 
 ### After `caelestia update`
 
-`caelestia update [REF]` (or `bash ~/caelestia/update.sh`) stashes uncommitted changes, updates the
-checkout, redeploys the shell tree and `src/bin`, and replaces the generated files. The user settings
-in `shell.json` survive; the local patches do **not**. After every update:
+`caelestia update [REF]` stashes uncommitted changes, updates the checkout
+(`~/.config/caelestia-update/repo` on v3), redeploys the shell tree and `src/bin`, and replaces the
+generated files. The user settings in `shell.json` survive; the local patches do **not**. After
+every update:
 
 ```bash
 # 1. Re-apply the five patches.
-python3 ~/.local/share/caelestia-patches/apply-launcher-left.py
 python3 ~/.local/share/caelestia-patches/apply-logo-size.py
+python3 ~/.local/share/caelestia-patches/apply-dock-icon-size.py
 python3 ~/.local/share/caelestia-patches/apply-cli-apply-path.py
 python3 ~/.local/share/caelestia-patches/apply-kb-layout-icon.py
 python3 ~/.local/share/caelestia-patches/apply-brightness-control.py
@@ -883,9 +884,11 @@ skwd-helm current
 caelestia scheme get | head -c 200; echo
 ```
 
-If update stashed something you meant to keep, recover it with `git -C ~/caelestia stash list` and
-`git -C ~/caelestia stash pop`. The patch scripts are deliberately separate from the checkout, so
-they are never stashed.
+If update stashed something you meant to keep, recover it with
+`git -C ~/.config/caelestia-update/repo stash list` and
+`git -C ~/.config/caelestia-update/repo stash pop`. The patch scripts are deliberately separate from
+the checkout, so they are never stashed. The launcher at the OS logo is built-in
+(`launcher.openAtOsLogo: true`), and `clock` last in `bar.entries` keeps the calendar/time rightmost.
 
 ---
 
@@ -893,16 +896,17 @@ they are never stashed.
 
 ```bash
 # Caelestia and its CLI
-caelestia --version                 # v2.7.6 (or newer)
+caelestia --version                 # v3.0.0 (or newer)
 caelestia shell -s                  # lists IPC commands
 
 # Matugen
 ~/.local/bin/matugen --version      # matugen 4.2.0
 command -v matugen                  # ~/.local/bin/matugen
 
-# Shell patches
-grep -n 'restingCenterOffset' ~/.config/quickshell/caelestia/modules/launcher/Wrapper.qml
+# Shell patches and layout order
+python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/caelestia/shell.json").read_text()); print(c["launcher"].get("openAtOsLogo")); print([e["id"] for e in c["bar"]["entries"] if e.get("enabled") and e.get("zone")=="right"])'  # True ... clock last
 grep -n 'Caelestia-mark size'  ~/.config/quickshell/caelestia/modules/bar/components/OsIcon.qml
+grep -n 'Dock glyph size restored' ~/.config/quickshell/caelestia/modules/bar/components/Dock.qml
 grep -n 'Keyboard-layout alignment' ~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml
 grep -n 'Brightness button' ~/.config/quickshell/caelestia/modules/bar/components/StatusIcon.qml
 grep -n 'Brightness button' ~/.config/quickshell/caelestia/modules/bar/popouts/Content.qml
@@ -938,8 +942,8 @@ kreadconfig6 --file darklyrc --group Windeco --key DrawBorderOnMaximizedWindows 
 
 Visual checks:
 
-- `Meta` opens the launcher on the **left** and it fades/scales in place.
-- The bar logo has the same visual weight as the workspace pills and dock glyphs.
+- `Meta` opens the launcher anchored to the **OS logo/start button** on the left.
+- The bar logo has the same visual weight as the workspace pills and dock glyphs; the dock keeps 28 px glyphs in its 40 px slots, and the calendar/time sits at the far right of the bar.
 - The power button is absent from the bar; it is still listed in Nexus → Panels.
 - The keyboard glyph sits level with the other bottom-right status icons; clicking opens the list with Spanish and English (US).
 - The sun icon sits next to the speaker; clicking it opens the brightness popout with the slider, and the popout fits its card without clipping.
@@ -958,7 +962,7 @@ Visual checks:
 
 ```bash
 # Settings -> About -> Uninstall Caelestia, or:
-bash ~/caelestia/uninstall.sh
+bash ~/.config/caelestia-update/repo/uninstall.sh   # or ~/caelestia/uninstall.sh on older v2 installs
 ```
 
 The uninstaller asks for confirmation and restores the theme backup the installer took. If you only
@@ -989,7 +993,7 @@ cleanest way to get back to stock QML. If you want to keep the update but drop o
 specific file from the checkout:
 
 ```bash
-cp ~/caelestia/src/quickshell/... ~/.config/quickshell/caelestia/...   # if you have the upstream copy
+cp ~/.config/caelestia-update/repo/shell/... ~/.config/quickshell/caelestia/...   # if you have the upstream copy
 # or simply reinstall the shell:
 caelestia update main
 ```
@@ -1000,73 +1004,8 @@ caelestia update main
 
 These are the files installed under `~/.local/share/caelestia-patches/`. Keep them outside the
 checkout: `caelestia update` stashes and redeploys the checkout, but never touches this directory.
-Re-run all five after every update.
-
-### `apply-launcher-left.py`
-
-```python
-#!/usr/bin/env python3
-"""Keep the Caelestia launcher on the left instead of centred.
-
-The launcher is a card anchored to the bottom centre and, while it opens, it
-morphs out of the bottom dock/bar. This patch pins its horizontal position to
-the left for the whole transition, so it fades/scales in place instead of
-sliding across from the centre.
-
-Idempotent: re-run after `caelestia update`, which replaces the shell tree.
-"""
-from pathlib import Path
-import sys
-
-path = Path.home() / ".config/quickshell/caelestia/modules/launcher/Wrapper.qml"
-
-lamp_line = (
-    "    readonly property real lampScaleX: "
-    "(isLampActive && implicitWidth > 0) ? (width / implicitWidth) : 1\n"
-)
-
-block = (
-    "    // Open, the card settles against the left edge instead of the centre.\n"
-    "    // Anchoring it there for the whole transition keeps it in place while it\n"
-    "    // fades and grows, instead of sliding across from the centred dock.\n"
-    "    // 28px matches the spacing the bar islands use, on top of the panel margin.\n"
-    "    readonly property real leftAlignMargin: Tokens.spacing.extraLarge\n"
-    "    readonly property real restingCenterOffset: {\n"
-    "        const parentWidth = root.parent ? root.parent.width : screen.width;\n"
-    "        return root.leftAlignMargin + root.width / 2 - parentWidth / 2;\n"
-    "    }\n"
-)
-
-old_bindings = (
-    "    anchors.horizontalCenterOffset: isLampActive ? ((edgePanelCenterX - screenCenterX) * offsetScale) : 0\n",
-    "    anchors.horizontalCenterOffset: (isLampActive ? ((edgePanelCenterX - screenCenterX) * offsetScale) : 0) + root.restingCenterOffset * (1 - offsetScale)\n",
-)
-
-new_binding = "    anchors.horizontalCenterOffset: root.restingCenterOffset\n"
-
-if not path.exists():
-    sys.exit(f"not found: {path}")
-
-text = path.read_text()
-if new_binding in text and "restingCenterOffset: {" in text:
-    print("already patched")
-    sys.exit(0)
-
-if lamp_line not in text:
-    sys.exit("could not find the lampScaleX anchor")
-
-text = text.replace(lamp_line, lamp_line + block)
-
-for old in old_bindings:
-    if old in text:
-        text = text.replace(old, new_binding)
-        break
-else:
-    sys.exit("could not find the horizontalCenterOffset binding")
-
-path.write_text(text)
-print("patched", path)
-```
+Re-run all five after every update. (Caelestia v3.0.0 made the launcher-at-OS-logo behaviour built
+in, so the old `apply-launcher-left.py` script is no longer used.)
 
 ### `apply-logo-size.py`
 
@@ -1074,15 +1013,14 @@ print("patched", path)
 #!/usr/bin/env python3
 """Size the bar's Caelestia logo like the rest of the bar glyphs.
 
-OsIcon.qml sizes every logo from a font metric: 1.2 body-large points for the
-distro/custom icon and 1.6 for the Caelestia mark. The Caelestia mark is not a
-square icon, though: Logo.qml draws it at 128 x 90.4, so a 26 px box leaves the
-visible swoosh only ~18 px tall, next to ~24 px icon glyphs and a 32 px active
-workspace. It reads as a small sticker in the corner of the bar.
+OsIcon.qml sizes the Caelestia mark from the font-size box (1.6 body-large
+points), which is not square: Logo.qml draws it at 128 x 90.4, so the box
+leaves the visible swoosh smaller than the dock glyphs and the workspace
+pills next to it.
 
-This patch sizes the mark off the bar thickness (the same basis the greeter and
-workspaces use), gives the layout the same box so spacing stays even, and keeps
-the old font-sized behaviour for distro and custom logos.
+This patch sizes the mark off the bar thickness (the same basis the greeter
+and workspaces use), gives the layout the same box so spacing stays even, and
+keeps the old font-sized behaviour for distro and custom logos.
 
 Idempotent: re-run after `caelestia update`, which replaces the shell tree.
 """
@@ -1098,23 +1036,28 @@ factor = float(sys.argv[1]) if len(sys.argv) > 1 else None
 path = Path.home() / ".config/quickshell/caelestia/modules/bar/components/OsIcon.qml"
 marker = "// Caelestia-mark size:"
 
-old_root = (
-    "    implicitWidth: Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
-    "    implicitHeight: Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
-)
-new_root = (
-    "    // Caelestia-mark size: the bar's own thickness, scaled a little down so\n"
+old_icon = "    property real iconSize: Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
+new_icon = (
+    old_icon
+    + "    // Caelestia-mark size: the bar's own thickness, scaled a little down so\n"
     "    // the mark's stroke weight sits with the workspace and dock glyphs. A\n"
     "    // distro/custom icon stays font-sized, as before.\n"
     f"    readonly property real logoBox: Math.round((root.bar?.thickness ?? Tokens.sizes.bar.innerWidth) * {DEFAULT_FACTOR if factor is None else factor:g})\n"
-    "    implicitWidth: SysInfo.isDefaultLogo ? root.logoBox : Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
-    "    implicitHeight: SysInfo.isDefaultLogo ? root.logoBox : Math.round(Tokens.font.body.large.pointSize * 1.2)\n"
+)
+
+old_root = (
+    "    implicitWidth: Math.round(root.iconSize)\n"
+    "    implicitHeight: Math.round(root.iconSize)\n"
+)
+new_root = (
+    "    implicitWidth: SysInfo.isDefaultLogo ? root.logoBox : Math.round(root.iconSize)\n"
+    "    implicitHeight: SysInfo.isDefaultLogo ? root.logoBox : Math.round(root.iconSize)\n"
 )
 
 old_logo = (
     "        Logo {\n"
-    "            implicitWidth: Math.round(Tokens.font.body.large.pointSize * 1.6)\n"
-    "            implicitHeight: Math.round(Tokens.font.body.large.pointSize * 1.6)\n"
+    "            implicitWidth: Math.round(root.iconSize * 4 / 3)\n"
+    "            implicitHeight: Math.round(root.iconSize * 4 / 3)\n"
     "        }\n"
 )
 new_logo = (
@@ -1147,14 +1090,57 @@ if marker in text:
     print(f"logo factor set to {factor:g}")
     sys.exit(0)
 
+if old_icon not in text:
+    sys.exit("could not find the iconSize property in OsIcon.qml")
 if old_root not in text:
-    sys.exit("could not find the root implicitWidth/implicitHeight block")
+    sys.exit("could not find the root implicit size block in OsIcon.qml")
 if old_logo not in text:
-    sys.exit("could not find the caelestiaLogo implicit size block")
+    sys.exit("could not find the caelestiaLogo implicit size block in OsIcon.qml")
 
+text = text.replace(old_icon, new_icon, 1)
 text = text.replace(old_root, new_root, 1)
 text = text.replace(old_logo, new_logo, 1)
 path.write_text(text)
+print("patched", path)
+```
+
+### `apply-dock-icon-size.py`
+
+```python
+#!/usr/bin/env python3
+"""Restore the v2 dock glyph size on Caelestia v3.
+
+v2.7.6 sized dock glyphs as 0.7 of the configured cell. v3.0.0 raised that to
+0.85 ("embiggify dock icons"), so with bar.dock.iconSize=40 the glyphs jump
+from 28 px to 34 px while the 40 px slot stays the same. This patch puts the
+ratio back to 0.7 so the bottom bar keeps its previous proportions.
+
+Idempotent: re-run after `caelestia update`, which replaces the shell tree.
+"""
+from pathlib import Path
+import sys
+
+path = Path.home() / ".config/quickshell/caelestia/modules/bar/components/Dock.qml"
+marker = "// Dock glyph size restored:"
+
+old = "    readonly property real iconSize: Math.floor(configuredItemSize * 0.85 / 2) * 2\n"
+new = (
+    "    // Dock glyph size restored: v3 raised the ratio from 0.7 to 0.85; keep\n"
+    "    // the v2 proportion so the 40 px cell still draws a 28 px glyph.\n"
+    "    readonly property real iconSize: Math.floor(configuredItemSize * 0.7 / 2) * 2\n"
+)
+
+if not path.exists():
+    sys.exit(f"not found: {path}")
+
+text = path.read_text()
+if marker in text:
+    print("already patched")
+    sys.exit(0)
+if old not in text:
+    sys.exit("could not find the dock iconSize formula in Dock.qml")
+
+path.write_text(text.replace(old, new, 1))
 print("patched", path)
 ```
 
@@ -1207,6 +1193,7 @@ NEW = (
 
 TARGETS = [
     Path.home() / ".local/bin/caelestia-color",
+    Path.home() / ".config/caelestia-update/repo/src/bin/caelestia-color",
     Path.home() / "caelestia/src/bin/caelestia-color",
 ]
 
@@ -1411,25 +1398,11 @@ status_comp_new = (
 
 # 4. Register the new brightness popout next to the audio popout.
 popouts_content = root / "modules/bar/popouts/Content.qml"
-content_old = (
-    "        Popout {\n"
-    '            name: "audio"\n'
-    "            minScale: 0.9\n"
-    "            sourceComponent: Audio {\n"
-    "                popouts: root.popouts\n"
-    "            }\n"
-    "        }\n"
-)
+content_old = '        { name: "audio", source: "Audio.qml", minScale: 0.9 },\n'
 content_new = (
     content_old
-    + "\n"
-    + "        Popout {\n"
-    + "            // Brightness button: the dedicated brightness popout.\n"
-    + '            name: "brightness"\n'
-    + "            sourceComponent: Brightness {\n"
-    + "                popouts: root.popouts\n"
-    + "            }\n"
-    + "        }\n"
+    + "        // Brightness button: the dedicated brightness popout.\n"
+    + '        { name: "brightness", source: "Brightness.qml" },\n'
 )
 
 # 5. The popout itself: one card per brightness-capable monitor with a slider

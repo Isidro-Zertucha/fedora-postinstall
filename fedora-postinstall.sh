@@ -3936,6 +3936,7 @@ write_darkly_decoration() {
     kde_write darklyrc Windeco DrawBorderOnMaximizedWindows false
     kde_write darklyrc Windeco DrawHighlight true
     kde_write darklyrc Windeco MatchInactiveTitleBar true
+    kde_write darklyrc Windeco OutlineEnabled true
     kde_write darklyrc Windeco RoundedCorners true
     kde_write darklyrc Windeco TitleAlignment AlignCenter
 }

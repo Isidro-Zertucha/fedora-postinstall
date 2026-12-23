@@ -46,6 +46,9 @@ assert_contains "$GUIDE" 'showOnHover'
 assert_contains "$GUIDE" 'Meta+Space'
 assert_contains "$GUIDE" 'setForeignShortcut'
 assert_contains "$GUIDE" 'shell.json'
+assert_contains "$GUIDE" 'windowRounding'
+assert_contains "$GUIDE" 'OutlineEnabled'
+assert_contains "$GUIDE" 'kwin4_effect_shapecornersEnabled'
 assert_contains "$GUIDE" 'skwd-helm current'
 
 # The section must not use kreadconfig/kwriteconfig against shell.json: it is
@@ -139,6 +142,7 @@ for line in \
     'WRITE darklyrc Windeco ButtonSize ButtonLarge' \
     'WRITE darklyrc Windeco TitleAlignment AlignCenter' \
     'WRITE darklyrc Windeco DrawBorderOnMaximizedWindows false' \
+    'WRITE darklyrc Windeco OutlineEnabled true' \
     'WRITE darklyrc Style DolphinSidebarOpacity 78' \
     'WRITE darklyrc Style DolphinViewOpacity 92' \
     'WRITE dolphinrc PlacesPanel IconSize 26' \

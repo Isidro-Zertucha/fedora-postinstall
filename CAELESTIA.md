@@ -40,9 +40,9 @@ drop-in) says so explicitly.
 |-------|--------|
 | **Caelestia shell** | Quickshell bar, dock, launcher, dashboard, sidebar, overview and wallpaper picker, replacing the stock Plasma panels |
 | **Matugen 4.2.0** | Dynamic Material You palette from the wallpaper, written to KDE/Qt/GTK/Kvantum/Konsole and the shell |
-| **Darkly** | Qt application style and KWin decoration used by the shell, with Material-minimal window buttons |
+| **Darkly** | Qt application style and KWin decoration used by the shell, with Material-minimal window buttons and a subtle low-contrast outline |
 | **Icon theme** | Willow Light for KDE/Plasma/system icons; original vendor marks for third-party apps (Orca, Firefox, Steam, …), on the desktop and the login screen |
-| **Square maximised/full-screen corners** | Floating windows keep the 8 px radius; a maximised or full-screen window loses the rounded corners on the edges it touches (a maximised window keeps the title bar) |
+| **Square maximised/full-screen corners** | Darkly keeps the 8 px radius on floating windows and drops it on maximised or full-screen windows; Caelestia v3's own rounded-corners effect is left off because it draws 20 px corners with a bright primary-colour outline and rounds maximised windows too |
 | **Launcher at the OS logo** | `launcher.openAtOsLogo` (built in since v3.0.0) opens `Meta` anchored to the bottom-left start button instead of the screen centre |
 | **Bar-sized logo and dock glyphs** | The Caelestia mark is sized off the bar thickness (`0.9×`) and the dock glyph ratio is restored to v2's `0.7×`, keeping the bottom row at its previous proportions |
 | **Power entry off** | The power button is disabled in the bar but remains available in the Nexus widget library |
@@ -181,7 +181,7 @@ Caelestia's deploy step (`scripts/04-deploy-kde.sh`) selects Darkly, then the `a
 | `~/.config/kdeglobals` | `[KDE] widgetStyle=darkly`, `[Icons] Theme=willow-brand` (derived from Willow Light) |
 | `~/.config/plasmarc` | `[Theme] name=darkly` |
 | `~/.config/kwinrc` | `[org.kde.kdecoration2] library=org.kde.darkly`, `theme=@darkly`, `ButtonsOnRight=IAX`, `ButtonsOnLeft=` |
-| `~/.config/darklyrc` | `[Common]`, `[Windeco]`, `[Style]` values below |
+| `~/.config/darklyrc` | `[Common]`, `[Windeco]`, `[Style]` values below (including `OutlineEnabled=true` and `DrawBorderOnMaximizedWindows=false`) |
 | `~/.config/dolphinrc` | `[PlacesPanel] IconSize=26`, `[DetailsMode] IconSize=22`, `PreviewSize=48`, `[MainWindow] MenuBar=Disabled` |
 
 The complete Darkly block used here:
@@ -207,9 +207,15 @@ ButtonSize=ButtonLarge
 DrawBorderOnMaximizedWindows=false
 DrawHighlight=true
 MatchInactiveTitleBar=true
+OutlineEnabled=true
 RoundedCorners=true
 TitleAlignment=AlignCenter
 ```
+
+`OutlineEnabled=true` draws Darkly's own 1 px frame outline on floating windows; its colour is the
+subtle `KColorScheme::frameContrast()` mix of the frame and text colours, not the bright primary
+accent. It is skipped on maximised windows along with the radius, so the low-contrast border is
+only around floating windows.
 
 ### Icon theme: pack artwork for KDE, original marks for apps
 
@@ -267,6 +273,19 @@ The section is idempotent: it refreshes the system copy when the user's pack is 
 (KDecoration 6.6 border-radius API) it then reports a zero radius for the edges a maximised window
 touches. A fully maximised window is square, and the title bar is still drawn. A full-screen window
 has no decoration, so it is square as well. No separate "maximized corner" switch is involved.
+
+Caelestia v3.0.0 added a separate KWin effect (`KDE-Rounded-Corners` /
+`kwin4_effect_shapecorners`) controlled by `appearance.windowRounding`. Its shell-side bridge
+overrides `kwinrc [Round-Corners]` on every scheme change: 20 px radius, `DisableRoundMaximize=false`,
+and a 1 px outline in the bright `m3primary` accent at full alpha. That is the neon-looking border
+and the rounded corners on maximised windows. Keep `appearance.windowRounding: false` in
+`shell.json` (below) so the shell disables that effect and restores Darkly's `RoundedCorners`;
+editing `kwinrc` directly does not stick while the effect is enabled, because the shell rewrites it.
+
+> **After `caelestia update`:** `scripts/04-deploy-kde.sh` writes
+> `DrawBorderOnMaximizedWindows=true` into `darklyrc`, which brings the border back on maximised
+> windows. Re-apply the Darkly keys (or re-run the `appearance` section) after each update; the
+> update workflow in [§12](#12-restart-and-update-workflow) has the exact commands.
 
 Verify with a maximised Dolphin: the four screen corners should be square and the title bar text
 should still be there. If the corners stay rounded, the packaged Darkly is older than the KWin
@@ -353,6 +372,9 @@ The relevant keys are:
 
 ```json
 {
+  "appearance": {
+    "windowRounding": false
+  },
   "background": {
     "disableQuickshellDesktop": false,
     "videoWallpaperPaused": false,
@@ -415,6 +437,12 @@ The relevant keys are:
 
 What each bit does:
 
+- **`appearance.windowRounding: false`** — disables Caelestia v3's `KDE-Rounded-Corners` KWin
+  effect. The effect paints 20 px corners with a bright primary-colour outline and rounds maximised
+  windows; leaving it off lets Darkly handle the 8 px floating radius, the subtle low-contrast
+  `OutlineEnabled` border and the square maximised/full-screen corners. The shell restores Darkly's
+  `RoundedCorners` as soon as this key is false. In Nexus this is **Theme & Effects → Rounded window
+  corners** off.
 - **`bar.position: "bottom"`** — bar at the bottom; the dock is an entry in the middle zone.
 - **`bar.dock.iconSize: 40`** — caps the dock slot at 40 px. v3.0.0 multiplies that slot by `0.85`
   for the glyph (34 px); the `apply-dock-icon-size.py` patch restores v2's `0.7` ratio (28 px)
@@ -583,6 +611,7 @@ from pathlib import Path
 path = Path.home() / ".config/caelestia/shell.json"
 cfg = json.loads(path.read_text())
 
+cfg.setdefault("appearance", {})["windowRounding"] = False
 bg = cfg.setdefault("background", {})
 bg["disableQuickshellDesktop"] = False
 bg["videoWallpaperPaused"] = False
@@ -876,10 +905,18 @@ python3 ~/.local/share/caelestia-patches/apply-brightness-control.py
 # 2. Re-check shell.json (a migration may have added keys).
 python3 -m json.tool ~/.config/caelestia/shell.json >/dev/null && echo 'shell.json is valid'
 
-# 3. Restart the shell.
+# 3. Restore the Darkly window look (the deploy script writes
+#    DrawBorderOnMaximizedWindows=true, which puts the border back on
+#    maximised windows). shell.json already keeps windowRounding=false.
+kwriteconfig6 --file darklyrc --group Windeco --key DrawBorderOnMaximizedWindows false
+kwriteconfig6 --file darklyrc --group Windeco --key OutlineEnabled true
+kwriteconfig6 --file darklyrc --group Windeco --key RoundedCorners true
+
+# 4. Restart the shell (also disables/restores the rounded-corners effect
+#    according to appearance.windowRounding).
 systemctl --user restart caelestia-shell.service
 
-# 4. Verify the wallpapers and colours still work.
+# 5. Verify the wallpapers and colours still work.
 skwd-helm current
 caelestia scheme get | head -c 200; echo
 ```
@@ -938,6 +975,10 @@ kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight # I
 kreadconfig6 --file darklyrc --group Windeco --key ButtonSize         # ButtonLarge
 kreadconfig6 --file darklyrc --group Windeco --key TitleAlignment     # AlignCenter
 kreadconfig6 --file darklyrc --group Windeco --key DrawBorderOnMaximizedWindows # false
+kreadconfig6 --file darklyrc --group Windeco --key OutlineEnabled     # true (subtle floating border)
+kreadconfig6 --file darklyrc --group Windeco --key RoundedCorners     # true (8 px floating radius)
+kreadconfig6 --file kwinrc --group Plugins --key kwin4_effect_shapecornersEnabled # false
+python3 -c 'import json,pathlib; c=json.loads((pathlib.Path.home()/".config/caelestia/shell.json").read_text()); print(c.get("appearance", {}).get("windowRounding"))'  # False
 ```
 
 Visual checks:
@@ -950,7 +991,7 @@ Visual checks:
 - `Fn+Up`/`Fn+Down` change screen brightness; hovering the right screen edge no longer opens the OSD drawer, so right-edge scrollbars work.
 - `Win+Space` cycles ES/EN, `Meta` still opens the launcher on the left, and `Meta+0` still goes to workspace 10.
 - A video picked from Nexus changes both the backdrop and the palette.
-- A maximised Dolphin is square at the screen corners and keeps its title bar; a full-screen window is square too.
+- A maximised Dolphin is square at the screen corners and keeps its title bar; a full-screen window is square too. Floating windows keep the 8 px radius and a subtle 1 px outline (no bright primary-colour neon border).
 - `Print Screen` opens the Caelestia screenshot overlay (per `~/.config/caelestia/keybinds.json`).
 - The Orca tile in the dock shows the Orca mark.
 

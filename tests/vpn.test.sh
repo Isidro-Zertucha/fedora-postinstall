@@ -53,6 +53,11 @@ assert_in "$ts_section" 'tailscale set --operator='
 assert_in "$ts_section" 'tailscale configure systray --enable-startup=systemd'
 assert_in "$ts_section" 'systemctl --user daemon-reload'
 assert_in "$ts_section" 'systemctl --user enable --now tailscale-systray.service'
+assert_in "$ts_section" 'write_tailscale_systray_launcher'
+assert_contains "$SCRIPT" 'write_tailscale_systray_launcher() {'
+assert_contains "$SCRIPT" 'tailscale-systray.desktop'
+assert_contains "$SCRIPT" 'Exec=systemctl --user start tailscale-systray.service'
+assert_contains "$README" 'Tailscale Tray'
 assert_in "$ts_section" 'KDE Plasma'
 assert_in "$ts_section" 'dev.deedles.Trayscale.desktop'
 # The old Trayscale autostart is only mentioned in a warning, never removed here.
@@ -87,9 +92,11 @@ assert_contains "$SCRIPT" 'protonvpn-fedora-stable) label="Proton VPN (per-relea
 # Functional checks with stubbed commands.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+awk '/^write_tailscale_systray_launcher\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/tailscale-launcher.sh"
 awk '/^section_tailscale\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/tailscale.sh"
 awk '/^section_protonvpn\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT" > "$tmp/protonvpn.sh"
-[[ -s "$tmp/tailscale.sh" && -s "$tmp/protonvpn.sh" ]] || fail 'could not extract VPN sections'
+[[ -s "$tmp/tailscale-launcher.sh" && -s "$tmp/tailscale.sh" && -s "$tmp/protonvpn.sh" ]] ||
+    fail 'could not extract VPN sections'
 
 mkdir -p "$tmp/home"
 OUT_LOG="$tmp/out.log"
@@ -123,6 +130,7 @@ assert_contains "$ACTION_LOG" 'STEP Reload user units for tester'
 assert_contains "$ACTION_LOG" 'systemctl --user daemon-reload'
 assert_contains "$ACTION_LOG" 'STEP Start Tailscale systray for tester'
 assert_contains "$ACTION_LOG" 'systemctl --user enable --now tailscale-systray.service'
+assert_contains "$ACTION_LOG" 'STEP Tailscale tray app-menu launcher for tester write_tailscale_systray_launcher'
 assert_not_contains "$ACTION_LOG" 'tailscale up'
 assert_not_contains "$ACTION_LOG" 'dnf -y install trayscale'
 assert_not_contains "$OUT_LOG" 'ERR'
@@ -142,6 +150,17 @@ assert_contains "$OUT_LOG" 'sudo dnf remove trayscale'
 [[ -e "$tmp/home/.config/autostart/dev.deedles.Trayscale.desktop" ]] ||
     fail 'old Trayscale autostart must not be removed automatically'
 rm -f "$tmp/home/.config/autostart/dev.deedles.Trayscale.desktop"
+
+# Real launcher helper: app-menu entry restarts the official systray service.
+REAL_USER="$(id -un)" REAL_HOME="$tmp/home" bash -c '
+    source "$1"
+    write_tailscale_systray_launcher
+' _ "$tmp/tailscale-launcher.sh"
+launcher="$tmp/home/.local/share/applications/tailscale-systray.desktop"
+[[ -f "$launcher" ]] || fail 'Tailscale tray launcher was not written'
+assert_contains "$launcher" 'Name=Tailscale Tray'
+assert_contains "$launcher" 'Exec=systemctl --user start tailscale-systray.service'
+assert_contains "$launcher" 'Icon=network-vpn'
 
 curl() {
     printf '%s\n' "$FAKE_KEY" > "${@: -1}"

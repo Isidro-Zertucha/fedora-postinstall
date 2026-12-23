@@ -6071,6 +6071,31 @@ section_anvildroid() {
     ok "$UPDATE_NOTICE"
 }
 
+# Write the app-menu entry so the systray can be reopened after its Quit item
+# exits the systemd user service. Running the service again is idempotent and
+# leaves an already active tray untouched.
+write_tailscale_systray_launcher() {
+    local dir="$REAL_HOME/.local/share/applications"
+    local group
+    group=$(id -gn "$REAL_USER") || return 1
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir" || return 1
+    cat > "$dir/tailscale-systray.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Tailscale Tray
+Comment=Start the Tailscale system tray
+Exec=systemctl --user start tailscale-systray.service
+TryExec=systemctl
+Icon=network-vpn
+Terminal=false
+StartupNotify=false
+Categories=Network;
+DESKTOP
+    chown "$REAL_USER:$group" "$dir/tailscale-systray.desktop" || return 1
+    chmod 0644 "$dir/tailscale-systray.desktop"
+}
+
 # Tailscale is packaged by Fedora itself, so this section adds no vendor repo.
 # Fedora's Trayscale package (0.18.9) ships an older Tailscale client library
 # and crashes on startup against current tailscaled, so the tray is Tailscale's
@@ -6111,6 +6136,9 @@ section_tailscale() {
     step "Start Tailscale systray for $REAL_USER" \
         runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" XDG_RUNTIME_DIR="/run/user/$uid" \
         systemctl --user enable --now tailscale-systray.service
+
+    step "Tailscale tray app-menu launcher for $REAL_USER" \
+        write_tailscale_systray_launcher
 
     # Previous versions of this script installed Trayscale. Its autostart will
     # crash alongside or instead of the official systray; warn with the manual

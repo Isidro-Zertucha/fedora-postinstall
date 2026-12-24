@@ -40,7 +40,7 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*android-sdk' "$SCRIPT"; then
     fail 'android-sdk must not be a default section'
 fi
-if ! grep -Fq 'context7 android-sdk"' "$SCRIPT"; then
+if ! grep -Fq 'context7 android-sdk kotlin"' "$SCRIPT"; then
     fail 'android-sdk must be in the Development category'
 fi
 
@@ -73,11 +73,12 @@ extract_fn() {
 
 extract_fn append_shell_block > "$tmp/shell-block.sh"
 extract_fn configure_android_shell > "$tmp/android-shell.sh"
+extract_fn ensure_javm_lts_jdk > "$tmp/ensure-javm.sh"
 extract_fn install_android_cmdline_tools > "$tmp/cmdline.sh"
 extract_fn android_sdkmanager_accept > "$tmp/accept.sh"
 extract_fn android_sdkmanager_install > "$tmp/install-pkgs.sh"
 extract_fn install_android_sdk_user > "$tmp/sdk-user.sh"
-for f in shell-block android-shell cmdline accept install-pkgs sdk-user; do
+for f in shell-block android-shell ensure-javm cmdline accept install-pkgs sdk-user; do
     [[ -s "$tmp/$f.sh" ]] || fail "could not extract $f helper"
 done
 
@@ -179,6 +180,7 @@ curl() {
     cp "$FIXTURE_ZIP" "$out"
 }
 
+source "$tmp/ensure-javm.sh"
 source "$tmp/cmdline.sh"
 source "$tmp/accept.sh"
 source "$tmp/install-pkgs.sh"

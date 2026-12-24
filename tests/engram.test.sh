@@ -24,7 +24,7 @@ assert_not_contains "$SCRIPT" "'\$bin' setup claude-code"
 assert_not_contains "$SCRIPT" 'engram_configure_codex'
 assert_not_contains "$SCRIPT" 'engram_configure_claude'
 assert_contains "$SCRIPT" '[engram]="persistent memory for OpenCode (SQLite + MCP)"'
-assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk"'
+assert_contains "$SCRIPT" '"cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]engram([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'engram must be an optional section'
 fi

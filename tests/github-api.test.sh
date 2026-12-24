@@ -56,6 +56,7 @@ EXPECTED=$'https://assets.invalid/app-1.x86_64.rpm\taaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 run_resolver() {
     local n=$1 log="$TMP/curl-$1.log"
+    local suffix="${RESOLVER_SUFFIX:--1.x86_64.rpm}"
     shift
     local -a token_env=()
     [[ -n "${GITHUB_TOKEN:-}" ]] && token_env=("GITHUB_TOKEN=$GITHUB_TOKEN")
@@ -65,7 +66,7 @@ run_resolver() {
         HTTP_CODE="${HTTP_CODE:-200}" \
         CURL_FAIL="${CURL_FAIL:-0}" \
         "${token_env[@]}" \
-        bash "$TMP/harness-$n.sh" "acme/app" "-1.x86_64.rpm"
+        bash "$TMP/harness-$n.sh" "acme/app" "$suffix"
 }
 
 for n in 1 2; do
@@ -112,6 +113,18 @@ for n in 1 2; do
     if out=$(run_resolver "$n" 2>"$TMP/err-$n-network"); then
         fail "resolver $n must fail on curl error"
     fi
+done
+
+# A glob suffix matches the whole asset basename, so Kotlin can pick only the
+# numerical kotlin-compiler-<version>.zip and skip the SPDX/sha256/GraalVM assets.
+GLOB_JSON='{"assets":[{"digest":"sha256:1111111111111111111111111111111111111111111111111111111111111111","browser_download_url":"https://assets.invalid/kotlin-compiler-2.5.0.spdx.json"},{"digest":"sha256:2222222222222222222222222222222222222222222222222222222222222222","browser_download_url":"https://assets.invalid/kotlin-compiler-2.5.0.zip.sha256"},{"digest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","browser_download_url":"https://assets.invalid/kotlin-compiler-2.5.0.zip"},{"digest":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","browser_download_url":"https://assets.invalid/kotlin-compiler-graalvm-native-image-linux-x86_64-2.5.0.zip"}]}'
+GLOB_EXPECTED=$'https://assets.invalid/kotlin-compiler-2.5.0.zip\tcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'
+for n in 1 2; do
+    out=$(HTTP_CODE=200 CURL_FAIL=0 RESOLVER_SUFFIX='kotlin-compiler-[0-9]*.zip' \
+        FAKE_RELEASE_JSON="$GLOB_JSON" run_resolver "$n") ||
+        fail "glob resolver $n failed"
+    [[ "$out" == "$GLOB_EXPECTED" ]] ||
+        fail "glob resolver $n unexpected output: $out"
 done
 
 echo 'PASS: both GitHub resolvers support GITHUB_TOKEN and explain 403/429'

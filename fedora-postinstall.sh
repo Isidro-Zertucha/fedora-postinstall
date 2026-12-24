@@ -23,7 +23,7 @@
 #   Development: cli-tools, podman, distrobox, nvm, uv, go, rust, fvm, javm,
 #           vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
 #           agent-skills, agent-pipeline, agent-guardrails, engram, context7,
-#           android-sdk
+#           android-sdk, kotlin
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid
@@ -88,7 +88,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -106,6 +106,7 @@ FAILED_STEPS=()
 REBOOT_BLOCKED=""        # set ONLY by failures that make rebooting unsafe (NVIDIA module/signing)
 NVM_VERSION="v0.40.3"    # bump when nvm releases; check github.com/nvm-sh/nvm
 JAVA_LTS_VERSION="25"    # current OpenJDK LTS; bump when the next LTS ships
+JAVM_LTS_HOME=""         # set by ensure_javm_lts_jdk for JVM tool sections
 # Android SDK command-line tools (no Android Studio). Pinned release + digest
 # are deliberate: bump both when Google publishes a new cmdline-tools build.
 # The platform/build-tools match what Flutter's current Android template uses.
@@ -190,7 +191,11 @@ latest_github_asset() {
         return 1
     fi
     while IFS=$'\t' read -r url sha; do
-        [[ "$url" == *"$suffix" ]] || continue
+        if [[ "$suffix" == *'*'* || "$suffix" == *'['* ]]; then
+            [[ "${url##*/}" == $suffix ]] || continue
+        else
+            [[ "$url" == *"$suffix" ]] || continue
+        fi
         printf '%s\t%s\n' "$url" "$sha"
         return 0
     done < <(
@@ -698,6 +703,7 @@ declare -A SECTION_DESC=(
     [fvm]="FVM — Flutter Version Management (SDKs downloaded on demand)"
     [javm]="javm — Java/JDK version manager (installs current LTS)"
     [android-sdk]="Android SDK command-line tools + platform/build-tools (no Android Studio)"
+    [kotlin]="Kotlin compiler + JDK via javm (kotlinc/kotlin, Gradle wrapper per project)"
     [vscode]="VS Code from Microsoft repo"
     [dbeaver]="DBeaver Community — database IDE (Flathub)"
     [orca]="Orca — Stably's Agent Development Environment + orca-ide CLI (latest RPM)"
@@ -773,7 +779,7 @@ MENU_CATEGORY_MEMBERS=(
     "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
-    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk"
+    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
@@ -1292,7 +1298,11 @@ latest_github_asset() {
         return 1
     fi
     while IFS=$'\t' read -r url sha; do
-        [[ "$url" == *"$suffix" ]] || continue
+        if [[ "$suffix" == *'*'* || "$suffix" == *'['* ]]; then
+            [[ "${url##*/}" == $suffix ]] || continue
+        else
+            [[ "$url" == *"$suffix" ]] || continue
+        fi
         printf '%s\t%s\n' "$url" "$sha"
         return 0
     done < <(
@@ -2399,6 +2409,29 @@ section_javm() {
     fi
 }
 
+# Resolve a JDK for JVM tool sections (Android SDK, Kotlin): reuse javm's
+# current LTS and install javm/JDK when the selected section runs on its own.
+# Result is left in JAVM_LTS_HOME so log lines on stdout cannot contaminate it.
+ensure_javm_lts_jdk() {
+    local javm="$REAL_HOME/.local/bin/javm" jdk_home
+
+    JAVM_LTS_HOME=""
+    if [[ ! -x "$javm" ]]; then
+        install_javm_user || return 1
+    fi
+    configure_javm_shell
+    if ! as_user "'$javm' which 'temurin@${JAVA_LTS_VERSION}'" >/dev/null 2>&1; then
+        install_javm_lts || return 1
+    fi
+    jdk_home=$(as_user "'$javm' which --home 'temurin@${JAVA_LTS_VERSION}'" 2>/dev/null | head -n1 || true)
+    if [[ -z "$jdk_home" || ! -d "$jdk_home" ]]; then
+        err "Could not resolve the javm LTS JDK (temurin@${JAVA_LTS_VERSION})"
+        FAILED_STEPS+=("javm (JDK not found)")
+        return 1
+    fi
+    JAVM_LTS_HOME="$jdk_home"
+}
+
 # Android SDK environment for bash/zsh/fish. Kept separate from javm so the
 # shell rc order is explicit: JAVA_HOME comes from javm init, ANDROID_HOME here.
 configure_android_shell() {
@@ -2527,7 +2560,7 @@ android_sdkmanager_install() {
 # build-tools are all Flutter's Android toolchain requires. JDK uses javm (the
 # current LTS), so the system Java stays untouched.
 install_android_sdk_user() {
-    local base javm jdk_home
+    local base jdk_home
 
     if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
         warn "No home directory for $REAL_USER — skipping Android SDK"
@@ -2537,21 +2570,8 @@ install_android_sdk_user() {
     base="$REAL_HOME/Android/Sdk"
 
     install_android_cmdline_tools || return 1
-
-    javm="$REAL_HOME/.local/bin/javm"
-    if [[ ! -x "$javm" ]]; then
-        install_javm_user || return 1
-    fi
-    configure_javm_shell
-    if ! as_user "'$javm' which 'temurin@${JAVA_LTS_VERSION}'" >/dev/null 2>&1; then
-        install_javm_lts || return 1
-    fi
-    jdk_home=$(as_user "'$javm' which --home 'temurin@${JAVA_LTS_VERSION}'" 2>/dev/null | head -n1 || true)
-    if [[ -z "$jdk_home" || ! -d "$jdk_home" ]]; then
-        err "Could not resolve the javm LTS JDK (temurin@${JAVA_LTS_VERSION})"
-        FAILED_STEPS+=("android-sdk (JDK not found)")
-        return 1
-    fi
+    ensure_javm_lts_jdk || return 1
+    jdk_home="$JAVM_LTS_HOME"
 
     step "Accept Android SDK licenses" \
         android_sdkmanager_accept "$base" "$jdk_home"
@@ -2574,6 +2594,137 @@ section_android-sdk() {
         ok "Flutter finds this SDK through ANDROID_HOME; run 'fvm flutter doctor' after 'fvm install stable'"
     else
         warn "Android SDK setup was incomplete — see failed steps above"
+    fi
+}
+
+# Add ~/.local/bin to PATH only if the shell rc does not already reference it.
+# FVM's setup adds it together with ~/fvm/default/bin, so this avoids putting a
+# second .local/bin ahead of the FVM SDK path when both sections are selected.
+configure_kotlin_shell() {
+    local shell="${1:-}" rc snippet
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        return 0
+    fi
+    if [[ -z "$shell" ]]; then
+        shell=$(getent passwd "$REAL_USER" | cut -d: -f7)
+    fi
+    case "${shell##*/}" in
+        bash) rc="$REAL_HOME/.bashrc"
+              snippet='export PATH="$HOME/.local/bin:$PATH"' ;;
+        zsh)  rc="$REAL_HOME/.zshrc"
+              snippet='export PATH="$HOME/.local/bin:$PATH"' ;;
+        fish) rc="$REAL_HOME/.config/fish/config.fish"
+              snippet='set -gx PATH "$HOME/.local/bin" $PATH' ;;
+        *)    warn "Kotlin: shell ${shell:-unknown} not recognised — add '~/.local/bin' to PATH manually"
+              return 0 ;;
+    esac
+    if [[ -f "$rc" ]] && grep -Fq -- '$HOME/.local/bin' "$rc"; then
+        ok "Kotlin ~/.local/bin already on PATH in $rc"
+        return 0
+    fi
+    append_shell_block "Kotlin" "# kotlin shell setup (fedora-postinstall)" "$rc" "$snippet"
+}
+
+# Install the official Kotlin command-line compiler (kotlinc/kotlin) from
+# JetBrains' latest GitHub release with the API-published SHA-256. The JDK is
+# javm's current LTS; Gradle projects use their own wrapper, so no global
+# Gradle is installed. A pre-existing RPM/SDKMAN Kotlin is only warned about.
+install_kotlin_user() {
+    local bin_dir="$REAL_HOME/.local/bin" opt_root="$REAL_HOME/.local/opt" opt
+    local url sha tmp archive found group staging jdk_home version qjdk qkotlinc
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping Kotlin"
+        FAILED_STEPS+=("kotlin (no home directory for $REAL_USER)")
+        return 0
+    fi
+    opt="$opt_root/kotlinc"
+
+    if rpm -q kotlin >/dev/null 2>&1; then
+        warn "Old Kotlin RPM found — left untouched; remove manually if unused: sudo dnf remove kotlin"
+    fi
+    if [[ -d "$REAL_HOME/.sdkman/candidates/kotlin" ]]; then
+        warn "Old SDKMAN Kotlin directory found at $REAL_HOME/.sdkman/candidates/kotlin — left untouched; remove manually if unused: rm -rf '$REAL_HOME/.sdkman/candidates/kotlin'"
+    fi
+
+    ensure_javm_lts_jdk || return 1
+    jdk_home="$JAVM_LTS_HOME"
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "JetBrains/kotlin" "kotlin-compiler-[0-9]*.zip" || true)
+    if [[ -z "$url" || -z "$sha" ]]; then
+        err "Could not resolve the latest Kotlin compiler release with SHA-256"
+        FAILED_STEPS+=("kotlin (release lookup failed)")
+        return 1
+    fi
+
+    tmp=$(mktemp -d) || return 1
+    archive="$tmp/${url##*/}"
+    if ! curl -fsSL "$url" -o "$archive" 2>/dev/null; then
+        rm -rf "$tmp"
+        err "Could not download Kotlin compiler ($url)"
+        FAILED_STEPS+=("kotlin (download failed)")
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$sha" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+        rm -rf "$tmp"
+        err "Kotlin compiler download failed SHA-256 verification"
+        FAILED_STEPS+=("kotlin (checksum mismatch)")
+        return 1
+    fi
+    if ! unzip -q "$archive" -d "$tmp/extract"; then
+        rm -rf "$tmp"
+        err "Could not extract the Kotlin compiler"
+        FAILED_STEPS+=("kotlin (extract failed)")
+        return 1
+    fi
+    found="$tmp/extract/kotlinc"
+    if [[ ! -x "$found/bin/kotlinc" || ! -x "$found/bin/kotlin" ]]; then
+        rm -rf "$tmp"
+        err "Kotlin compiler archive did not contain kotlinc/bin/kotlinc and kotlinc/bin/kotlin"
+        FAILED_STEPS+=("kotlin (compiler binary missing in archive)")
+        return 1
+    fi
+
+    group=$(id -gn "$REAL_USER") || { rm -rf "$tmp"; return 1; }
+    staging="$opt_root/.kotlinc.new.$$"
+    if ! install -d -o "$REAL_USER" -g "$group" -m 0755 "$opt_root" "$bin_dir" ||
+       ! rm -rf "$staging" ||
+       ! cp -a "$found" "$staging" ||
+       ! chown -R "$REAL_USER:$group" "$staging" ||
+       ! rm -rf "$opt" ||
+       ! mv "$staging" "$opt" ||
+       ! ln -sfn "$opt/bin/kotlinc" "$bin_dir/kotlinc" ||
+       ! ln -sfn "$opt/bin/kotlin" "$bin_dir/kotlin" ||
+       ! chown -h "$REAL_USER:$group" "$bin_dir/kotlinc" "$bin_dir/kotlin"; then
+        rm -rf "$tmp" "$staging"
+        err "Could not install the Kotlin compiler into $opt"
+        FAILED_STEPS+=("kotlin (install failed)")
+        return 1
+    fi
+    rm -rf "$tmp"
+
+    printf -v qjdk '%q' "$jdk_home"
+    printf -v qkotlinc '%q' "$bin_dir/kotlinc"
+    version=$(as_user "export JAVA_HOME=$qjdk; export PATH=\"\$JAVA_HOME/bin:\$PATH\"; $qkotlinc -version 2>&1" 2>/dev/null | head -n1 || true)
+    if [[ -z "$version" ]]; then
+        err "Kotlin compiler installed to $opt but did not run"
+        FAILED_STEPS+=("kotlin (compiler did not execute)")
+        return 1
+    fi
+    ok "Kotlin $version — kotlinc/kotlin linked in $bin_dir"
+    ok "Use the Kotlin by JetBrains extension in VS Code or IntelliJ IDEA; Gradle projects use their own ./gradlew"
+    ok "Kotlin compiler update: re-run the kotlin section (update-all does not replace it)"
+}
+
+section_kotlin() {
+    header "KOTLIN — JDK via javm + command-line compiler (kotlinc/kotlin)"
+    step_soft "unzip (extract Kotlin compiler)" dnf -y install unzip
+    if install_kotlin_user; then
+        configure_kotlin_shell
+        ok "Try: kotlinc -version; Gradle projects run ./gradlew without a system Gradle"
+    else
+        warn "Kotlin setup was incomplete — see failed steps above"
     fi
 }
 

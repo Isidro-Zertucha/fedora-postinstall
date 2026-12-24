@@ -23,7 +23,7 @@
 #   Development: cli-tools, podman, distrobox, nvm, uv, go, rust, fvm, javm,
 #           vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
 #           agent-skills, agent-pipeline, agent-guardrails, engram, context7,
-#           android-sdk, kotlin
+#           android-sdk, kotlin, deskdive
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid
@@ -88,7 +88,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -704,6 +704,7 @@ declare -A SECTION_DESC=(
     [javm]="javm — Java/JDK version manager (installs current LTS)"
     [android-sdk]="Android SDK command-line tools + platform/build-tools (no Android Studio)"
     [kotlin]="Kotlin compiler + JDK via javm (kotlinc/kotlin, Gradle wrapper per project)"
+    [deskdive]="DeskDive — native AI desktop control for coding agents (MCP, X11/Wayland)"
     [vscode]="VS Code from Microsoft repo"
     [dbeaver]="DBeaver Community — database IDE (Flathub)"
     [orca]="Orca — Stably's Agent Development Environment + orca-ide CLI (latest RPM)"
@@ -779,7 +780,7 @@ MENU_CATEGORY_MEMBERS=(
     "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
-    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin"
+    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
@@ -2600,8 +2601,8 @@ section_android-sdk() {
 # Add ~/.local/bin to PATH only if the shell rc does not already reference it.
 # FVM's setup adds it together with ~/fvm/default/bin, so this avoids putting a
 # second .local/bin ahead of the FVM SDK path when both sections are selected.
-configure_kotlin_shell() {
-    local shell="${1:-}" rc snippet
+configure_local_bin_shell() {
+    local label="$1" marker_name="$2" shell="${3:-}" rc snippet
 
     if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
         return 0
@@ -2616,14 +2617,22 @@ configure_kotlin_shell() {
               snippet='export PATH="$HOME/.local/bin:$PATH"' ;;
         fish) rc="$REAL_HOME/.config/fish/config.fish"
               snippet='set -gx PATH "$HOME/.local/bin" $PATH' ;;
-        *)    warn "Kotlin: shell ${shell:-unknown} not recognised — add '~/.local/bin' to PATH manually"
+        *)    warn "$label: shell ${shell:-unknown} not recognised — add '~/.local/bin' to PATH manually"
               return 0 ;;
     esac
     if [[ -f "$rc" ]] && grep -Fq -- '$HOME/.local/bin' "$rc"; then
-        ok "Kotlin ~/.local/bin already on PATH in $rc"
+        ok "$label ~/.local/bin already on PATH in $rc"
         return 0
     fi
-    append_shell_block "Kotlin" "# kotlin shell setup (fedora-postinstall)" "$rc" "$snippet"
+    append_shell_block "$label" "# $marker_name shell setup (fedora-postinstall)" "$rc" "$snippet"
+}
+
+configure_kotlin_shell() {
+    configure_local_bin_shell "Kotlin" kotlin "${1:-}"
+}
+
+configure_deskdive_shell() {
+    configure_local_bin_shell "DeskDive" deskdive "${1:-}"
 }
 
 # Install the official Kotlin command-line compiler (kotlinc/kotlin) from
@@ -2725,6 +2734,107 @@ section_kotlin() {
         ok "Try: kotlinc -version; Gradle projects run ./gradlew without a system Gradle"
     else
         warn "Kotlin setup was incomplete — see failed steps above"
+    fi
+}
+
+# DeskDive: native Rust AI desktop control with local safety gates and MCP.
+# Upstream publishes per-arch Linux tarballs with SHA-256 digests on GitHub.
+# Install the single binary user-owned (and keep its licenses); do not write
+# model provider config, API keys or coding-agent MCP entries automatically.
+install_deskdive_user() {
+    local arch suffix url sha tmp archive bin doc group version
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping DeskDive"
+        FAILED_STEPS+=("deskdive (no home directory for $REAL_USER)")
+        return 0
+    fi
+    case "$(uname -m)" in
+        x86_64|amd64) arch=x86_64 ;;
+        aarch64|arm64) arch=aarch64 ;;
+        *)  err "deskdive: unsupported architecture $(uname -m)"
+            FAILED_STEPS+=("deskdive (unsupported architecture)")
+            return 1 ;;
+    esac
+    suffix="deskdive-${arch}-unknown-linux-gnu.tar.gz"
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "lymvista/DeskDive" "$suffix" || true)
+    if [[ -z "$url" || -z "$sha" ]]; then
+        err "Could not resolve the latest DeskDive release with SHA-256 for $suffix"
+        FAILED_STEPS+=("deskdive (release lookup failed)")
+        return 1
+    fi
+
+    tmp=$(mktemp -d) || return 1
+    archive="$tmp/$suffix"
+    if ! curl -fsSL "$url" -o "$archive" 2>/dev/null; then
+        rm -rf "$tmp"
+        err "Could not download DeskDive ($url)"
+        FAILED_STEPS+=("deskdive (download failed)")
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$sha" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+        rm -rf "$tmp"
+        err "DeskDive download failed SHA-256 verification"
+        FAILED_STEPS+=("deskdive (checksum mismatch)")
+        return 1
+    fi
+    if ! mkdir -p "$tmp/extract" || ! tar -xzf "$archive" -C "$tmp/extract" 2>/dev/null; then
+        rm -rf "$tmp"
+        err "Could not extract the DeskDive archive"
+        FAILED_STEPS+=("deskdive (extract failed)")
+        return 1
+    fi
+    if [[ ! -x "$tmp/extract/deskdive" ]]; then
+        rm -rf "$tmp"
+        err "DeskDive archive did not contain a deskdive executable"
+        FAILED_STEPS+=("deskdive (binary missing in archive)")
+        return 1
+    fi
+
+    bin="$REAL_HOME/.local/bin"
+    doc="$REAL_HOME/.local/share/doc/deskdive"
+    if ! group=$(id -gn "$REAL_USER") ||
+       ! install -d -o "$REAL_USER" -g "$group" -m 0755 "$bin" "$doc" ||
+       ! install -o "$REAL_USER" -g "$group" -m 0755 "$tmp/extract/deskdive" "$bin/deskdive"; then
+        rm -rf "$tmp"
+        err "Could not install DeskDive into $bin"
+        FAILED_STEPS+=("deskdive (install failed)")
+        return 1
+    fi
+
+    local license
+    for license in LICENSE-MIT LICENSE-APACHE NOTICE; do
+        if [[ -f "$tmp/extract/$license" ]]; then
+            install -o "$REAL_USER" -g "$group" -m 0644 \
+                "$tmp/extract/$license" "$doc/$license" || true
+        fi
+    done
+    rm -rf "$tmp"
+
+    version=$(as_user "'$bin/deskdive' --version" 2>/dev/null | head -n1 || true)
+    if [[ -z "$version" ]]; then
+        err "DeskDive was installed to $bin/deskdive but did not run"
+        FAILED_STEPS+=("deskdive (binary did not execute)")
+        return 1
+    fi
+    ok "DeskDive $version — installed at $bin/deskdive"
+    ok "Run 'deskdive doctor' to check capture, display server and optional audio/ffmpeg tools"
+    ok "Agent registration is explicit: 'deskdive connect opencode' (also claude-code, codex, cursor); existing config is preserved"
+    ok "DeskDive updates: re-run the deskdive section (update-all does not replace it)"
+}
+
+section_deskdive() {
+    header "DESKDIVE — native AI desktop control (MCP, X11/Wayland, local safety gates)"
+    if install_deskdive_user; then
+        configure_deskdive_shell
+        if [[ -x "$REAL_HOME/.local/bin/deskdive" ]] && has_kde; then
+            step "Register DeskDive KDE KWin desktop entry" \
+                as_user "HOME='$REAL_HOME' XDG_DATA_HOME='$REAL_HOME/.local/share' '$REAL_HOME/.local/bin/deskdive' register --overwrite"
+        fi
+        warn "DeskDive can observe the screen and control mouse/keyboard for an AI model; keep its physical takeover, Stop and local Confirm gates enabled"
+    else
+        warn "DeskDive setup was incomplete — see failed steps above"
     fi
 }
 

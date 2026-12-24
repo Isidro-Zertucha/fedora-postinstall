@@ -30,7 +30,7 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*kotlin' "$SCRIPT"; then
     fail 'kotlin must not be a default section'
 fi
-if ! grep -Fq 'android-sdk kotlin"' "$SCRIPT"; then
+if ! grep -Fq 'android-sdk kotlin deskdive"' "$SCRIPT"; then
     fail 'kotlin must be in the Development category'
 fi
 
@@ -60,10 +60,11 @@ extract_fn() {
 }
 
 extract_fn append_shell_block > "$tmp/shell-block.sh"
+extract_fn configure_local_bin_shell > "$tmp/local-bin-shell.sh"
 extract_fn configure_kotlin_shell > "$tmp/kotlin-shell.sh"
 extract_fn ensure_javm_lts_jdk > "$tmp/ensure-javm.sh"
 extract_fn install_kotlin_user > "$tmp/kotlin-user.sh"
-for f in shell-block kotlin-shell ensure-javm kotlin-user; do
+for f in shell-block local-bin-shell kotlin-shell ensure-javm kotlin-user; do
     [[ -s "$tmp/$f.sh" ]] || fail "could not extract $f helper"
 done
 
@@ -78,6 +79,7 @@ as_user() { bash -c "$1"; }
 rpm() { return 1; }
 
 source "$tmp/shell-block.sh"
+source "$tmp/local-bin-shell.sh"
 source "$tmp/kotlin-shell.sh"
 
 # 1. Kotlin shell setup adds ~/.local/bin once for bash/zsh/fish, and skips

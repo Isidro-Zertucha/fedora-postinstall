@@ -40,7 +40,7 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*android-sdk' "$SCRIPT"; then
     fail 'android-sdk must not be a default section'
 fi
-if ! grep -Fq 'context7 android-sdk kotlin"' "$SCRIPT"; then
+if ! grep -Fq 'context7 android-sdk kotlin deskdive"' "$SCRIPT"; then
     fail 'android-sdk must be in the Development category'
 fi
 

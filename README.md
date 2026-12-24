@@ -116,8 +116,9 @@ catalog order; the headings below only make the choices easier to scan.
 | `uv` | **uv** — Python project/tool manager (Fedora package) |
 | `go` | The **Go toolchain** (`golang`) |
 | `rust` | **Rust via rustup** — stable toolchain with `rustc`, `cargo`, `rustfmt` and `clippy`, user-level in `~/.cargo` |
-| `fvm` | **FVM** — Flutter Version Management: standalone binary from GitHub Releases, SHA-256 verified, linked into `~/.local/bin`; Flutter SDKs downloaded on demand into `~/fvm` |
+| `fvm` | **FVM** — Flutter Version Management: standalone binary from GitHub Releases, SHA-256 verified, linked into `~/.local/bin`; Flutter SDKs downloaded on demand into `~/fvm`. Adds `~/fvm/default/bin` (and `~/.local/bin`) to PATH for bash/zsh/fish, so after `fvm install stable && fvm global stable` the `flutter`/`dart` commands come from FVM. Use `fvm use <version>` per project (commit `.fvmrc`, ignore `.fvm/`); FVM is the single Flutter SDK manager — do not also install Flutter from snap/dnf or the VS Code installer |
 | `javm` | **javm** — Java/JDK version manager: standalone static binary from GitHub Releases, SHA-256 verified, installed in `~/.local/bin/javm`, installs and uses the current **LTS** JDK by default, per-project `.java-version` without touching system Java, shell integration added for bash/zsh/fish |
+| `android-sdk` | **Android SDK without Android Studio** (x86_64): Google's `cmdline-tools` zip pinned and SHA-256 verified (24.0), unpacked into `~/Android/Sdk/cmdline-tools/latest`; then `sdkmanager` accepts the licenses and installs `platform-tools`, `platforms;android-36` and `build-tools;36.0.0` as the user. Adds `ANDROID_HOME` and the SDK bins to PATH for bash/zsh/fish. Uses **javm** (current LTS JDK) and installs it if missing; works with **FVM** — no Android Studio or emulator required for building APKs |
 | `vscode` | **Visual Studio Code** from Microsoft’s signed repo |
 | `dbeaver` | **DBeaver Community** — database IDE (Flathub) |
 | `orca` | **Orca** — Stably’s Agent Development Environment for coding agents in parallel worktrees; its Linux CLI is `orca-ide`, so it never collides with the GNOME screen reader at `/usr/bin/orca`; latest `.rpm` from GitHub Releases, no vendor repo |
@@ -804,7 +805,7 @@ entry, the video-wallpaper fix, the Orca dock icon, and the restart/update workf
 - **Desktop-aware.** GNOME gets Extension Manager, Tweaks and file-roller; KDE gets ark and
   filelight; COSMIC gets file-roller and baobab (`cosmic-settings` covers the rest). Everything
   else — codecs, drivers, gaming, dev, virt — is identical on all three.
-- Run with `sudo`; user-level bits (Flatpak, nvm, rustup, FVM, javm, OpenCode) are installed for the invoking user, not root.
+- Run with `sudo`; user-level bits (Flatpak, nvm, rustup, FVM, javm, Android SDK, OpenCode) are installed for the invoking user, not root.
 - Some pieces (NVIDIA kmod, `v4l2loopback` virtual camera) build against your kernel and become
   active **after the next reboot**.
 

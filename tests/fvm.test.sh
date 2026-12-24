@@ -16,20 +16,34 @@ bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 # verification, linked into ~/.local/bin; no Flutter SDK download at install.
 assert_contains "$SCRIPT" 'install_fvm_user() {'
 assert_contains "$SCRIPT" 'install_fvm_user'
+assert_contains "$SCRIPT" 'configure_fvm_shell() {'
+assert_contains "$SCRIPT" 'append_shell_block() {'
 assert_contains "$SCRIPT" 'latest_github_asset "btwld/fvm" "$suffix"'
 assert_contains "$SCRIPT" 'sha256sum -c -'
+assert_contains "$SCRIPT" 'export PATH="$HOME/fvm/default/bin:$HOME/.local/bin:$PATH"'
+assert_contains "$SCRIPT" 'set -gx PATH "$HOME/fvm/default/bin" "$HOME/.local/bin" $PATH'
+assert_contains "$SCRIPT" 'fvm install stable && fvm global stable'
+assert_contains "$SCRIPT" 'Do not also install Flutter from snap/dnf or the VS Code installer'
 assert_contains "$SCRIPT" '[fvm]="FVM — Flutter Version Management (SDKs downloaded on demand)"'
 assert_contains "$README" '| `fvm`'
 assert_contains "$README" 'FVM'
 assert_contains "$README" 'Flutter Version Management'
 assert_contains "$README" 'Flutter SDKs downloaded on demand'
+assert_contains "$README" 'fvm/default/bin'
+assert_contains "$README" 'fvm use <version>'
+assert_contains "$README" 'do not also install Flutter'
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 awk '/^install_fvm_user\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' \
     "$SCRIPT" > "$tmp/fn.sh"
-[[ -s "$tmp/fn.sh" ]] || fail 'could not extract install_fvm_user'
+awk '/^append_shell_block\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' \
+    "$SCRIPT" > "$tmp/shell-block.sh"
+awk '/^configure_fvm_shell\(\) \{/ { p=1 } p { print } p && /^\}/ { exit }' \
+    "$SCRIPT" > "$tmp/shell.sh"
+[[ -s "$tmp/fn.sh" && -s "$tmp/shell-block.sh" && -s "$tmp/shell.sh" ]] ||
+    fail 'could not extract FVM install/shell helpers'
 
 # Fixture shaped like the published release: fvm/fvm + fvm/src/LICENSE.
 mkdir -p "$tmp/fixture/fvm/src"
@@ -141,5 +155,35 @@ grep -Fq 'No home directory' "$tmp/nohome.out" ||
     fail 'missing home was not reported'
 [[ ${#FAILED_STEPS[@]} -eq 1 && "${FAILED_STEPS[0]}" == fvm* ]] ||
     fail 'missing home did not record an FVM failure'
+
+# 6. Shell setup adds the FVM default bin (and ~/.local/bin) once per shell.
+source "$tmp/shell-block.sh"
+source "$tmp/shell.sh"
+REAL_HOME="$tmp/fvm-shell-home"
+mkdir -p "$REAL_HOME"
+FAILED_STEPS=()
+for spec in \
+    'bash:.bashrc:export PATH="$HOME/fvm/default/bin:$HOME/.local/bin:$PATH"' \
+    'zsh:.zshrc:export PATH="$HOME/fvm/default/bin:$HOME/.local/bin:$PATH"' \
+    'fish:.config/fish/config.fish:set -gx PATH "$HOME/fvm/default/bin" "$HOME/.local/bin" $PATH'; do
+    shell=${spec%%:*}
+    rest=${spec#*:}
+    rc="$REAL_HOME/${rest%%:*}"
+    expected=${rest#*:}
+    configure_fvm_shell "$shell" > "$tmp/fvm-shell-$shell.out" 2>&1 ||
+        fail "configure_fvm_shell $shell failed"
+    grep -Fq -- "$expected" "$rc" ||
+        fail "FVM PATH setup missing for $shell"
+    configure_fvm_shell "$shell" > "$tmp/fvm-shell-$shell-again.out" 2>&1 ||
+        fail "second configure_fvm_shell $shell failed"
+    [[ $(grep -Fc 'fvm shell setup (fedora-postinstall)' "$rc") -eq 1 ]] ||
+        fail "FVM shell setup duplicated for $shell"
+done
+warn() { printf 'WARN %s\n' "$*"; }
+configure_fvm_shell tcsh > "$tmp/fvm-shell-unknown.out" 2>&1 ||
+    fail 'unknown shell should warn, not fail'
+grep -Fq 'not recognised' "$tmp/fvm-shell-unknown.out" ||
+    fail 'unknown shell warning was not printed'
+[[ ${#FAILED_STEPS[@]} -eq 0 ]] || fail 'FVM shell setup recorded a failure'
 
 echo 'PASS: dev installs FVM from a SHA-256-verified release and links it on PATH'

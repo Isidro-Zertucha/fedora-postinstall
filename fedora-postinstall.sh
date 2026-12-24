@@ -22,7 +22,8 @@
 #           mission-center, openxplorer
 #   Development: cli-tools, podman, distrobox, nvm, uv, go, rust, fvm, javm,
 #           vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
-#           agent-skills, agent-pipeline, agent-guardrails, engram, context7
+#           agent-skills, agent-pipeline, agent-guardrails, engram, context7,
+#           android-sdk
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid
@@ -87,7 +88,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -105,6 +106,13 @@ FAILED_STEPS=()
 REBOOT_BLOCKED=""        # set ONLY by failures that make rebooting unsafe (NVIDIA module/signing)
 NVM_VERSION="v0.40.3"    # bump when nvm releases; check github.com/nvm-sh/nvm
 JAVA_LTS_VERSION="25"    # current OpenJDK LTS; bump when the next LTS ships
+# Android SDK command-line tools (no Android Studio). Pinned release + digest
+# are deliberate: bump both when Google publishes a new cmdline-tools build.
+# The platform/build-tools match what Flutter's current Android template uses.
+ANDROID_CMDLINE_TOOLS_VERSION="17093898"   # cmdline-tools 24.0
+ANDROID_CMDLINE_TOOLS_SHA256="c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3"
+ANDROID_SDK_PLATFORM="android-36"
+ANDROID_BUILD_TOOLS="36.0.0"
 # Agent-section pins. Update deliberately, then re-run the section: these are
 # not "latest" lookups, so a release cannot change what an install receives.
 POCOCK_SKILLS_VERSION="v1.3.2"
@@ -689,6 +697,7 @@ declare -A SECTION_DESC=(
     [rust]="Rust via rustup — stable, rustc, cargo, rustfmt, clippy"
     [fvm]="FVM — Flutter Version Management (SDKs downloaded on demand)"
     [javm]="javm — Java/JDK version manager (installs current LTS)"
+    [android-sdk]="Android SDK command-line tools + platform/build-tools (no Android Studio)"
     [vscode]="VS Code from Microsoft repo"
     [dbeaver]="DBeaver Community — database IDE (Flathub)"
     [orca]="Orca — Stably's Agent Development Environment + orca-ide CLI (latest RPM)"
@@ -764,7 +773,7 @@ MENU_CATEGORY_MEMBERS=(
     "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
-    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7"
+    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
@@ -2285,9 +2294,70 @@ section_rust() {
     install_rust_user
 }
 
+# Append a marked snippet to the invoking user's shell config exactly once.
+# Parent directories and a missing rc file are created user-owned so the user
+# can keep editing them later.
+append_shell_block() {
+    local purpose="$1" marker="$2" rc="$3" snippet="$4" group dir
+
+    if [[ -f "$rc" ]] && grep -Fq -- "$marker" "$rc"; then
+        ok "$purpose shell setup already in $rc"
+        return 0
+    fi
+    group=$(id -gn "$REAL_USER") || return 1
+    dir=$(dirname "$rc")
+    if [[ ! -d "$dir" ]] &&
+       ! install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir"; then
+        err "Could not create $dir for $purpose shell setup"
+        FAILED_STEPS+=("$purpose (shell setup failed)")
+        return 1
+    fi
+    if [[ ! -e "$rc" ]] &&
+       ! install -o "$REAL_USER" -g "$group" -m 0644 /dev/null "$rc"; then
+        err "Could not create $rc for $purpose shell setup"
+        FAILED_STEPS+=("$purpose (shell setup failed)")
+        return 1
+    fi
+    if ! printf '\n%s\n%s\n' "$marker" "$snippet" >> "$rc"; then
+        err "Could not append $purpose shell setup to $rc"
+        FAILED_STEPS+=("$purpose (shell setup failed)")
+        return 1
+    fi
+    ok "$purpose shell setup added to $rc"
+}
+
+# FVM's `global` command links the default SDK at ~/fvm/default. Put its bin
+# directory first on PATH so `flutter`/`dart` resolve through FVM instead of a
+# stray second install; ~/.local/bin stays reachable for fvm/javm and friends.
+configure_fvm_shell() {
+    local shell="${1:-}" rc snippet
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        return 0
+    fi
+    if [[ -z "$shell" ]]; then
+        shell=$(getent passwd "$REAL_USER" | cut -d: -f7)
+    fi
+    case "${shell##*/}" in
+        bash) rc="$REAL_HOME/.bashrc"
+              snippet='export PATH="$HOME/fvm/default/bin:$HOME/.local/bin:$PATH"' ;;
+        zsh)  rc="$REAL_HOME/.zshrc"
+              snippet='export PATH="$HOME/fvm/default/bin:$HOME/.local/bin:$PATH"' ;;
+        fish) rc="$REAL_HOME/.config/fish/config.fish"
+              snippet='set -gx PATH "$HOME/fvm/default/bin" "$HOME/.local/bin" $PATH' ;;
+        *)    warn "FVM: shell ${shell:-unknown} not recognised — add '~/fvm/default/bin' and '~/.local/bin' to PATH manually"
+              return 0 ;;
+    esac
+    append_shell_block "FVM" "# fvm shell setup (fedora-postinstall)" "$rc" "$snippet"
+}
+
 section_fvm() {
     header "FVM — Flutter Version Management"
-    install_fvm_user
+    if install_fvm_user && [[ -n "${REAL_HOME:-}" && -d "$REAL_HOME" ]]; then
+        configure_fvm_shell
+        ok "Flutter SDK: run 'fvm install stable && fvm global stable' once, then 'fvm use <version>' per project (.fvmrc)"
+        warn "Do not also install Flutter from snap/dnf or the VS Code installer — FVM is the single Flutter SDK manager"
+    fi
 }
 
 install_javm_lts() {
@@ -2326,6 +2396,184 @@ section_javm() {
     if install_javm_user; then
         configure_javm_shell
         install_javm_lts
+    fi
+}
+
+# Android SDK environment for bash/zsh/fish. Kept separate from javm so the
+# shell rc order is explicit: JAVA_HOME comes from javm init, ANDROID_HOME here.
+configure_android_shell() {
+    local shell="${1:-}" rc snippet
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        return 0
+    fi
+    if [[ -z "$shell" ]]; then
+        shell=$(getent passwd "$REAL_USER" | cut -d: -f7)
+    fi
+    case "${shell##*/}" in
+        bash|zsh)
+            if [[ "${shell##*/}" == bash ]]; then
+                rc="$REAL_HOME/.bashrc"
+            else
+                rc="$REAL_HOME/.zshrc"
+            fi
+            snippet='export ANDROID_HOME="$HOME/Android/Sdk"; export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"' ;;
+        fish)
+            rc="$REAL_HOME/.config/fish/config.fish"
+            snippet='set -gx ANDROID_HOME "$HOME/Android/Sdk"; set -gx PATH "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/platform-tools" $PATH' ;;
+        *)
+            warn "Android SDK: shell ${shell:-unknown} not recognised — set ANDROID_HOME=~/Android/Sdk and add its cmdline-tools/platform-tools bins to PATH manually"
+            return 0 ;;
+    esac
+    append_shell_block "Android SDK" "# Android SDK environment (fedora-postinstall)" "$rc" "$snippet"
+}
+
+# Download the SDK command-line tools directly from Google (no Android Studio,
+# no IDE). The release is pinned and SHA-256 verified, extracted into the
+# user's own ~/Android/Sdk/cmdline-tools/latest and left unmodified.
+install_android_cmdline_tools() {
+    local base target url tmp archive found group
+
+    base="$REAL_HOME/Android/Sdk"
+    target="$base/cmdline-tools/latest"
+
+    if [[ -x "$target/bin/sdkmanager" ]]; then
+        ok "Android command-line tools already present at $target"
+        return 0
+    fi
+    if [[ -e "$target" ]]; then
+        err "Android command-line tools directory exists without bin/sdkmanager: $target — remove it manually and re-run"
+        FAILED_STEPS+=("android-sdk (incomplete cmdline-tools)")
+        return 1
+    fi
+
+    case "$(uname -m)" in
+        x86_64|amd64) ;;
+        *)  err "android-sdk: unsupported architecture $(uname -m) (Google's Linux command-line tools are x86_64 only)"
+            FAILED_STEPS+=("android-sdk (unsupported architecture)")
+            return 1 ;;
+    esac
+
+    url="https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip"
+    tmp=$(mktemp -d) || return 1
+    archive="$tmp/commandlinetools.zip"
+    if ! curl -fsSL "$url" -o "$archive" 2>/dev/null; then
+        rm -rf "$tmp"
+        err "Could not download Android command-line tools ($url)"
+        FAILED_STEPS+=("android-sdk (cmdline-tools download failed)")
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$ANDROID_CMDLINE_TOOLS_SHA256" "$archive" |
+         sha256sum -c - >/dev/null 2>&1; then
+        rm -rf "$tmp"
+        err "Android command-line tools download failed SHA-256 verification"
+        FAILED_STEPS+=("android-sdk (cmdline-tools checksum mismatch)")
+        return 1
+    fi
+    if ! unzip -q "$archive" -d "$tmp/extract"; then
+        rm -rf "$tmp"
+        err "Could not extract Android command-line tools"
+        FAILED_STEPS+=("android-sdk (cmdline-tools extract failed)")
+        return 1
+    fi
+    found="$tmp/extract/cmdline-tools"
+    if [[ ! -x "$found/bin/sdkmanager" ]]; then
+        rm -rf "$tmp"
+        err "Android command-line tools archive did not contain cmdline-tools/bin/sdkmanager"
+        FAILED_STEPS+=("android-sdk (sdkmanager missing in archive)")
+        return 1
+    fi
+
+    if ! group=$(id -gn "$REAL_USER") ||
+       ! install -d -o "$REAL_USER" -g "$group" -m 0755 "$base/cmdline-tools" "$target" ||
+       ! cp -a "$found/." "$target/" ||
+       ! chown -R "$REAL_USER:$group" "$target"; then
+        rm -rf "$tmp"
+        err "Could not install Android command-line tools into $target"
+        FAILED_STEPS+=("android-sdk (cmdline-tools install failed)")
+        return 1
+    fi
+    rm -rf "$tmp"
+    ok "Android command-line tools $ANDROID_CMDLINE_TOOLS_VERSION installed at $target"
+}
+
+android_sdkmanager_accept() {
+    local base="$1" jdk_home="$2" qbin qhome qbase qjdk
+
+    printf -v qbin '%q' "$base/cmdline-tools/latest/bin/sdkmanager"
+    printf -v qhome '%q' "$REAL_HOME"
+    printf -v qbase '%q' "$base"
+    printf -v qjdk '%q' "$jdk_home"
+    as_user "export HOME=$qhome ANDROID_HOME=$qbase ANDROID_SDK_ROOT=$qbase JAVA_HOME=$qjdk; yes | $qbin --licenses >/dev/null"
+}
+
+android_sdkmanager_install() {
+    local base="$1" jdk_home="$2" qbin qhome qbase qjdk args='' arg
+    shift 2
+
+    for arg in "$@"; do
+        printf -v arg '%q' "$arg"
+        args+=" $arg"
+    done
+    printf -v qbin '%q' "$base/cmdline-tools/latest/bin/sdkmanager"
+    printf -v qhome '%q' "$REAL_HOME"
+    printf -v qbase '%q' "$base"
+    printf -v qjdk '%q' "$jdk_home"
+    as_user "export HOME=$qhome ANDROID_HOME=$qbase ANDROID_SDK_ROOT=$qbase JAVA_HOME=$qjdk; $qbin --install$args >/dev/null"
+}
+
+# Install the minimal Android SDK Flutter needs for APK builds. No Android
+# Studio: the command-line tools plus platform-tools, one platform and
+# build-tools are all Flutter's Android toolchain requires. JDK uses javm (the
+# current LTS), so the system Java stays untouched.
+install_android_sdk_user() {
+    local base javm jdk_home
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping Android SDK"
+        FAILED_STEPS+=("android-sdk (no home directory for $REAL_USER)")
+        return 0
+    fi
+    base="$REAL_HOME/Android/Sdk"
+
+    install_android_cmdline_tools || return 1
+
+    javm="$REAL_HOME/.local/bin/javm"
+    if [[ ! -x "$javm" ]]; then
+        install_javm_user || return 1
+    fi
+    configure_javm_shell
+    if ! as_user "'$javm' which 'temurin@${JAVA_LTS_VERSION}'" >/dev/null 2>&1; then
+        install_javm_lts || return 1
+    fi
+    jdk_home=$(as_user "'$javm' which --home 'temurin@${JAVA_LTS_VERSION}'" 2>/dev/null | head -n1 || true)
+    if [[ -z "$jdk_home" || ! -d "$jdk_home" ]]; then
+        err "Could not resolve the javm LTS JDK (temurin@${JAVA_LTS_VERSION})"
+        FAILED_STEPS+=("android-sdk (JDK not found)")
+        return 1
+    fi
+
+    step "Accept Android SDK licenses" \
+        android_sdkmanager_accept "$base" "$jdk_home"
+    step "Install Android SDK platform-tools, platforms;$ANDROID_SDK_PLATFORM and build-tools;$ANDROID_BUILD_TOOLS" \
+        android_sdkmanager_install "$base" "$jdk_home" \
+            "platform-tools" "platforms;$ANDROID_SDK_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS"
+    if [[ ! -x "$base/platform-tools/adb" ]]; then
+        err "Android SDK platform-tools (adb) missing after sdkmanager"
+        FAILED_STEPS+=("android-sdk (platform-tools install failed)")
+        return 1
+    fi
+    ok "Android SDK ready at $base — no Android Studio required"
+}
+
+section_android-sdk() {
+    header "ANDROID SDK — command-line tools + platform/build-tools (no Android Studio)"
+    step_soft "unzip (extract Android command-line tools)" dnf -y install unzip
+    if install_android_sdk_user; then
+        configure_android_shell
+        ok "Flutter finds this SDK through ANDROID_HOME; run 'fvm flutter doctor' after 'fvm install stable'"
+    else
+        warn "Android SDK setup was incomplete — see failed steps above"
     fi
 }
 

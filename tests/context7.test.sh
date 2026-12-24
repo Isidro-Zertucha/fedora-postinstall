@@ -26,7 +26,7 @@ fi
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]engram[[:space:]]context7([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'context7 must be an optional section right after engram'
 fi
-assert_contains "$SCRIPT" 'agent-guardrails engram context7"'
+assert_contains "$SCRIPT" 'agent-guardrails engram context7 android-sdk"'
 assert_contains "$README" '| `context7` |'
 assert_contains "$README" 'mcp.context7.com/mcp'
 assert_contains "$README" 'OpenCode 2'

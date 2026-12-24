@@ -103,6 +103,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `tldr` | **tldr** — simplified man pages with community examples |
 | `wl-clipboard` | **wl-clipboard** — Wayland clipboard CLI (`wl-copy`/`wl-paste`) |
 | `mission-center` | **Mission Center** — graphical system monitor with per-process GPU, VRAM and encoder load (Flathub) |
+| `openxplorer` | **OpenXplorer**, a Windows 11 File Explorer-style file manager for Linux (native GTK 4: tabs, split panes, SMB/SFTP/FTP/WebDAV/NFS, archives as folders, undo, search). Not on Flathub, so it is installed from the project's own signed Flatpak remote (`https://openxplorer.app/openxplorer.flatpakref`, app ID `io.winspace.Development`), which adds an update remote and pulls the GNOME runtime from Flathub; `update-all` keeps it current through `flatpak update`. It never changes your default file manager or other apps' Open/Save dialogs — enable those from its Settings. x86_64 only; upstream's RPM has no repo and only targets the newest Fedora release |
 
 #### Development
 

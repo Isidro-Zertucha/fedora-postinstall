@@ -78,7 +78,7 @@ if grep -Fq 'Wine + winetricks **CLI**' "$README" || grep -Fq '| `ytdlp`' "$READ
 fi
 assert_contains "$SCRIPT" 'section_photos() {'
 assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"'
-assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"'
+assert_contains "$SCRIPT" '"flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"'
 assert_contains "$README" 'Heronite'
 assert_contains "$README" 'Aura'
 assert_contains "$README" 'Ente Photos'

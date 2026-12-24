@@ -19,7 +19,7 @@
 #   Desktop & info: flatpak, flatseal, warehouse, gearlever, extension-manager,
 #           appearance, mycomputer, mousam, gsconnect, aura, disk-usage,
 #           gnome-tweaks, archives, fonts, fastfetch, tldr, wl-clipboard,
-#           mission-center
+#           mission-center, openxplorer
 #   Development: cli-tools, podman, distrobox, nvm, uv, go, rust, fvm, javm,
 #           vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
 #           agent-skills, agent-pipeline, agent-guardrails, engram, context7
@@ -87,7 +87,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -679,6 +679,7 @@ declare -A SECTION_DESC=(
     [tldr]="tldr — simplified man pages with community examples"
     [wl-clipboard]="wl-clipboard — Wayland clipboard CLI (wl-copy/wl-paste)"
     [mission-center]="Mission Center — graphical system monitor with GPU/VRAM (Flathub)"
+    [openxplorer]="OpenXplorer — Windows 11-style GTK4 file manager (signed Flatpak, x86_64)"
     [cli-tools]="CLI dev tools — git, gh, make/gcc, zsh, tmux, jq, ripgrep, fd-find, fzf, script"
     [podman]="Podman-as-Docker + Podman Desktop — docker alias, Compose v2, rootless socket"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
@@ -745,6 +746,7 @@ declare -A SECTION_DESC=(
 # that need a decision keep their full warnings in the section itself too.
 declare -A SECTION_NOTICE=(
     [anvildroid]="experimental Waydroid/COD Mobile account risk; NVIDIA needs an explicit 's'; controller Guide-button overlay needs Wayland layer-shell (KDE, Hyprland, Sway), not GNOME or X11"
+    [openxplorer]="installs from the project's own signed Flatpak remote (not Flathub); leaves your default file manager and other apps' Open/Save dialogs unchanged"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -761,7 +763,7 @@ MENU_CATEGORY_NAMES=(
 MENU_CATEGORY_MEMBERS=(
     "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
-    "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center"
+    "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
@@ -6494,6 +6496,27 @@ section_mycomputer() {
     ok "Restart Files to see the panel:  nautilus -q"
     ok "Hooks into Nautilus internals, not the stable extension API — a GNOME"
     ok "major bump can break it. Back out with: sudo dnf remove nautilus-my-computer"
+}
+
+section_openxplorer() {
+    header "OPENXPLORER — Windows 11-style file manager (signed Flatpak)"
+
+    # OpenXplorer (formerly Winspace) is a native GTK 4 file manager for Linux.
+    # It is not on Flathub or in Fedora's repos, so upstream publishes a signed
+    # flatpakref that adds its own update remote (flatpak.openxplorer.app) and
+    # pulls the GNOME runtime from Flathub. The loose .flatpak on the release
+    # page does not update itself, and the x86_64 RPM has no repo and only
+    # targets the latest Fedora release; the ref is the update-friendly path
+    # and flatpak update/update-all keep it current.
+    #
+    # It deliberately does not change the default file manager or other apps'
+    # Open/Save dialogs: making it the default is an explicit opt-in in its own
+    # Settings, so an unattended post-install never swaps the desktop's file UI.
+    warn "OpenXplorer uses its own signed Flatpak remote (not Flathub); default file manager and Open/Save dialogs stay unchanged."
+    step "Flatpak + Flathub" ensure_flatpak
+    step "OpenXplorer (signed upstream Flatpak ref)" \
+        flatpak install -y --noninteractive https://openxplorer.app/openxplorer.flatpakref
+    ok "Open OpenXplorer → Settings to make it your default file manager (opt-in)."
 }
 
 # ---------------------------------------------------------------------------

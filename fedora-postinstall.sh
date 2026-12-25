@@ -5752,6 +5752,75 @@ section_printing() {
 }
 
 
+# ProtonPlus stores its preferences in the Flatpak's GSettings keyfile. Enable
+# its boot-time tool update ("check-updates-on-boot") and mirror the systemd
+# user units the app creates, so Proton-GE/CachyOS/DW-Proton do not silently
+# go stale between manual launches. Runs as the desktop user; safe to re-run.
+protonplus_enable_boot_updates() {
+    local uid unit_dir interval bg_updates bg_freq
+    [[ -n "$REAL_USER" && "$REAL_USER" != "root" && -n "$REAL_HOME" && -d "$REAL_HOME" ]] || return 1
+    uid=$(id -u "$REAL_USER") || return 1
+    unit_dir="$REAL_HOME/.config/systemd/user"
+
+    runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" \
+        flatpak run --command=gsettings com.vysp3r.ProtonPlus \
+        set com.vysp3r.ProtonPlus.State check-updates-on-boot true || return 1
+
+    # Keep any background-update interval the user already configured.
+    bg_updates=$(runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" \
+        flatpak run --command=gsettings com.vysp3r.ProtonPlus \
+        get com.vysp3r.ProtonPlus.State background-updates 2>/dev/null |
+        tr -d "[:space:]'\"") || bg_updates=false
+    bg_freq=$(runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" \
+        flatpak run --command=gsettings com.vysp3r.ProtonPlus \
+        get com.vysp3r.ProtonPlus.State background-updates-frequency 2>/dev/null |
+        tr -d "[:space:]'\"") || bg_freq=1h
+    interval=""
+    if [[ "$bg_updates" == "true" ]]; then
+        case "$bg_freq" in
+            1h|3h|6h|12h) interval="$bg_freq" ;;
+            *) interval="1h" ;;
+        esac
+    fi
+
+    runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" bash -c '
+        unit_dir=$1 service=$2 timer=$3 interval=$4
+        mkdir -p "$unit_dir" || exit 1
+        cat > "$service" <<"UNIT"
+[Unit]
+Description=ProtonPlus
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak run com.vysp3r.ProtonPlus update all
+UNIT
+        {
+            printf "%s\n" "[Unit]" "Description=ProtonPlus" "" "[Timer]" "OnBootSec=1min"
+            [[ -n "$interval" ]] && printf "OnUnitActiveSec=%s\n" "$interval"
+            printf "%s\n" "Persistent=true" "" "[Install]" "WantedBy=timers.target"
+        } > "$timer" || exit 1
+        mkdir -p "$unit_dir/timers.target.wants" || exit 1
+        ln -sfn "$timer" "$unit_dir/timers.target.wants/protonplus.timer"
+    ' _ "$unit_dir" "$unit_dir/protonplus.service" "$unit_dir/protonplus.timer" "$interval" || return 1
+
+    # With an active user manager, load and start the timer right away;
+    # without one the wants symlink still enables it at the next login.
+    if [[ -S "/run/user/$uid/bus" ]]; then
+        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" \
+            XDG_RUNTIME_DIR="/run/user/$uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+            systemctl --user daemon-reload || return 1
+        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" \
+            XDG_RUNTIME_DIR="/run/user/$uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+            systemctl --user enable protonplus.timer || return 1
+        runuser -u "$REAL_USER" -- env HOME="$REAL_HOME" \
+            XDG_RUNTIME_DIR="/run/user/$uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+            systemctl --user restart protonplus.timer || return 1
+    fi
+}
+
 section_gametweaks() {
     header "GAMING TWEAKS — gamescope, MangoHud, overlays, proton tools and kernel tweaks"
 
@@ -5771,6 +5840,7 @@ section_gametweaks() {
     step "Flatpak + Flathub" ensure_flatpak
     step "ProtonPlus (GE-Proton manager)" \
         flatpak install -y --noninteractive flathub com.vysp3r.ProtonPlus
+    step_soft "ProtonPlus: update tools on boot" protonplus_enable_boot_updates
 
     ok "Tip: launch options →  gamescope -f -- mangohud %command%"
     ok "Configure MangoHud graphically with GOverlay"

@@ -139,7 +139,7 @@ catalog order; the headings below only make the choices easier to scan.
 | Section      | What it does |
 |--------------|--------------|
 | `steam` | **Steam + `steam-devices`** from RPM Fusion’s Steam repo |
-| `gametweaks` | Gaming tools and tweaks: **gamescope**, **MangoHud** (64- and 32-bit overlay stack), **GOverlay**, **vkBasalt**, **GameMode**, **protontricks**, **ProtonPlus**, plus kernel tweaks (`scx_lavd` scheduler as a toggle, `split_lock_detect=off`, `vm.max_map_count` SteamOS value) |
+| `gametweaks` | Gaming tools and tweaks: **gamescope**, **MangoHud** (64- and 32-bit overlay stack), **GOverlay**, **vkBasalt**, **GameMode**, **protontricks**, **ProtonPlus** (with Proton tool updates scheduled on boot), plus kernel tweaks (`scx_lavd` scheduler as a toggle, `split_lock_detect=off`, `vm.max_map_count` SteamOS value) |
 | `heroic` | Heroic Games Launcher (Flathub) — GOG, Epic and Amazon libraries. GOG Galaxy still has no Linux client (announced July 2026, no release date), so this is how you get a GOG library on Fedora. |
 | `aurora` | **Aurora**, a Steam-style game launcher, installed from the latest GitHub release with SHA-256 verification from the release API. **BETA — release candidate, not for daily use**; opt-in only, never part of the default set or the Steam stack. You accept the risk of whatever the latest beta tag ships |
 | `heronite` | **Heronite**, a multi-store game library and launcher, installed from the latest Fedora RPM on GitHub Releases and verified against that release's `SHA256SUMS`. Opt-in only, not part of the Steam stack |

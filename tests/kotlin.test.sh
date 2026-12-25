@@ -30,7 +30,7 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*kotlin' "$SCRIPT"; then
     fail 'kotlin must not be a default section'
 fi
-if ! grep -Fq 'android-sdk kotlin deskdive"' "$SCRIPT"; then
+if ! grep -Fq 'android-sdk kotlin deskdive godot"' "$SCRIPT"; then
     fail 'kotlin must be in the Development category'
 fi
 

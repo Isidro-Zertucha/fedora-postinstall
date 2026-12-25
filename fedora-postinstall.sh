@@ -23,13 +23,13 @@
 #   Development: cli-tools, podman, distrobox, nvm, uv, go, rust, fvm, javm,
 #           vscode, dbeaver, orca, opencode, claude, codex, cli-anything,
 #           agent-skills, agent-pipeline, agent-guardrails, engram, context7,
-#           android-sdk, kotlin, deskdive
+#           android-sdk, kotlin, deskdive, godot
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid
 #   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
 #           gimp, inkscape, krita, filmcraft, drift, audacity, blender, drawio,
-#           upscayl, photos
+#           upscayl, photos, opencodesign, artcraft
 #   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
 #           browser, localsend, freefilesync, syncthing, alto, onlyoffice, morrow
 #   alto        Alto (Celeste successor) — desktop two-way folder sync for
@@ -43,6 +43,11 @@
 #   limusic     limusic audio player — self-updating latest-release AppImage.
 #   ytdlgui     Open Video Downloader (youtube-dl-gui) — GUI for yt-dlp, latest
 #               release official Fedora RPM, SHA-256 verified
+#   opencodesign Open CoDesign — local-first AI design workbench; latest GitHub
+#               release x86_64 RPM, SHA-256 verified
+#   artcraft    ArtCraft Craft App Suite — 18 apps from ArtCraft's official
+#               signed Flatpak OCI remote (not Flathub)
+#   godot       Godot Engine — Fedora package, updated with dnf/update-all
 #
 # Runtime toggles (after gametweaks is installed):
 #   sudo ./fedora-postinstall.sh --scx on|off|status|boot-on|boot-off
@@ -88,7 +93,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -705,6 +710,7 @@ declare -A SECTION_DESC=(
     [android-sdk]="Android SDK command-line tools + platform/build-tools (no Android Studio)"
     [kotlin]="Kotlin compiler + JDK via javm (kotlinc/kotlin, Gradle wrapper per project)"
     [deskdive]="DeskDive — native AI desktop control for coding agents (MCP, X11/Wayland)"
+    [godot]="Godot Engine — 2D/3D game engine and editor (Fedora package)"
     [vscode]="VS Code from Microsoft repo"
     [dbeaver]="DBeaver Community — database IDE (Flathub)"
     [orca]="Orca — Stably's Agent Development Environment + orca-ide CLI (latest RPM)"
@@ -742,6 +748,8 @@ declare -A SECTION_DESC=(
     [drawio]="draw.io Desktop — diagrams, flowcharts, UML (Flathub)"
     [upscayl]="Upscayl — AI image upscaler (Flathub)"
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
+    [opencodesign]="Open CoDesign — local-first AI design workbench (latest RPM, SHA-256 verified)"
+    [artcraft]="ArtCraft Craft App Suite — 18 creative apps from ArtCraft's signed Flatpak remote"
     [discord]="Discord (official RPM, self-updating)"
     [telegram]="Telegram (Flathub)"
     [whatsapp]="ZapFast — native WhatsApp companion client (signed repo)"
@@ -763,6 +771,7 @@ declare -A SECTION_DESC=(
 declare -A SECTION_NOTICE=(
     [anvildroid]="experimental Waydroid/COD Mobile account risk; NVIDIA needs an explicit 's'; controller Guide-button overlay needs Wayland layer-shell (KDE, Hyprland, Sway), not GNOME or X11"
     [openxplorer]="installs from the project's own signed Flatpak remote (not Flathub); leaves your default file manager and other apps' Open/Save dialogs unchanged"
+    [artcraft]="not on Flathub: installs 18 ArtCraft suite apps from ArtCraft's own signed Flatpak OCI remote (~2.2 GB download, ~4.9 GB installed); FilmCraft is skipped if the native filmcraft RPM is already installed"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -780,9 +789,9 @@ MENU_CATEGORY_MEMBERS=(
     "base codecs snapper virt tailscale protonvpn privacy"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
-    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive"
+    "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
-    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos"
+    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
 )
 
@@ -5988,6 +5997,17 @@ section_filmcraft() {
     # Fedora gets the official RPM from the latest GitHub release, verified
     # against the release API SHA-256. The filmcraft-cli MCP server ships with
     # the desktop app, so agents can drive the timeline.
+    #
+    # The ArtCraft suite section also carries FilmCraft as a Flatpak; do not
+    # install both copies at once. Keep whichever channel is already present
+    # and show the manual command instead of removing anything automatically.
+    if command -v flatpak >/dev/null 2>&1 &&
+       flatpak list --app --columns=application 2>/dev/null |
+           grep -qx 'ai.storyteller.filmcraft'; then
+        warn "FilmCraft is already installed from ArtCraft's Flatpak remote; skipping the native RPM. Remove the Flatpak first to switch channels: flatpak uninstall ai.storyteller.filmcraft"
+        return 0
+    fi
+
     step "FilmCraft (latest release, SHA-256 verified)" \
         install_latest_github_rpm "storytold/filmcraft" "-linux-x86_64.rpm" "filmcraft.rpm"
     ok "$UPDATE_NOTICE"
@@ -7096,6 +7116,128 @@ section_openxplorer() {
     step "OpenXplorer (signed upstream Flatpak ref)" \
         flatpak install -y --noninteractive https://openxplorer.app/openxplorer.flatpakref
     ok "Open OpenXplorer → Settings to make it your default file manager (opt-in)."
+}
+
+section_opencodesign() {
+    header "OPEN CODESIGN — local-first AI design workbench (latest RPM)"
+
+    # Open CoDesign is not in Fedora's repos or on Flathub (upstream has
+    # deferred Flatpak publication), and it publishes no vendor dnf repo. Take
+    # the official x86_64 RPM from the latest GitHub release and check it
+    # against the release API SHA-256 before dnf installs it. Upstream's
+    # Electron installers are still unsigned and its auto-update metadata is
+    # disabled, so this asset is manually refreshed via the release page.
+    warn "Open CoDesign's upstream Linux installer is unsigned; this section verifies its SHA-256 digest from the GitHub release API."
+    step "Open CoDesign (latest release RPM, SHA-256 verified)" \
+        install_latest_github_rpm "OpenCoworkAI/open-codesign" "-x64.rpm" "open-codesign.rpm"
+    ok "$UPDATE_NOTICE"
+}
+
+section_godot() {
+    header "GODOT ENGINE — 2D/3D game engine and editor (Fedora package)"
+
+    # Fedora packages Godot properly with its desktop entry and AppStream
+    # metadata, so dnf/update-all keep it current with no vendor repo and no
+    # Flatpak sandbox between the editor and project files. Export templates
+    # are a separate multi-GB download managed inside the editor, not here.
+    step "Godot Engine (Fedora package)" dnf -y install godot
+    ok "Godot updates through dnf/update-all; install export templates from the editor when a project needs them."
+}
+
+# ArtCraft publishes its Craft App Suite through its own signed Flatpak OCI
+# remote instead of Flathub. Pin its signing key fingerprint and verify the
+# downloaded remote descriptor before flatpak trusts the remote.
+ensure_artcraft_flatpak_remote() {
+    local expected="2B76741B414AAD6CD33E631213A005C0B9D7C3ED"
+    local url="https://getartcraft.com/artcraft-oci.flatpakrepo"
+    local tmp file key actual existing
+
+    command -v gpg >/dev/null 2>&1 || dnf -y install gnupg2 || return 1
+
+    tmp=$(mktemp -d) || return 1
+    file="$tmp/artcraft-oci.flatpakrepo"
+    if ! curl -fsSL "$url" -o "$file"; then
+        err "Could not download the ArtCraft Flatpak remote descriptor from $url"
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    key=$(sed -n 's/^GPGKey=//p' "$file" | head -n1)
+    if [[ -z "$key" ]]; then
+        err "ArtCraft Flatpak descriptor has no GPGKey"
+        rm -rf "$tmp"
+        return 1
+    fi
+    actual=$(printf '%s' "$key" | base64 -d 2>/dev/null |
+        gpg --show-keys --with-colons 2>/dev/null |
+        awk -F: '$1 == "fpr" { print $10; exit }')
+    if [[ "$actual" != "$expected" ]]; then
+        err "ArtCraft Flatpak signing key fingerprint mismatch: expected $expected, got ${actual:-none}"
+        warn "No ArtCraft Flatpak remote was written."
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    existing=$(flatpak remotes --columns=name,url 2>/dev/null |
+        awk '$1 == "artcraft-oci" { print $2; exit }')
+    if [[ -n "$existing" && "$existing" != "oci+https://getartcraft.com" ]]; then
+        err "Existing ArtCraft Flatpak remote points to $existing; expected oci+https://getartcraft.com"
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    if ! flatpak remote-add --if-not-exists artcraft-oci "$file"; then
+        rm -rf "$tmp"
+        return 1
+    fi
+    rm -rf "$tmp"
+}
+
+section_artcraft() {
+    header "ARTCRAFT — Craft App Suite via ArtCraft's official Flatpak remote"
+
+    # The Craft App Suite is not on Flathub; ArtCraft distributes its 18 apps
+    # through its own signed OCI Flatpak remote, whose runtime comes from
+    # Flathub. Keep the whole suite in one opt-in section (it is explicitly
+    # requested as a suite) and warn about the download size before installing.
+    warn "ArtCraft suite is not on Flathub — using ArtCraft's official signed Flatpak OCI remote (18 apps, ~2.2 GB download / ~4.9 GB installed)."
+    step "Flatpak + Flathub" ensure_flatpak
+    step "ArtCraft Flatpak remote (signing key verified)" ensure_artcraft_flatpak_remote
+
+    local -a apps=(
+        ai.storyteller.anicraft
+        ai.storyteller.cadcraft
+        ai.storyteller.craft-anything
+        ai.storyteller.deckcraft
+        ai.storyteller.designcraft
+        ai.storyteller.effectcraft
+        ai.storyteller.figcraft
+        ai.storyteller.filmcraft
+        ai.storyteller.gridcraft
+        ai.storyteller.lightcraft
+        ai.storyteller.materialcraft
+        ai.storyteller.pdfcraft
+        ai.storyteller.photocraft
+        ai.storyteller.soundcraft
+        ai.storyteller.stencilcraft
+        ai.storyteller.texturecraft
+        ai.storyteller.vectorcraft
+        ai.storyteller.wordcraft
+    )
+
+    if rpm -q filmcraft >/dev/null 2>&1; then
+        warn "FilmCraft is already installed as the native RPM; skipping the Flatpak copy. Remove the RPM first to use ArtCraft's Flatpak instead: sudo dnf remove filmcraft"
+        local app
+        local -a filtered=()
+        for app in "${apps[@]}"; do
+            [[ "$app" == "ai.storyteller.filmcraft" ]] || filtered+=("$app")
+        done
+        apps=("${filtered[@]}")
+    fi
+
+    step "ArtCraft Craft App Suite (official Flatpak remote)" \
+        flatpak install -y --noninteractive artcraft-oci "${apps[@]}"
+    ok "ArtCraft apps update through flatpak update/update-all via the artcraft-oci remote."
 }
 
 # ---------------------------------------------------------------------------

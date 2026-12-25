@@ -133,6 +133,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `agent-guardrails` | Proportionality, delegation and verification rules written for **OpenCode 2** (`~/.config/opencode/AGENTS.md`), **Codex CLI** (`~/.codex/AGENTS.md`) and **Claude Code** (`~/.claude/CLAUDE.md`), plus an OpenCode **secret deny-list** for the `read`/`edit` tools. Opt-in, never edits existing rules files or `opencode.json(c)`. See [Agent guardrails](#agent-guardrails-optional-agent-guardrails-section) |
 | `engram` | **Engram**, persistent local memory for **OpenCode 2**: a pinned, SHA-256-verified binary plus the upstream plugin/MCP setup for OpenCode. Data stays in `~/.engram/engram.db`; opt-in. See [Engram](#engram-optional-engram-section) |
 | `context7` | **Context7 MCP** — Upstash's hosted library documentation server for **OpenCode 2, Claude Code and Codex CLI**. Remote Streamable HTTP (`https://mcp.context7.com/mcp`), no Node/npm and no API key required; registers for every detected agent and leaves existing `context7` entries untouched. See [Context7](#context7-optional-context7-section) |
+| `godot` | **Godot Engine** — the 2D/3D game engine and editor from Fedora's own repositories (`godot` package), so `dnf`/`update-all` keep it current with no vendor repo and no Flatpak sandbox between the editor and your project files. Export templates stay an opt-in download inside the editor (Editor → Manage Export Templates), not part of the post-install |
 
 #### Gaming
 
@@ -168,6 +169,8 @@ catalog order; the headings below only make the choices easier to scan.
 | `drawio` | **draw.io Desktop** — offline diagrams, flowcharts and UML; stores diffable `.drawio` XML (Flathub) |
 | `upscayl` | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
 | `photos` | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
+| `opencodesign` | **Open CoDesign**, a local-first AI design workbench for interactive HTML prototypes, slide decks and design systems (`open-codesign`). Fedora has no package and Flathub publication is deferred, so this installs the latest x86_64 `.rpm` from GitHub Releases with SHA-256 verification from the release API — no vendor repo. Upstream Linux installers are still unsigned and auto-update metadata is disabled; re-run the section or install the latest release to update (`update-all` does not refresh it) |
+| `artcraft` | **ArtCraft Craft App Suite** — 18 open-source creative apps: PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft, DesignCraft, FigCraft, WordCraft, DeckCraft, GridCraft, CADCraft, AniCraft, SoundCraft, TextureCraft, MaterialCraft, Craft Anything and StencilCraft. The suite is **not on Flathub**, so it installs from ArtCraft's own official signed Flatpak OCI remote (`https://getartcraft.com/artcraft-oci.flatpakrepo`, signing key fingerprint verified before the remote is added); `flatpak update`/`update-all` keep the apps current. FilmCraft also has its own native `filmcraft` section: whichever channel is already installed is kept and the duplicate is skipped. Opt-in, ~2.2 GB download / ~4.9 GB installed; adds a non-Flathub Flatpak remote |
 
 #### Productivity
 
@@ -764,10 +767,12 @@ updates itself too.
 limusic also publishes an RPM, but that package does not update itself and only
 a community COPR provides a repository, so the AppImage is the better-maintained
 channel; Morrow publishes no RPM or Flatpak for Linux.
-`ytdlgui`, `alto`, AnvilDroid and Aurora come from local RPM files or AppImages
+`ytdlgui`, `alto`, `opencodesign`, AnvilDroid and Aurora come from local RPM files or AppImages
 without a repository, so `dnf upgrade` cannot refresh them. `update-all` deliberately does
 not refresh them either: install the latest release from each project's GitHub
-releases page in the browser. Morrow checks for updates when enabled in Settings
+releases page in the browser. `godot` uses Fedora's package, so it updates with `dnf`/`update-all`.
+The ArtCraft suite installs from ArtCraft's official signed Flatpak remote, so `flatpak update`
+(and therefore `update-all`) keeps those apps current. Morrow checks for updates when enabled in Settings
 → About, and the limusic AppImage updates itself in place; AnvilDroid checks them
 in Settings → Updates. Aurora is explicitly opt-in and BETA; its latest-tag risk
 is accepted by the user when installed.

@@ -33,7 +33,7 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*deskdive' "$SCRIPT"; then
     fail 'deskdive must not be a default section'
 fi
-if ! grep -Fq 'context7 android-sdk kotlin deskdive"' "$SCRIPT"; then
+if ! grep -Fq 'context7 android-sdk kotlin deskdive godot"' "$SCRIPT"; then
     fail 'deskdive must be in the Development category'
 fi
 

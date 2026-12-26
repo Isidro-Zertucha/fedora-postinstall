@@ -148,6 +148,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `fullsteam` | **Full Steam Ahead**, which imports games from other stores into Steam, from verified Flathub (`dev.creeperkatze.full-steam-ahead`) |
 | `nexus` | **Nexus Launcher**, an unofficial Xodus-based client for **Microsoft Store / Xbox (PC Game Pass)** games. Latest GitHub release AppImage with SHA-256 verification, installed under `~/.local` so its in-app updater can replace it; the desktop entry and icon come from the verified AppImage. On first run it downloads the Nexus backend and its Wine-based runtime. Opt-in only, not part of the Steam stack; a valid Microsoft Store purchase or PC Game Pass subscription is required |
 | `anvildroid` | **AnvilDroid** + Waydroid for Android games, including **COD Mobile**. Opt-in only: the installer adds Waydroid from Fedora's repos, enables its container service and installs the AnvilDroid controller from the latest GitHub release with SHA-256 verification. AMD + Mesa is the default; NVIDIA requires answering `s` to an interactive prompt. See [AnvilDroid / COD Mobile](#anvildroid--cod-mobile-optional-anvildroid-section) for the manual validation gates, GUI steps and account-risk warning |
+| `gamypad` | **Gamypad** — use an Android phone as a **virtual Xbox 360 controller** over the local network. Installs the latest GitHub release Linux AppImage (SHA-256 verified from the release API) as `~/AppImages/Gamypad.AppImage`, links `~/.local/bin/gamypad`, adds a desktop entry, downloads the matching phone APK to `~/Downloads/Gamypad-Android.apk` (also SHA-256 verified) for sideloading, and adds a `/dev/uinput` udev rule so the desktop user can create the virtual gamepad without root. Phone and PC must be on the same LAN; virtual gamepads may be detected by anti-cheat systems. Re-running the section updates the AppImage/APK; `update-all` does not refresh them |
 
 #### Media & creativity
 
@@ -770,7 +771,8 @@ channel; Morrow publishes no RPM or Flatpak for Linux.
 `ytdlgui`, `alto`, `opencodesign`, AnvilDroid and Aurora come from local RPM files or AppImages
 without a repository, so `dnf upgrade` cannot refresh them. `update-all` deliberately does
 not refresh them either: install the latest release from each project's GitHub
-releases page in the browser. `godot` uses Fedora's package, so it updates with `dnf`/`update-all`.
+releases page in the browser. `gamypad` is also installed from a latest-release AppImage and APK;
+re-run the `gamypad` section to refresh both. `godot` uses Fedora's package, so it updates with `dnf`/`update-all`.
 The ArtCraft suite installs from ArtCraft's official signed Flatpak remote, so `flatpak update`
 (and therefore `update-all`) keeps those apps current. Morrow checks for updates when enabled in Settings
 → About, and the limusic AppImage updates itself in place; AnvilDroid checks them

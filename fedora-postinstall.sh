@@ -26,7 +26,7 @@
 #           android-sdk, kotlin, deskdive, godot
 #   Gaming: steam, gametweaks (gamescope/MangoHud/overlays/proton tools/kernel
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
-#           anvildroid
+#           anvildroid, gamypad
 #   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
 #           gimp, inkscape, krita, filmcraft, drift, audacity, blender, drawio,
 #           upscayl, photos, opencodesign, artcraft
@@ -93,7 +93,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -273,6 +273,26 @@ install_latest_github_appimage_user() (
     curl -fsSL "$url" -o "$app"
     printf '%s  %s\n' "$sha" "$app" | sha256sum -c -
     install -D -o "$REAL_USER" -g "$group" -m 0755 "$app" "$target"
+)
+
+# Latest GitHub release file into a user-owned path (for example the phone APK
+# that Gamypad's Linux app pairs with). The release API digest is verified.
+install_latest_github_file_user() (
+    set -euo pipefail
+    local repo="$1" suffix="$2" target="$3"
+    local url sha tmp file group dir
+
+    IFS=$'\t' read -r url sha < <(latest_github_asset "$repo" "$suffix")
+    [[ -n "$url" && -n "$sha" ]]
+    group=$(id -gn "$REAL_USER")
+    dir=$(dirname "$target")
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$dir"
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    file="$tmp/${url##*/}"
+    curl -fsSL "$url" -o "$file"
+    printf '%s  %s\n' "$sha" "$file" | sha256sum -c -
+    install -D -o "$REAL_USER" -g "$group" -m 0644 "$file" "$target"
 )
 
 # FastClient's release server has no SHA-256 digest, only a minisign signature
@@ -732,6 +752,7 @@ declare -A SECTION_DESC=(
     [fullsteam]="Full Steam Ahead — import games into Steam (Flathub)"
     [nexus]="Nexus Launcher — Microsoft Store / Xbox games (latest AppImage)"
     [anvildroid]="AnvilDroid + Waydroid for Android games (COD Mobile) — AMD/Mesa default, NVIDIA opt-in"
+    [gamypad]="Gamypad — Android phone as a virtual Xbox 360 controller (AppImage + phone APK)"
     [vlc]="VLC — media player (RPM Fusion)"
     [easyeffects]="EasyEffects — per-device EQ, RNNoise mic noise reduction (Flathub)"
     [aptx]="aptX Bluetooth codec (PipeWire, RPM Fusion)"
@@ -770,6 +791,7 @@ declare -A SECTION_DESC=(
 # that need a decision keep their full warnings in the section itself too.
 declare -A SECTION_NOTICE=(
     [anvildroid]="experimental Waydroid/COD Mobile account risk; NVIDIA needs an explicit 's'; controller Guide-button overlay needs Wayland layer-shell (KDE, Hyprland, Sway), not GNOME or X11"
+    [gamypad]="adds a /dev/uinput udev rule for the desktop user, downloads the phone APK from GitHub for sideloading, and creates a virtual Xbox 360 pad that anti-cheat systems may detect"
     [openxplorer]="installs from the project's own signed Flatpak remote (not Flathub); leaves your default file manager and other apps' Open/Save dialogs unchanged"
     [artcraft]="not on Flathub: installs 18 ArtCraft suite apps from ArtCraft's own signed Flatpak OCI remote (~2.2 GB download, ~4.9 GB installed); FilmCraft is skipped if the native filmcraft RPM is already installed"
 )
@@ -790,7 +812,7 @@ MENU_CATEGORY_MEMBERS=(
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot"
-    "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"
+    "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
 )
@@ -6706,6 +6728,78 @@ section_anvildroid() {
     step "AnvilDroid controller (latest GitHub release, SHA-256 verified)" \
         install_latest_github_rpm "anvildroid/anvildroid" "-1.x86_64.rpm" "anvildroid.rpm"
     ok "$UPDATE_NOTICE"
+}
+
+# Gamypad turns an Android phone into a virtual Xbox 360 controller over the
+# local network. The Linux app is a GitHub-release AppImage; the phone app is
+# an APK sideloaded from the same release. Virtual gamepads can be flagged by
+# anti-cheat systems, so the section is opt-in and says so before installing.
+section_gamypad() {
+    header "GAMYPAD — Android phone as a virtual Xbox 360 controller"
+
+    warn "Gamypad creates a virtual gamepad through /dev/uinput; games with anti-cheat may detect virtual input devices."
+    warn "The Android APK is downloaded from GitHub and must be sideloaded on the phone; phone and PC must be on the same LAN."
+
+    step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
+
+    local group
+    group=$(id -gn "$REAL_USER")
+    step "Gamypad app directories" install -d -o "$REAL_USER" -g "$group" -m 0755 \
+        "$REAL_HOME/AppImages" "$REAL_HOME/.local/bin" \
+        "$REAL_HOME/.local/share/applications" "$REAL_HOME/Downloads"
+
+    step "Gamypad Linux AppImage (latest release, SHA-256 verified)" \
+        install_latest_github_appimage_user "abhijeetsagr-g/gamypad" "-x86_64.AppImage" \
+        "$REAL_HOME/AppImages/Gamypad.AppImage"
+
+    step "Gamypad command link" ln -sfn \
+        "$REAL_HOME/AppImages/Gamypad.AppImage" "$REAL_HOME/.local/bin/gamypad"
+
+    step "Gamypad Android APK (latest release, SHA-256 verified)" \
+        install_latest_github_file_user "abhijeetsagr-g/gamypad" "Gamypad-Android-*.apk" \
+        "$REAL_HOME/Downloads/Gamypad-Android.apk"
+
+    local tmp
+    tmp=$(mktemp)
+    cat > "$tmp" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Gamypad
+Comment=Use an Android phone as a virtual Xbox 360 controller
+Exec=$REAL_HOME/AppImages/Gamypad.AppImage
+Icon=input-gaming
+Terminal=false
+Categories=Utility;Game;
+DESKTOP
+    step "Gamypad desktop entry" install -D -m 0644 "$tmp" \
+        "$REAL_HOME/.local/share/applications/gamypad.desktop"
+    rm -f "$tmp"
+
+    # /dev/uinput is root-only on Fedora unless a udev rule grants the seat
+    # user access. MODE 0660 keeps the ACL mask usable with TAG+="uaccess";
+    # a later rule overrides distro rules that set MODE=0600.
+    tmp=$(mktemp)
+    cat > "$tmp" <<'RULE'
+# Gamypad virtual gamepad (fedora-postinstall): let the logged-in desktop user
+# create virtual input devices without making /dev/uinput world-writable.
+KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", TAG+="uaccess"
+RULE
+    step "Gamypad /dev/uinput udev rule" install -D -m 0644 "$tmp" \
+        /etc/udev/rules.d/99-gamypad-uinput.rules
+    rm -f "$tmp"
+
+    tmp=$(mktemp)
+    printf 'uinput\n' > "$tmp"
+    step "Gamypad uinput module at boot" install -D -m 0644 "$tmp" \
+        /etc/modules-load.d/gamypad-uinput.conf
+    rm -f "$tmp"
+
+    step_soft "Load uinput module" modprobe uinput
+    step_soft "Reload udev rules for /dev/uinput" \
+        bash -c 'udevadm control --reload-rules && udevadm trigger --name-match=uinput'
+
+    ok "Gamypad installed: run 'gamypad' on the PC and sideload $REAL_HOME/Downloads/Gamypad-Android.apk on the phone (same Wi-Fi)."
+    ok "Re-running this section updates the AppImage/APK; update-all does not refresh them."
 }
 
 # Write the XDG autostart entry for the Flatpak Trayscale as the desktop user.

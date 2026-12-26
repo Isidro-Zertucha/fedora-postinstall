@@ -53,8 +53,8 @@ steam_body=$(awk -v start="section_steam() {" '$0 == start { p=1 } p { print } p
 if grep -Eq 'faugus|lutris' <<<"$steam_body"; then
     fail 'steam section must not install removed launchers'
 fi
-assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"'
-assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad"'
+assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad"'
 assert_contains "$README" '| `heronite`'
 for bad in Heronite Bottles Faugus; do
     if sed -n '/^| `steam`/p' "$README" | grep -Fq "$bad"; then
@@ -97,7 +97,7 @@ assert_contains "$README" 'Upscayl'
 
 # Aurora is a BETA opt-in: the user accepts latest-release risk, but the API
 # digest still verifies the downloaded RPM.
-assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid"'
+assert_contains "$SCRIPT" '"steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad"'
 assert_contains "$SCRIPT" 'section_aurora() {'
 assert_contains "$SCRIPT" '[aurora]="Aurora game launcher — BETA (latest release), not for daily use"'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "mollie2999/Aurora" "-1.x86_64.rpm" "aurora.rpm"'

@@ -49,7 +49,7 @@ if grep -Fq 'section_podman-desktop() {' "$SCRIPT"; then
     fail 'Podman Desktop must be merged into the podman section'
 fi
 cli_body=$(awk -v start="section_cli-tools() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
-for pkg in git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf util-linux-script; do
+for pkg in git gh glab make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf util-linux-script; do
     grep -Fq -- "$pkg" <<<"$cli_body" ||
         fail "cli-tools section is missing $pkg"
 done

@@ -109,7 +109,7 @@ catalog order; the headings below only make the choices easier to scan.
 
 | Section      | What it does |
 |--------------|--------------|
-| `cli-tools` | Core CLI/build tools: `git`, `gh`, `make`, `gcc`, `gcc-c++`, `zsh`, `tmux`, `jq`, `ripgrep`, `fd-find`, `fzf`, and the `script` terminal recorder (`util-linux-script`) |
+| `cli-tools` | Core CLI/build tools: `git`, `gh` (GitHub CLI), `glab` (GitLab CLI), `make`, `gcc`, `gcc-c++`, `zsh`, `tmux`, `jq`, `ripgrep`, `fd-find`, `fzf`, and the `script` terminal recorder (`util-linux-script`) |
 | `podman` | **Podman-as-Docker** — rootless `docker` alias, Docker Compose v2 static binary, per-user Podman socket and `DOCKER_HOST` — plus **Podman Desktop** (container GUI, Flathub); build with `podman build` and `up --no-build` |
 | `distrobox` | Containerized dev environments (Podman-backed) + DistroShelf GUI |
 | `nvm` | **nvm + Node.js LTS** — per-user Node version manager and the current LTS release |

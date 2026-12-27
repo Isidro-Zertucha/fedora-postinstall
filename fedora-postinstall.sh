@@ -718,7 +718,7 @@ declare -A SECTION_DESC=(
     [wl-clipboard]="wl-clipboard — Wayland clipboard CLI (wl-copy/wl-paste)"
     [mission-center]="Mission Center — graphical system monitor with GPU/VRAM (Flathub)"
     [openxplorer]="OpenXplorer — Windows 11-style GTK4 file manager (signed Flatpak, x86_64)"
-    [cli-tools]="CLI dev tools — git, gh, make/gcc, zsh, tmux, jq, ripgrep, fd-find, fzf, script"
+    [cli-tools]="CLI dev tools — git, gh, glab, make/gcc, zsh, tmux, jq, ripgrep, fd-find, fzf, script"
     [podman]="Podman-as-Docker + Podman Desktop — docker alias, Compose v2, rootless socket"
     [distrobox]="containerized dev environments (Podman) + DistroShelf GUI — no containers precreated"
     [nvm]="nvm + Node.js LTS"
@@ -2240,10 +2240,10 @@ configure_javm_shell() {
 }
 
 section_cli-tools() {
-    header "CLI TOOLS — git, gh, build tools, shell utilities and fuzzy search"
+    header "CLI TOOLS — git, gh, glab, build tools, shell utilities and fuzzy search"
 
     step "Core CLI dev tools" dnf -y install \
-        git gh make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf
+        git gh glab make gcc gcc-c++ zsh tmux jq ripgrep fd-find fzf
 
     # `script` (util-linux-script) records terminal sessions and is useful in
     # dev/debug workflows and PTY-based tests.

@@ -171,7 +171,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `upscayl` | **Upscayl**, a free and open-source AI image upscaler, installed from Flathub (`org.upscayl.Upscayl`) |
 | `photos` | **Ente Photos**, an end-to-end encrypted photo backup app, installed from verified Flathub (`io.ente.photos`) |
 | `opencodesign` | **Open CoDesign**, a local-first AI design workbench for interactive HTML prototypes, slide decks and design systems (`open-codesign`). Fedora has no package and Flathub publication is deferred, so this installs the latest x86_64 `.rpm` from GitHub Releases with SHA-256 verification from the release API — no vendor repo. Upstream Linux installers are still unsigned and auto-update metadata is disabled; re-run the section or install the latest release to update (`update-all` does not refresh it) |
-| `artcraft` | **ArtCraft Craft App Suite** — 18 open-source creative apps: PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft, DesignCraft, FigCraft, WordCraft, DeckCraft, GridCraft, CADCraft, AniCraft, SoundCraft, TextureCraft, MaterialCraft, Craft Anything and StencilCraft. The suite is **not on Flathub**, so it installs from ArtCraft's own official signed Flatpak OCI remote (`https://getartcraft.com/artcraft-oci.flatpakrepo`, signing key fingerprint verified before the remote is added); `flatpak update`/`update-all` keep the apps current. FilmCraft also has its own native `filmcraft` section: whichever channel is already installed is kept and the duplicate is skipped. Opt-in, ~2.2 GB download / ~4.9 GB installed; adds a non-Flathub Flatpak remote |
+| `artcraft` | **ArtCraft Launcher** — installs **only the Launcher** (`ai.storyteller.artcraft-launcher`), not the 18-app Craft App Suite. From the Launcher you install/update on demand whichever Craft apps you want (PdfCraft, PhotoCraft, FilmCraft, VectorCraft, etc.) — no 4.9 GB suite download. ArtCraft is **not on Flathub**, so the Launcher comes from ArtCraft's own official signed Flatpak OCI remote (`https://getartcraft.com/artcraft-oci.flatpakrepo`, signing key fingerprint verified before the remote is added); `flatpak update`/`update-all` keep the Launcher current. FilmCraft also has its own native `filmcraft` section: whichever channel is already installed is kept and the duplicate is skipped. Opt-in; adds a non-Flathub Flatpak remote |
 
 #### Productivity
 
@@ -776,8 +776,9 @@ without a repository, so `dnf upgrade` cannot refresh them. `update-all` deliber
 not refresh them either: install the latest release from each project's GitHub
 releases page in the browser. `gamypad` is also installed from a latest-release AppImage and APK;
 re-run the `gamypad` section to refresh both. `godot` uses Fedora's package, so it updates with `dnf`/`update-all`.
-The ArtCraft suite installs from ArtCraft's official signed Flatpak remote, so `flatpak update`
-(and therefore `update-all`) keeps those apps current. Morrow checks for updates when enabled in Settings
+The ArtCraft Launcher installs from ArtCraft's official signed Flatpak remote, so `flatpak update`
+(and therefore `update-all`) keeps the Launcher current; apps installed inside it are managed by
+the Launcher. Morrow checks for updates when enabled in Settings
 → About, and the limusic AppImage updates itself in place; AnvilDroid checks them
 in Settings → Updates. Aurora is explicitly opt-in and BETA; its latest-tag risk
 is accepted by the user when installed.

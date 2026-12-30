@@ -45,8 +45,8 @@
 #               release official Fedora RPM, SHA-256 verified
 #   opencodesign Open CoDesign — local-first AI design workbench; latest GitHub
 #               release x86_64 RPM, SHA-256 verified
-#   artcraft    ArtCraft Craft App Suite — 18 apps from ArtCraft's official
-#               signed Flatpak OCI remote (not Flathub)
+#   artcraft    ArtCraft Launcher — install/update Craft App Suite apps on
+#               demand from ArtCraft's official signed Flatpak OCI remote
 #   godot       Godot Engine — Fedora package, updated with dnf/update-all
 #
 # Runtime toggles (after gametweaks is installed):
@@ -770,7 +770,7 @@ declare -A SECTION_DESC=(
     [upscayl]="Upscayl — AI image upscaler (Flathub)"
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
     [opencodesign]="Open CoDesign — local-first AI design workbench (latest RPM, SHA-256 verified)"
-    [artcraft]="ArtCraft Craft App Suite — 18 creative apps from ArtCraft's signed Flatpak remote"
+    [artcraft]="ArtCraft Launcher — install/update Craft App Suite apps on demand (signed Flatpak remote)"
     [discord]="Discord (official RPM, self-updating)"
     [telegram]="Telegram (Flathub)"
     [whatsapp]="ZapFast — native WhatsApp companion client (signed repo)"
@@ -793,7 +793,7 @@ declare -A SECTION_NOTICE=(
     [anvildroid]="experimental Waydroid/COD Mobile account risk; NVIDIA needs an explicit 's'; controller Guide-button overlay needs Wayland layer-shell (KDE, Hyprland, Sway), not GNOME or X11"
     [gamypad]="adds a /dev/uinput udev rule for the desktop user, downloads the phone APK from GitHub for sideloading, and creates a virtual Xbox 360 pad that anti-cheat systems may detect"
     [openxplorer]="installs from the project's own signed Flatpak remote (not Flathub); leaves your default file manager and other apps' Open/Save dialogs unchanged"
-    [artcraft]="not on Flathub: installs 18 ArtCraft suite apps from ArtCraft's own signed Flatpak OCI remote (~2.2 GB download, ~4.9 GB installed); FilmCraft is skipped if the native filmcraft RPM is already installed"
+    [artcraft]="installs only the ArtCraft Launcher from the project's own signed Flatpak OCI remote (not Flathub); apps you choose inside the launcher are installed separately"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -6020,9 +6020,9 @@ section_filmcraft() {
     # against the release API SHA-256. The filmcraft-cli MCP server ships with
     # the desktop app, so agents can drive the timeline.
     #
-    # The ArtCraft suite section also carries FilmCraft as a Flatpak; do not
-    # install both copies at once. Keep whichever channel is already present
-    # and show the manual command instead of removing anything automatically.
+    # FilmCraft may also be installed as a Flatpak through ArtCraft Launcher;
+    # do not install both copies at once. Keep whichever channel is already
+    # present and show the manual command instead of removing anything.
     if command -v flatpak >/dev/null 2>&1 &&
        flatpak list --app --columns=application 2>/dev/null |
            grep -qx 'ai.storyteller.filmcraft'; then
@@ -7290,50 +7290,20 @@ ensure_artcraft_flatpak_remote() {
 }
 
 section_artcraft() {
-    header "ARTCRAFT — Craft App Suite via ArtCraft's official Flatpak remote"
+    header "ARTCRAFT LAUNCHER — Craft App Suite apps on demand (signed Flatpak)"
 
-    # The Craft App Suite is not on Flathub; ArtCraft distributes its 18 apps
-    # through its own signed OCI Flatpak remote, whose runtime comes from
-    # Flathub. Keep the whole suite in one opt-in section (it is explicitly
-    # requested as a suite) and warn about the download size before installing.
-    warn "ArtCraft suite is not on Flathub — using ArtCraft's official signed Flatpak OCI remote (18 apps, ~2.2 GB download / ~4.9 GB installed)."
+    # ArtCraft is not on Flathub. Install only the Launcher from ArtCraft's
+    # official signed OCI Flatpak remote; the Launcher then installs and
+    # updates whichever Craft apps the user picks (including PdfCraft), so the
+    # post-install never pulls the whole 18-app suite (~4.9 GB) unasked.
+    warn "ArtCraft Launcher is not on Flathub — using ArtCraft's official signed Flatpak OCI remote. Only the Launcher is installed now; choose apps inside it."
     step "Flatpak + Flathub" ensure_flatpak
     step "ArtCraft Flatpak remote (signing key verified)" ensure_artcraft_flatpak_remote
 
-    local -a apps=(
-        ai.storyteller.anicraft
-        ai.storyteller.cadcraft
-        ai.storyteller.craft-anything
-        ai.storyteller.deckcraft
-        ai.storyteller.designcraft
-        ai.storyteller.effectcraft
-        ai.storyteller.figcraft
-        ai.storyteller.filmcraft
-        ai.storyteller.gridcraft
-        ai.storyteller.lightcraft
-        ai.storyteller.materialcraft
-        ai.storyteller.pdfcraft
-        ai.storyteller.photocraft
-        ai.storyteller.soundcraft
-        ai.storyteller.stencilcraft
-        ai.storyteller.texturecraft
-        ai.storyteller.vectorcraft
-        ai.storyteller.wordcraft
-    )
-
-    if rpm -q filmcraft >/dev/null 2>&1; then
-        warn "FilmCraft is already installed as the native RPM; skipping the Flatpak copy. Remove the RPM first to use ArtCraft's Flatpak instead: sudo dnf remove filmcraft"
-        local app
-        local -a filtered=()
-        for app in "${apps[@]}"; do
-            [[ "$app" == "ai.storyteller.filmcraft" ]] || filtered+=("$app")
-        done
-        apps=("${filtered[@]}")
-    fi
-
-    step "ArtCraft Craft App Suite (official Flatpak remote)" \
-        flatpak install -y --noninteractive artcraft-oci "${apps[@]}"
-    ok "ArtCraft apps update through flatpak update/update-all via the artcraft-oci remote."
+    step "ArtCraft Launcher (official Flatpak remote)" \
+        flatpak install -y --noninteractive artcraft-oci ai.storyteller.artcraft-launcher
+    ok "Open ArtCraft Launcher to install/update only the Craft apps you choose."
+    ok "The Launcher updates through flatpak update/update-all via the artcraft-oci remote."
 }
 
 # ---------------------------------------------------------------------------

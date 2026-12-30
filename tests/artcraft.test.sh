@@ -15,9 +15,10 @@ assert_not_contains() {
 
 bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 
-# ArtCraft is opt-in Media & creativity. It is not on Flathub; use ArtCraft's
-# official signed OCI Flatpak remote and verify the pinned key fingerprint
-# before writing the remote.
+# ArtCraft Launcher is opt-in Media & creativity. It is not on Flathub; use
+# ArtCraft's official signed OCI Flatpak remote and verify the pinned key
+# fingerprint before writing the remote. Only the Launcher is installed — not
+# the 18-app suite.
 assert_contains "$SCRIPT" 'section_artcraft() {'
 assert_contains "$SCRIPT" 'ensure_artcraft_flatpak_remote() {'
 assert_contains "$SCRIPT" 'expected="2B76741B414AAD6CD33E631213A005C0B9D7C3ED"'
@@ -25,7 +26,7 @@ assert_contains "$SCRIPT" 'https://getartcraft.com/artcraft-oci.flatpakrepo'
 assert_contains "$SCRIPT" 'gpg --show-keys --with-colons'
 assert_contains "$SCRIPT" 'base64 -d'
 assert_contains "$SCRIPT" 'flatpak remote-add --if-not-exists artcraft-oci'
-assert_contains "$SCRIPT" '[artcraft]="ArtCraft Craft App Suite — 18 creative apps from ArtCraft'"'"'s signed Flatpak remote"'
+assert_contains "$SCRIPT" '[artcraft]="ArtCraft Launcher — install/update Craft App Suite apps on demand (signed Flatpak remote)"'
 assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]artcraft([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'artcraft must be an optional section'
@@ -33,23 +34,24 @@ fi
 if grep -Eq '^DEFAULT_SECTIONS=.*artcraft' "$SCRIPT"; then
     fail 'artcraft must not be a default section'
 fi
-assert_contains "$SCRIPT" '[artcraft]="not on Flathub: installs 18 ArtCraft suite apps'
+assert_contains "$SCRIPT" '[artcraft]="installs only the ArtCraft Launcher'
 assert_contains "$README" '| `artcraft`'
-assert_contains "$README" 'not on Flathub'
+assert_contains "$README" 'ArtCraft Launcher'
+assert_contains "$README" 'not the 18-app Craft App Suite'
 assert_contains "$README" 'artcraft-oci.flatpakrepo'
 
 section=$(awk -v start="section_artcraft() {" '$0 == start { p=1 } p { print } p && /^\}/ { exit }' "$SCRIPT")
 [[ -n "$section" ]] || fail 'could not extract section_artcraft'
+assert_contains <(printf '%s\n' "$section") 'flatpak install -y --noninteractive artcraft-oci ai.storyteller.artcraft-launcher'
 for app in anicraft cadcraft craft-anything deckcraft designcraft effectcraft \
            figcraft filmcraft gridcraft lightcraft materialcraft pdfcraft \
            photocraft soundcraft stencilcraft texturecraft vectorcraft wordcraft; do
-    grep -Fq "ai.storyteller.$app" <<<"$section" ||
-        fail "ArtCraft suite is missing $app"
+    assert_not_contains <(printf '%s\n' "$section") "ai.storyteller.$app"
 done
-for excluded in ai.artcraft.app ai.storyteller.artcraft-launcher; do
-    assert_not_contains <(printf '%s\n' "$section") "$excluded"
-done
-assert_not_contains <(printf '%s\n' "$section") 'flathub ai.storyteller'
+assert_not_contains <(printf '%s\n' "$section") 'flathub artcraft-oci'
+# It must not auto-remove anything, and FilmCraft overlap handling stays manual.
+assert_not_contains <(printf '%s\n' "$section") 'flatpak uninstall'
+assert_not_contains <(printf '%s\n' "$section") 'sudo dnf remove'
 
 # FilmCraft already has its own native RPM section. Both paths keep whichever
 # channel is present and warn with the manual removal command instead of
@@ -156,7 +158,7 @@ if grep -Fq 'FLATPAK remote-add' "$ACTION_LOG"; then
     fail 'remote helper wrote a remote with a conflicting URL'
 fi
 
-# Section body: fresh machine installs all 18 suite apps from artcraft-oci.
+# Section body: fresh machine installs only the Launcher from artcraft-oci.
 run_section() {
     : > "$ACTION_LOG"; : > "$OUT_LOG"
     FAKE_NATIVE_FILMCRAFT="${1:-0}" bash -c '
@@ -171,30 +173,26 @@ run_section() {
 run_section 0
 assert_contains "$ACTION_LOG" 'ENSURE_FLATPAK'
 assert_contains "$ACTION_LOG" 'ENSURE_ARTCRAFT_REMOTE'
-assert_contains "$OUT_LOG" 'WARN ArtCraft suite is not on Flathub'
+assert_contains "$OUT_LOG" 'WARN ArtCraft Launcher is not on Flathub'
 install_line=$(grep '^FLATPAK install ' "$ACTION_LOG" | head -n1)
 [[ -n "$install_line" ]] || fail 'section_artcraft did not invoke flatpak install'
-grep -Fq 'FLATPAK install -y --noninteractive artcraft-oci ' <<<"$install_line" ||
-    fail 'section_artcraft must install from artcraft-oci'
-for app in anicraft cadcraft craft-anything deckcraft designcraft effectcraft \
-           figcraft filmcraft gridcraft lightcraft materialcraft pdfcraft \
-           photocraft soundcraft stencilcraft texturecraft vectorcraft wordcraft; do
-    grep -Fq "ai.storyteller.$app" <<<"$install_line" ||
-        fail "section_artcraft install command is missing $app"
-done
+grep -Fq 'FLATPAK install -y --noninteractive artcraft-oci ai.storyteller.artcraft-launcher' <<<"$install_line" ||
+    fail 'section_artcraft must install only the Launcher from artcraft-oci'
+if grep -Eq 'ai\.storyteller\.(anicraft|cadcraft|craft-anything|deckcraft|designcraft|effectcraft|figcraft|filmcraft|gridcraft|lightcraft|materialcraft|pdfcraft|photocraft|soundcraft|stencilcraft|texturecraft|vectorcraft|wordcraft)' <<<"$install_line"; then
+    fail 'section_artcraft must not install the 18-app suite'
+fi
 if grep -Fq 'ERR ' "$OUT_LOG"; then
     fail "section_artcraft reported an error: $(cat "$OUT_LOG")"
 fi
 
-# With the native FilmCraft RPM installed, skip only the Flatpak FilmCraft copy
-# and warn with the exact manual removal command.
+# With a native FilmCraft RPM present, the Launcher section still installs
+# only the Launcher (it never touches FilmCraft).
 run_section 1
-assert_contains "$OUT_LOG" 'WARN FilmCraft is already installed as the native RPM'
-assert_contains "$OUT_LOG" 'sudo dnf remove filmcraft'
 install_line=$(grep '^FLATPAK install ' "$ACTION_LOG" | head -n1)
-[[ -n "$install_line" ]] || fail 'section_artcraft did not invoke flatpak install with native FilmCraft'
+grep -Fq 'artcraft-oci ai.storyteller.artcraft-launcher' <<<"$install_line" ||
+    fail 'section_artcraft must install only the Launcher even with native FilmCraft'
 if grep -Fq 'ai.storyteller.filmcraft' <<<"$install_line"; then
-    fail 'section_artcraft must skip the duplicate Flatpak FilmCraft when the native RPM is present'
+    fail 'section_artcraft must not install FilmCraft'
 fi
 
 # FilmCraft section keeps the existing Flatpak instead of adding the RPM.
@@ -231,8 +229,8 @@ FAKE_FLATPAK_HAS_FILMCRAFT=0 bash -c '
 ' _ "$tmp/functions.sh" >/dev/null 2>&1 || fail 'section_filmcraft failed without the Flatpak'
 assert_contains "$ACTION_LOG" 'RPM storytold/filmcraft -linux-x86_64.rpm filmcraft.rpm'
 
-# FilmCraft duplicate and remote details are documented for users.
+# FilmCraft duplicate and launcher update details are documented for users.
 assert_contains "$README" 'FilmCraft also has its own native `filmcraft` section'
-assert_contains "$README" 'flatpak update`/`update-all` keep the apps current'
+assert_contains "$README" 'flatpak update`/`update-all` keep the Launcher current'
 
-echo 'PASS: ArtCraft suite uses its verified official Flatpak remote without duplicating FilmCraft'
+echo 'PASS: ArtCraft installs only the Launcher from its verified official Flatpak remote'

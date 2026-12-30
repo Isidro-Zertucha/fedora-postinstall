@@ -17,7 +17,7 @@ assert_not_contains() {
 # with the release-API SHA-256 digest verified before dnf sees it.
 assert_contains "$SCRIPT" 'section_alto() {'
 assert_contains "$SCRIPT" '[alto]="Alto — two-way cloud folder sync for Google Drive, OneDrive, Dropbox & more (latest RPM)"'
-assert_contains "$SCRIPT" '"discord telegram whatsapp slack quoth foliate pdf newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"'
+assert_contains "$SCRIPT" '"discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"'
 if grep -Eq '^DEFAULT_SECTIONS=.*alto' "$SCRIPT"; then
     fail 'alto must not be a default section'
 fi

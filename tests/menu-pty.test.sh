@@ -37,7 +37,7 @@ STUBS
 } > "$tmp/harness.sh"
 
 # Four rights open Gaming; eight downs put the cursor on anvildroid
-# (index 8 of 9 members). The extra keys are the ones a terminal driver can
+# (index 8 of 10 members). The extra keys are the ones a terminal driver can
 # emit: none may change the selection.
 KEYS='\e[C\e[C\e[C\e[C\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e[B\e\e[5~\e[6~\e[H\e[F\e[1;5A\e[1;5Bq'
 
@@ -54,7 +54,7 @@ for rows in 30 24 16; do
 
     rows_drawn=$(grep -Ec '^[[:space:]]*[0-9]+\) \[[ x]\]' "$tmp/frame" || true)
     case "$rows" in
-        30|24) expected_rows=9 ;;
+        30|24) expected_rows=10 ;;
         16)    expected_rows=8 ;;
     esac
     [[ "$rows_drawn" == "$expected_rows" ]] ||

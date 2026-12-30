@@ -183,7 +183,6 @@ catalog order; the headings below only make the choices easier to scan.
 | `slack` | **Slack** (Flathub, official build). Slack's Linux app is x86_64/beta upstream; Flathub keeps it current via `flatpak update`/`update-all` with no vendor RPM repo to maintain |
 | `quoth` | **Quoth**, offline private voice dictation for Linux: press a key, speak, and the text is pasted into the focused app. Installed from the signed upstream flatpakref (`dev.quoth.Quoth`), which adds Quoth's signed update remote; `update-all` keeps it current through `flatpak update`. Requires x86_64 and a Wayland session — X11 is not supported. The sandbox runs host commands for text insertion, so use it only from this trusted upstream source |
 | `foliate` | **Foliate** PDF/EPUB reader (PDF, EPUB, MOBI, FB2, CBZ, dark mode, notes) with **natural narration**: Microsoft Edge neural voices through `speech-dispatcher` and eSpeak NG offline fallback; native for mounted drives |
-| `pdfcraft` | **PdfCraft**, the single all-in-one PDF app from the ArtCraft suite: native Rust, Apache-2.0, offline, no telemetry. Reads/searches, threads comments and annotations, organizes/merges/splits pages, fills/creates forms, signs, protects/redacts, OCRs scans and exports/converts. Installs **only PdfCraft** (`ai.storyteller.pdfcraft`) from ArtCraft's official signed Flatpak remote (signing key verified) instead of the whole 18-app suite; `flatpak update`/`update-all` keep it current. **Early alpha**: existing-text editing is weak (Latin-only, font substitution), Office→PDF and `.docx` export lose layout, OCR is Latin-script only and hostile files still find crashes. Keep backups; use `onlyoffice` for existing-text editing and Office conversion. Opt-in |
 | `newsflash` | **NewsFlash** — modern GTK RSS feed reader (Flathub) |
 | `browser` | **Brave Origin** — Brave's standalone minimalist build: Shields, Chromium privacy/security patches, and none of Rewards/Wallet/VPN/Leo/News/etc. **Free on Linux.** Installed from Brave's official Fedora RPM repository (`brave-browser.repo`, `brave-origin`), so `dnf upgrade` and `update-all` keep it current. Adds a vendor repo; check its Fedora support before a system upgrade. Fedora's default browser stays Firefox; this only installs an alternative |
 | `localsend` | **LocalSend** — AirDrop-style device-to-device LAN file transfer, no account (Flathub) |
@@ -777,8 +776,8 @@ without a repository, so `dnf upgrade` cannot refresh them. `update-all` deliber
 not refresh them either: install the latest release from each project's GitHub
 releases page in the browser. `gamypad` is also installed from a latest-release AppImage and APK;
 re-run the `gamypad` section to refresh both. `godot` uses Fedora's package, so it updates with `dnf`/`update-all`.
-The ArtCraft suite and the standalone `pdfcraft` section install from ArtCraft's official signed
-Flatpak remote, so `flatpak update` (and therefore `update-all`) keeps those apps current. Morrow checks for updates when enabled in Settings
+The ArtCraft suite installs from ArtCraft's official signed Flatpak remote, so `flatpak update`
+(and therefore `update-all`) keeps those apps current. Morrow checks for updates when enabled in Settings
 → About, and the limusic AppImage updates itself in place; AnvilDroid checks them
 in Settings → Updates. Aurora is explicitly opt-in and BETA; its latest-tag risk
 is accepted by the user when installed.

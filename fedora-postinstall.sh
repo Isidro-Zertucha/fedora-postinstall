@@ -30,7 +30,7 @@
 #   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
 #           gimp, inkscape, krita, filmcraft, drift, audacity, blender, drawio,
 #           upscayl, photos, opencodesign, artcraft
-#   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
+#   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, pdfcraft, newsflash,
 #           browser, localsend, freefilesync, syncthing, alto, onlyoffice, morrow
 #   alto        Alto (Celeste successor) — desktop two-way folder sync for
 #            Google Drive, OneDrive, Dropbox, Proton Drive, Nextcloud, ownCloud
@@ -93,7 +93,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate pdfcraft newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -777,6 +777,7 @@ declare -A SECTION_DESC=(
     [slack]="Slack — team chat (Flathub)"
     [quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"
     [foliate]="Foliate PDF/e-book reader + natural narration (native)"
+    [pdfcraft]="PdfCraft — single-app open-source PDF workbench (ArtCraft Flatpak; alpha)"
     [newsflash]="NewsFlash — RSS feed reader (Flathub)"
     [browser]="Brave Origin — minimalist privacy browser (official Brave RPM repo)"
     [localsend]="LocalSend — AirDrop-style LAN file transfer (Flathub)"
@@ -814,7 +815,7 @@ MENU_CATEGORY_MEMBERS=(
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft"
-    "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
+    "discord telegram whatsapp slack quoth foliate pdfcraft newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
@@ -7334,6 +7335,27 @@ section_artcraft() {
     step "ArtCraft Craft App Suite (official Flatpak remote)" \
         flatpak install -y --noninteractive artcraft-oci "${apps[@]}"
     ok "ArtCraft apps update through flatpak update/update-all via the artcraft-oci remote."
+}
+
+# PdfCraft is the single all-in-one PDF app from the ArtCraft suite: native
+# Rust, Apache-2.0, offline, no telemetry. It is early alpha — reading,
+# comments/annotations, page organization, merge/split, forms/signing,
+# protection/redaction and OCR work, while editing existing text and
+# Office import/export are still thin. Install only PdfCraft from the same
+# signed ArtCraft remote instead of pulling the whole 4.9 GB 18-app suite;
+# it updates with flatpak update/update-all. ONLYOFFICE stays the fallback
+# for existing-text editing and Office conversions.
+section_pdfcraft() {
+    header "PDFCRAFT — single-app open-source PDF workbench (ArtCraft Flatpak; alpha)"
+
+    warn "PdfCraft is early alpha: keep copies of important PDFs; existing-text editing and Office import/export are still thin."
+    step "Flatpak + Flathub" ensure_flatpak
+    step "ArtCraft Flatpak remote (signing key verified)" ensure_artcraft_flatpak_remote
+    step "PdfCraft (standalone from the official ArtCraft remote)" \
+        flatpak install -y --noninteractive artcraft-oci ai.storyteller.pdfcraft
+    ok "One PDF app: read/comment, organize/merge/split, forms/signing, protect/redact and OCR."
+    ok "PdfCraft updates via flatpak update/update-all through the artcraft-oci remote."
+    ok "For heavy existing-text editing or Office↔PDF conversion, use ONLYOFFICE (onlyoffice section)."
 }
 
 # ---------------------------------------------------------------------------

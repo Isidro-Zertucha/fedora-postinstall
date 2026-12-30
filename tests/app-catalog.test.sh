@@ -87,7 +87,7 @@ assert_contains "$README" 'Ente Photos'
 if grep -Eqi 'collabora office|com\.collaboraoffice' "$SCRIPT" "$README"; then
     fail 'Collabora Office must be fully removed'
 fi
-assert_contains "$SCRIPT" '[onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"'
+assert_contains "$SCRIPT" '[onlyoffice]="ONLYOFFICE — OOXML-native suite + all-in-one PDF editor (Flathub)"'
 assert_contains "$README" 'ONLYOFFICE'
 
 # Upscayl is its own opt-in section, installed from Flathub.

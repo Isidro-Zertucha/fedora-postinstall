@@ -783,7 +783,7 @@ declare -A SECTION_DESC=(
     [freefilesync]="FreeFileSync + RealTimeSync — comparison-first folder sync (Flathub)"
     [syncthing]="Syncthing — continuous private sync + per-user service (Fedora repo)"
     [alto]="Alto — two-way cloud folder sync for Google Drive, OneDrive, Dropbox & more (latest RPM)"
-    [onlyoffice]="ONLYOFFICE — OOXML-native suite (Flathub)"
+    [onlyoffice]="ONLYOFFICE — OOXML-native suite + all-in-one PDF editor (Flathub)"
     [morrow]="Morrow — local-first notes/PKM workspace replacing Obsidian (self-updating AppImage)"
 )
 
@@ -7140,7 +7140,7 @@ warn_libreoffice_overlap() {
 }
 
 section_onlyoffice() {
-    header "ONLYOFFICE — OOXML-native office suite (Flathub)"
+    header "ONLYOFFICE — OOXML-native suite + all-in-one PDF editor (Flathub)"
 
     warn_libreoffice_overlap
 
@@ -7149,7 +7149,9 @@ section_onlyoffice() {
         flatpak install -y --noninteractive flathub org.onlyoffice.desktopeditors
 
     ok "Native OOXML engine — the suite to reach for when a .docx has to come back"
-    ok "out looking the way it went in. Also edits PDFs and diagrams."
+    ok "out looking the way it went in. Also edits diagrams."
+    ok "One PDF app: edit text/images, annotate, fill forms, merge/split, compress,"
+    ok "protect, redact and convert PDFs — no separate PDF toolkit needed."
     ok "Works fully offline; the cloud/collaboration side is opt-in, not required."
 }
 

@@ -189,7 +189,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `freefilesync` | **FreeFileSync + RealTimeSync** — comparison-first folder synchronization (Flathub) |
 | `syncthing` | **Syncthing** — continuous private sync across your own devices from Fedora’s repo, enabled per-user at boot (web UI at `localhost:8384`) |
 | `alto` | **Alto**, the Celeste successor: a desktop GUI for **two-way folder sync** across Google Drive, Dropbox, OneDrive, Proton Drive, Nextcloud, ownCloud, Jottacloud and WebDAV. Built on rclone’s remote-control API with its own bundled rclone, and supports custom OAuth clients for Google Drive and Dropbox. Fedora has no official package or Flatpak yet and upstream’s Snap channel needs snapd, so this installs the latest x86_64 `.rpm` from GitHub Releases with SHA-256 verification from the release API — no vendor repo. Re-run the section or install the latest release to update; `update-all` does not refresh it. If an Alto Snap install is detected, the script prints the exact manual command (`sudo snap remove alto`) instead of removing it |
-| `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub). See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
+| `onlyoffice` | ONLYOFFICE Desktop Editors (Flathub) — OOXML-native office suite **and the single all-in-one PDF app**: edit PDF text/images, annotate/draw, fill forms, merge/split/compress/protect/redact and convert to/from Office formats, fully offline. See [Office suite: why ONLYOFFICE only](#office-suite-why-onlyoffice-only) |
 | `morrow` | **Morrow**, a local-first notes/PKM workspace that replaces Obsidian and opens existing Obsidian vaults. Latest GitHub release AppImage with SHA-256 verification from the release API, installed as `~/AppImages/Morrow.AppImage` with a `~/.local/bin/morrow` shortcut and its own desktop entry/icon in your user directories. The AppImage updates itself in place from Settings → About, so it lives in a user-writable folder; FUSE 2 is installed when needed |
 ### AnvilDroid / COD Mobile (optional `anvildroid` section)
 
@@ -589,8 +589,11 @@ ONLYOFFICE is the only extra suite offered here because it earns it on the one t
 cannot do cleanly: OOXML is its **native** format. `.docx`, `.xlsx` and `.pptx` files are read and
 written directly instead of being converted to ODF on open and back out on save — the round-trip
 where tracked changes, form fields and pivot-table layout get mangled in files that came from
-Microsoft Office. Its ribbon UI is also the shortest retraining path off Office 365, and it edits
-PDFs and diagrams as well.
+Microsoft Office. Its ribbon UI is also the shortest retraining path off Office 365, and it is the
+single all-in-one PDF app here: edit PDF text/images, annotate/draw, fill forms,
+merge/split/compress/protect/redact and convert, all offline. That is why the script does not ship
+a bundle of separate PDF utilities such as PDF Arranger, Xournal++ or OCRmyPDF; the lightweight
+reader is the desktop's built-in viewer (Okular on KDE), and ONLYOFFICE covers the rest.
 
 The section stays opt-in and warns when Fedora's LibreOffice is already installed so you can set
 the default application per file type. A LibreOffice-derived second suite was considered and

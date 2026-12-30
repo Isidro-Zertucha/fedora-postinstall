@@ -30,7 +30,7 @@
 #   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
 #           gimp, inkscape, krita, filmcraft, drift, audacity, blender, drawio,
 #           upscayl, photos, opencodesign, artcraft
-#   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
+#   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, pdf, newsflash,
 #           browser, localsend, freefilesync, syncthing, alto, onlyoffice, morrow
 #   alto        Alto (Celeste successor) — desktop two-way folder sync for
 #            Google Drive, OneDrive, Dropbox, Proton Drive, Nextcloud, ownCloud
@@ -93,7 +93,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate pdf newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -777,6 +777,7 @@ declare -A SECTION_DESC=(
     [slack]="Slack — team chat (Flathub)"
     [quoth]="Quoth — offline private voice dictation (signed Flatpak, Wayland x86_64)"
     [foliate]="Foliate PDF/e-book reader + natural narration (native)"
+    [pdf]="PDF toolkit — Okular reader/annotator, PDF Arranger, Xournal++ and OCRmyPDF"
     [newsflash]="NewsFlash — RSS feed reader (Flathub)"
     [browser]="Brave Origin — minimalist privacy browser (official Brave RPM repo)"
     [localsend]="LocalSend — AirDrop-style LAN file transfer (Flathub)"
@@ -814,7 +815,7 @@ MENU_CATEGORY_MEMBERS=(
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad"
     "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft"
-    "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
+    "discord telegram whatsapp slack quoth foliate pdf newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
 )
 
 # Help text. Deliberately NOT parsed out of the file's own header: run remotely
@@ -6521,6 +6522,28 @@ DisableAutoSpawn
 # --- fedora-postinstall: end edge-tts ---
 EDGE_TTS_MAIN
     fi
+}
+
+# Adobe Acrobat Reader has no maintained Linux build: Flathub's
+# com.adobe.Reader is the 2013 9.5.5 release. PDFgear is free but ships
+# Windows, macOS, iOS and Android only, with no Linux desktop app. The
+# practical Linux replacement is a set of focused native tools that update
+# with Fedora: Okular for reading/annotating/forms/signatures, PDF Arranger
+# for page operations, Xournal++ for pen notes and signing, and OCRmyPDF for
+# searchable scans. PDF text/image editing and PDF↔Office conversion stay in
+# ONLYOFFICE, which has its own section. Nothing here changes the default
+# PDF handler.
+section_pdf() {
+    header "PDF — reader, page organizer, handwriting and OCR"
+
+    step "Okular + PDF Arranger + Xournal++ + OCRmyPDF (Fedora repos)" \
+        dnf -y install okular pdfarranger xournalpp ocrmypdf \
+            tesseract-langpack-spa poppler-utils qpdf
+
+    ok "Okular: read, search, highlight/annotate, fill forms and sign (closest free Acrobat Reader)."
+    ok "PDF Arranger: merge, split, crop and reorder pages; Xournal++: pen notes and freehand signing."
+    ok "OCRmyPDF adds a searchable text layer to scans (English + Spanish Tesseract)."
+    ok "Edit PDF text/images or convert to Office with ONLYOFFICE (onlyoffice section)."
 }
 
 section_foliate() {

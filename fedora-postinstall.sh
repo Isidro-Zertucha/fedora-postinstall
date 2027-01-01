@@ -28,7 +28,7 @@
 #           tweaks), heroic, aurora, heronite, fastclient, fullsteam, nexus,
 #           anvildroid, gamypad
 #   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
-#           gimp, inkscape, krita, filmcraft, drift, audacity, blender, drawio,
+#           gimp, inkscape, krita, filmcraft, hyperframes, drift, audacity, blender, drawio,
 #           upscayl, photos, opencodesign, artcraft
 #   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
 #           browser, localsend, freefilesync, syncthing, alto, onlyoffice, morrow
@@ -45,6 +45,8 @@
 #               release official Fedora RPM, SHA-256 verified
 #   opencodesign Open CoDesign — local-first AI design workbench; latest GitHub
 #               release x86_64 RPM, SHA-256 verified
+#   hyperframes HyperFrames — HTML-to-MP4 motion graphics CLI + agent skills
+#               (Node.js 22.19+, npm global, full ffmpeg)
 #   artcraft    ArtCraft Launcher — install/update Craft App Suite apps on
 #               demand from ArtCraft's official signed Flatpak OCI remote
 #   godot       Godot Engine — Fedora package, updated with dnf/update-all
@@ -93,7 +95,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -763,6 +765,7 @@ declare -A SECTION_DESC=(
     [inkscape]="Inkscape — vector graphics editor (Flathub)"
     [krita]="Krita — digital painting/animation (Flathub)"
     [filmcraft]="FilmCraft — Premiere-style video editor + MCP (latest RPM)"
+    [hyperframes]="HyperFrames — HTML-to-MP4 motion graphics CLI + agent skills (npm)"
     [drift]="Drift — quick-export video editor (Flathub)"
     [audacity]="Audacity — audio editor (Flathub)"
     [blender]="Blender — 3D creation suite (Flathub)"
@@ -813,7 +816,7 @@ MENU_CATEGORY_MEMBERS=(
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad"
-    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft"
+    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
 )
 
@@ -6033,6 +6036,77 @@ section_filmcraft() {
     step "FilmCraft (latest release, SHA-256 verified)" \
         install_latest_github_rpm "storytold/filmcraft" "-linux-x86_64.rpm" "filmcraft.rpm"
     ok "$UPDATE_NOTICE"
+}
+
+# HyperFrames requires Node.js >= 22.19 and npm. Check the runtime rather than
+# assuming the Fedora package is new enough; print the parsed version for the
+# error message so users know what to upgrade.
+hyperframes_node_version() {
+    local v
+    v=$(node --version 2>/dev/null) || return 1
+    v=${v#v}
+    printf '%s\n' "$v"
+}
+
+hyperframes_node_ok() {
+    local v major minor
+    v=$(hyperframes_node_version) || return 1
+    [[ "$v" =~ ^([0-9]+)\.([0-9]+) ]] || return 1
+    major=${BASH_REMATCH[1]}
+    minor=${BASH_REMATCH[2]}
+    (( major > 22 || (major == 22 && minor >= 19) ))
+}
+
+section_hyperframes() {
+    header "HYPERFRAMES — HTML-to-MP4 motion graphics + agent skills (npm)"
+
+    # HyperFrames (HeyGen, Apache-2.0) renders deterministic motion graphics
+    # from HTML/CSS/JS with headless Chrome and FFmpeg. It complements
+    # FilmCraft: agents author the composition here, then FilmCraft imports and
+    # edits the render. Needs Node.js >= 22.19, npm and full FFmpeg; the CLI
+    # downloads its own headless Chrome on first render (~300 MB cache).
+    if ! hyperframes_node_ok || ! command -v npm >/dev/null 2>&1; then
+        step "Node.js 22.19+ + npm (Fedora package)" dnf -y install nodejs npm
+    fi
+    if ! hyperframes_node_ok; then
+        err "HyperFrames needs Node.js >= 22.19; found $(hyperframes_node_version || echo none)"
+        warn "Install a newer Node (for example the nvm section, then nvm install --lts) and re-run this section."
+        FAILED_STEPS+=("hyperframes (Node.js >= 22.19 required)")
+        return
+    fi
+    if ! command -v npm >/dev/null 2>&1; then
+        err "HyperFrames needs npm; install it (dnf install npm) and re-run this section."
+        FAILED_STEPS+=("hyperframes (npm missing)")
+        return
+    fi
+
+    if rpm -q ffmpeg-free >/dev/null 2>&1; then
+        step "Swap ffmpeg-free → ffmpeg (full)" \
+            dnf -y swap ffmpeg-free ffmpeg --allowerasing
+    elif ! command -v ffmpeg >/dev/null 2>&1; then
+        step "Install full ffmpeg" dnf -y install ffmpeg --allowerasing
+    fi
+
+    step "HyperFrames CLI (npm global, latest)" npm install -g hyperframes
+
+    if [[ -z "${REAL_HOME:-}" || ! -d "$REAL_HOME" ]]; then
+        warn "No home directory for $REAL_USER — skipping HyperFrames agent skills"
+        FAILED_STEPS+=("hyperframes (no home directory for $REAL_USER)")
+        return
+    fi
+
+    # `skills update` installs the core set matching this CLI into the user's
+    # agent skill folders (~/.agents/skills, plus ~/.claude/skills if present).
+    # Run it as the user so the files are user-owned, and use the absolute
+    # binary path because sudo PATHs can differ.
+    local hf_bin
+    hf_bin=$(command -v hyperframes 2>/dev/null || echo /usr/local/bin/hyperframes)
+    step "HyperFrames core agent skills ($REAL_USER)" \
+        as_user "HOME='$REAL_HOME' '$hf_bin' skills update"
+
+    ok "CLI: hyperframes init/preview/lint/check/render · skills in ~/.agents/skills (+ ~/.claude/skills if present)"
+    ok "First render downloads Chrome headless shell; verify with: hyperframes doctor"
+    ok "Update manually: npm install -g hyperframes && hyperframes skills update (update-all does not refresh npm globals)."
 }
 
 section_drift() {

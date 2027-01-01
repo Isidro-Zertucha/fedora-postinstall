@@ -27,7 +27,7 @@ assert_contains "$SCRIPT" 'gpg --show-keys --with-colons'
 assert_contains "$SCRIPT" 'base64 -d'
 assert_contains "$SCRIPT" 'flatpak remote-add --if-not-exists artcraft-oci'
 assert_contains "$SCRIPT" '[artcraft]="ArtCraft Launcher — install/update Craft App Suite apps on demand (signed Flatpak remote)"'
-assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft drift audacity blender drawio upscayl photos opencodesign artcraft"'
+assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]artcraft([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'artcraft must be an optional section'
 fi

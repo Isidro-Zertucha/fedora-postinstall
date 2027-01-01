@@ -164,6 +164,7 @@ catalog order; the headings below only make the choices easier to scan.
 | `inkscape` | **Inkscape** — vector graphics editor (Flathub) |
 | `krita` | **Krita** — tablet-first digital painting and animation (Flathub) |
 | `filmcraft` | **FilmCraft** — open-source Premiere-style video editor ([storytold/filmcraft](https://github.com/storytold/filmcraft)) with a built-in MCP server for AI agents. Latest GitHub release RPM with SHA-256 verification from the release API; ships `filmcraft-cli` |
+| `hyperframes` | **HyperFrames** ([heygen-com/hyperframes](https://github.com/heygen-com/hyperframes), Apache-2.0) — HTML-to-MP4 motion graphics rendered by headless Chrome + FFmpeg, with agent skills for Claude Code/Codex/OpenCode. Installs Node.js 22.19+ and npm if missing, full `ffmpeg`, the latest `hyperframes` CLI globally, and the core agent skills for the invoking user (`~/.agents/skills`, plus `~/.claude/skills` when present). Complements FilmCraft: agents author motion graphics as code, then import the MP4 into FilmCraft. First render downloads its headless Chrome shell (~300 MB); `update-all` does not refresh npm globals, so re-run the section or `npm install -g hyperframes && hyperframes skills update` to update |
 | `drift` | **Drift** — quick-export Qt6/FFmpeg video editor for Reels/Shorts and game clips (Flathub) |
 | `audacity` | **Audacity** — audio editor (Flathub) |
 | `blender` | **Blender** — 3D creation suite (Flathub) |

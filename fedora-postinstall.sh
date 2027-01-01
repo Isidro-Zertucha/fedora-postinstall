@@ -13,7 +13,7 @@
 # Optional sections (only with --with, or pick them in the interactive picker):
 #   The catalog is intentionally granular: applications and tools are individual
 #   checkboxes; only drivers, tweaks and coherent packages stay grouped.
-#   System: base, codecs, snapper, virt, tailscale, protonvpn, privacy, net-merge
+#   System: base, codecs, snapper, virt, tailscale, protonvpn, privacy, net-merge, kudu
 #   Hardware: nvidia, automount, battery, legion, asus, solaar, piper, openrgb,
 #           input-remapper, openmouse, printing
 #   Desktop & info: flatpak, flatseal, warehouse, gearlever, extension-manager,
@@ -51,6 +51,8 @@
 #               (signed dnf repo from pkg.net-merge.org)
 #   neutron     Neutron/Collider (BETA) — run your licensed Adobe CC apps on Linux
 #               (Wayland + GPU; own Adobe subscription)
+#   kudu        Kudu — all-in-one system cleaner, disk analyzer and privacy tools
+#               (MIT AppImage, self-updating; optional paid Cloud not configured)
 #   artcraft    ArtCraft Launcher — install/update Craft App Suite apps on
 #               demand from ArtCraft's official signed Flatpak OCI remote
 #   godot       Godot Engine — Fedora package, updated with dnf/update-all
@@ -99,7 +101,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn net-merge battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow neutron)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn net-merge battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow neutron kudu)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -780,6 +782,7 @@ declare -A SECTION_DESC=(
     [opencodesign]="Open CoDesign — local-first AI design workbench (latest RPM, SHA-256 verified)"
     [artcraft]="ArtCraft Launcher — install/update Craft App Suite apps on demand (signed Flatpak remote)"
     [neutron]="Neutron/Collider — run your licensed Adobe CC apps on Linux (BETA; Wayland + GPU; own Adobe subscription)"
+    [kudu]="Kudu — all-in-one system cleaner, disk analyzer and privacy tools (MIT AppImage)"
     [discord]="Discord (official RPM, self-updating)"
     [telegram]="Telegram (Flathub)"
     [whatsapp]="ZapFast — native WhatsApp companion client (signed repo)"
@@ -805,6 +808,7 @@ declare -A SECTION_NOTICE=(
     [artcraft]="installs only the ArtCraft Launcher from the project's own signed Flatpak OCI remote (not Flathub); apps you choose inside the launcher are installed separately"
     [net-merge]="adds a vendor dnf repo (pkg.net-merge.org); does nothing with a VPN app on the same computer, websites may see different public IPs, and phone tethering uses mobile data"
     [neutron]="BETA Wine-based compatibility layer for Adobe CC; needs your own paid Adobe subscription, Wayland + GPU and 32-bit libs; only download from neutronproject.org or github.com/Nico-LaFoucate (a fake copy on GitHub has malware)"
+    [kudu]="AppImage self-updates from GitHub; the GUI cannot elevate, so system-wide caches need sudo; optional Kudu Cloud is paid and not configured; this section does not schedule automatic cleanups"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -819,7 +823,7 @@ MENU_CATEGORY_NAMES=(
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
-    "base codecs snapper virt tailscale protonvpn privacy net-merge"
+    "base codecs snapper virt tailscale protonvpn privacy net-merge kudu"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot"
@@ -7490,6 +7494,63 @@ section_neutron() {
     ok "First run: open Collider (~/.local/bin/collider or ~/AppImages/Collider.AppImage) and click 'Set up'. Setup downloads Neutron's engine/Wine runtime, Mud Hut and Adobe's installer (~3 GB), then adds Collider to your app menu."
     ok "Install Photoshop/Premiere/After Effects inside Collider (from Adobe with your subscription, or from an offline/existing Windows install). Dynamic Link works when Premiere and After Effects share a prefix."
     ok "Updates: Collider > Update Neutron and its Adobe app update checks; update-all does not refresh Neutron/Collider."
+}
+
+section_kudu() {
+    header "KUDU — all-in-one system cleaner, disk analyzer and privacy tools (AppImage)"
+
+    # Kudu (AdventDevInc, MIT) is an Electron maintenance suite: cleaner with
+    # transparent JSON rules, preview/risk levels/receipts, uninstaller, disk
+    # analyzer, startup manager, network/privacy cleanup, software updater,
+    # performance monitor and a lightweight malware scanner. Install the
+    # official x64 AppImage from GitHub Releases with the release-API SHA-256
+    # digest. Its AppImage self-updates via electron-updater; update-all does
+    # not refresh it.
+    warn "Kudu is a space/cleanup tool, not a speed-up or an antivirus. On Linux the registry cleaner, debloater, game mode and driver updates are Windows-only; the GUI cannot elevate, so system-wide caches need sudo ~/.local/bin/kudu --cli."
+    warn "Kudu Cloud is an optional paid service (\$5/device/month) and is not configured here. Do not enable scheduled auto-cleanup without reviewing its rules; nothing is scheduled or cleaned by this section."
+    warn "It is an Electron AppImage (~160 MB, higher RAM than BleachBit). For CLI maintenance on Fedora, dnf/flatpak/journalctl remain the native route."
+
+    step "FUSE 2 for AppImages" dnf -y install fuse fuse-libs
+    step "Kudu (latest AppImage, SHA-256 verified)" \
+        install_latest_github_appimage_user "AdventDevInc/kudu" \
+        "-x86_64.AppImage" "$REAL_HOME/AppImages/Kudu.AppImage"
+
+    local group tmp desktop icon
+    group=$(id -gn "$REAL_USER")
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$REAL_HOME/.local/bin"
+    ln -sfn "$REAL_HOME/AppImages/Kudu.AppImage" "$REAL_HOME/.local/bin/kudu"
+
+    # The AppImage ships its .desktop entry and icon; copy them into the user's
+    # app menu and rewrite Exec so the launcher follows the installed AppImage
+    # across self-updates.
+    tmp=$(mktemp -d)
+    if step "Kudu desktop assets (from the verified AppImage)" \
+        bash -c "cd \"\$1\" && \"\$2\" --appimage-extract >/dev/null 2>&1" bash "$tmp" \
+        "$REAL_HOME/AppImages/Kudu.AppImage"; then
+        desktop=$(find "$tmp/squashfs-root" -maxdepth 4 -name '*.desktop' 2>/dev/null | head -n1)
+        icon=$(find "$tmp/squashfs-root" -type f -name '*.png' 2>/dev/null | head -n1)
+        if [[ -n "$desktop" ]]; then
+            awk -v exe="$REAL_HOME/AppImages/Kudu.AppImage" \
+                '$0 ~ /^Exec=/ { print "Exec=" exe; next } { print }' \
+                "$desktop" > "$tmp/kudu.desktop"
+            if [[ -n "$icon" ]]; then
+                step "Kudu icon" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                    "$icon" "$REAL_HOME/.local/share/icons/hicolor/256x256/apps/kudu.png"
+                sed -i "s|^Icon=.*|Icon=$REAL_HOME/.local/share/icons/hicolor/256x256/apps/kudu.png|" \
+                    "$tmp/kudu.desktop"
+            fi
+            step "Kudu desktop entry" install -D -o "$REAL_USER" -g "$group" -m 0644 \
+                "$tmp/kudu.desktop" "$REAL_HOME/.local/share/applications/kudu.desktop"
+        else
+            warn "Kudu AppImage did not expose a desktop entry; launch it with ~/.local/bin/kudu."
+        fi
+    else
+        warn "Kudu AppImage did not expose its desktop assets; launch it with ~/.local/bin/kudu."
+    fi
+    rm -rf "$tmp"
+
+    ok "Launch Kudu from your app menu or ~/.local/bin/kudu; for system caches run: sudo ~/.local/bin/kudu --cli"
+    ok "Kudu self-updates from GitHub (AppImage); update-all does not refresh it — re-run this section to update now."
 }
 
 # ---------------------------------------------------------------------------

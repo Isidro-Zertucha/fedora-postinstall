@@ -20,7 +20,7 @@ bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 assert_contains "$SCRIPT" 'ensure_net_merge_repo() {'
 assert_contains "$SCRIPT" 'section_net-merge() {'
 assert_contains "$SCRIPT" '[net-merge]="net-merge — combine Wi-Fi, Ethernet and phone tethering (signed dnf repo)"'
-assert_contains "$SCRIPT" '"base codecs snapper virt tailscale protonvpn privacy net-merge"'
+assert_contains "$SCRIPT" '"base codecs snapper virt tailscale protonvpn privacy net-merge kudu"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]protonvpn[[:space:]]net-merge([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'net-merge must be an optional section right after protonvpn'
 fi

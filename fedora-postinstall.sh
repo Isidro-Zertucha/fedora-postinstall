@@ -13,7 +13,7 @@
 # Optional sections (only with --with, or pick them in the interactive picker):
 #   The catalog is intentionally granular: applications and tools are individual
 #   checkboxes; only drivers, tweaks and coherent packages stay grouped.
-#   System: base, codecs, snapper, virt, tailscale, protonvpn, privacy
+#   System: base, codecs, snapper, virt, tailscale, protonvpn, privacy, net-merge
 #   Hardware: nvidia, automount, battery, legion, asus, solaar, piper, openrgb,
 #           input-remapper, openmouse, printing
 #   Desktop & info: flatpak, flatseal, warehouse, gearlever, extension-manager,
@@ -47,6 +47,8 @@
 #               release x86_64 RPM, SHA-256 verified
 #   hyperframes HyperFrames — HTML-to-MP4 motion graphics CLI + agent skills
 #               (Node.js 22.19+, npm global, full ffmpeg)
+#   net-merge   net-merge — load-balance Wi-Fi/Ethernet/tethering at once
+#               (signed dnf repo from pkg.net-merge.org)
 #   artcraft    ArtCraft Launcher — install/update Craft App Suite apps on
 #               demand from ArtCraft's official signed Flatpak OCI remote
 #   godot       Godot Engine — Fedora package, updated with dnf/update-all
@@ -95,7 +97,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn net-merge battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -693,6 +695,7 @@ declare -A SECTION_DESC=(
     [automount]="Labeled internal BTRFS/ext4 drives ready at boot (no fstab edit)"
     [tailscale]="Tailscale mesh VPN from Fedora repos + Trayscale GUI/tray for your user"
     [protonvpn]="Proton VPN GUI + CLI from Proton's official Fedora repo (Stealth capable)"
+    [net-merge]="net-merge — combine Wi-Fi, Ethernet and phone tethering (signed dnf repo)"
     [battery]="charge cap at 80% — any vendor, persists reboot/resume"
     [legion]="Lenovo Legion power modes (native kernel check)"
     [asus]="asusctl + supergfxctl + rog-control-center + keyboard backlight (ASUS laptops)"
@@ -797,6 +800,7 @@ declare -A SECTION_NOTICE=(
     [gamypad]="adds a /dev/uinput udev rule for the desktop user, downloads the phone APK from GitHub for sideloading, and creates a virtual Xbox 360 pad that anti-cheat systems may detect"
     [openxplorer]="installs from the project's own signed Flatpak remote (not Flathub); leaves your default file manager and other apps' Open/Save dialogs unchanged"
     [artcraft]="installs only the ArtCraft Launcher from the project's own signed Flatpak OCI remote (not Flathub); apps you choose inside the launcher are installed separately"
+    [net-merge]="adds a vendor dnf repo (pkg.net-merge.org); does nothing with a VPN app on the same computer, websites may see different public IPs, and phone tethering uses mobile data"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -811,7 +815,7 @@ MENU_CATEGORY_NAMES=(
     "Productivity"
 )
 MENU_CATEGORY_MEMBERS=(
-    "base codecs snapper virt tailscale protonvpn privacy"
+    "base codecs snapper virt tailscale protonvpn privacy net-merge"
     "nvidia automount battery legion asus solaar piper openrgb input-remapper openmouse printing"
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot"
@@ -7046,6 +7050,67 @@ section_protonvpn() {
     fi
 
     warn "Tray icon: on KDE Plasma it appears natively; on GNOME install libappindicator-gtk3 gnome-shell-extension-appindicator gnome-extensions-app and enable AppIndicator Support."
+}
+
+# net-merge publishes RPM packages from its own signed repo (repo_gpgcheck=1).
+# The key fingerprint is checked before rpm --import, like Proton/Plenty, and
+# the local key file is wired into the repo config.
+ensure_net_merge_repo() {
+    local expected="0168C7AB77721656904811AE904F61E7F4F1C2A1"
+    local actual="" tmp="" key_file="/etc/pki/rpm-gpg/RPM-GPG-KEY-net-merge"
+    local repo_file="/etc/yum.repos.d/net-merge.repo"
+    local key_url="https://pkg.net-merge.org/rpm/key.asc"
+    local repo_url="https://pkg.net-merge.org/rpm/net-merge.repo"
+
+    if [[ -f "$repo_file" ]] && rpm -q gpg-pubkey-f4f1c2a1 >/dev/null 2>&1; then
+        return 0
+    fi
+
+    command -v gpg >/dev/null 2>&1 || dnf -y install gnupg2
+
+    tmp=$(mktemp -d) || return 1
+    if ! curl -fsSL "$key_url" -o "$tmp/key.asc"; then
+        err "Could not download the net-merge signing key from $key_url"
+        rm -rf "$tmp"
+        return 1
+    fi
+    actual=$(gpg --show-keys --with-colons "$tmp/key.asc" |
+        awk -F: '$1 == "fpr" { print $10; exit }' | tr -d '[:space:]')
+    if [[ "$actual" != "$expected" ]]; then
+        err "net-merge signing key fingerprint mismatch: expected $expected, got ${actual:-none}"
+        warn "No key was imported and no repo was written."
+        rm -rf "$tmp"
+        return 1
+    fi
+
+    install -d -m 0755 /etc/pki/rpm-gpg
+    install -m 0644 "$tmp/key.asc" "$key_file"
+    rpm --import "$key_file"
+
+    curl -fsSL "$repo_url" -o "$tmp/net-merge.repo" || {
+        err "Could not download the net-merge repo config from $repo_url"
+        rm -rf "$tmp"
+        return 1
+    }
+    grep -q '^repo_gpgcheck *= *1' "$tmp/net-merge.repo" ||
+        { err "net-merge repo config does not enforce repo_gpgcheck=1; refusing to install it."; rm -rf "$tmp"; return 1; }
+    sed -i "s|^gpgkey *=.*|gpgkey=file://$key_file|" "$tmp/net-merge.repo"
+    install -m 0644 "$tmp/net-merge.repo" "$repo_file"
+    rm -rf "$tmp"
+}
+
+section_net-merge() {
+    header "NET-MERGE — combine Wi-Fi, Ethernet and phone tethering (signed dnf repo)"
+
+    warn "net-merge load-balances new connections across links that have a default route. It does not speed up a single connection and does nothing if both links share one router/ISP."
+    warn "Turn off VPN apps on this computer while using it (ProtonVPN/Tailscale/WireGuard take all traffic); websites may see different public IPs, and phone tethering uses mobile data."
+    warn "It creates a TUN interface and needs CAP_NET_ADMIN/CAP_NET_RAW (setcap). If the firewall blocks it: firewall-cmd --zone=trusted --add-interface=net-merge"
+    step "net-merge repo (signed, key fingerprint verified)" ensure_net_merge_repo
+    step "net-merge (multi-connection load balancer)" dnf -y install net-merge
+    ok "Start it from the tray (net-merge tray) or enable 'Start at Sign-In' in its menu."
+    ok "ISP lookups can be turned off with: net-merge isp-names off"
+    ok "Updates with dnf/update-all via pkg.net-merge.org"
+    ok "For a private LAN plus an extra internet link instead, use NetworkManager 'Use this connection only for resources on its network' (ipv4.never-default yes); do not use net-merge for that."
 }
 
 section_fastclient() {

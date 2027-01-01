@@ -29,7 +29,7 @@
 #           anvildroid, gamypad
 #   Media & creativity: vlc, easyeffects, aptx, streaming, ytdlgui, limusic,
 #           gimp, inkscape, krita, filmcraft, hyperframes, drift, audacity, blender, drawio,
-#           upscayl, photos, opencodesign, artcraft
+#           upscayl, photos, opencodesign, artcraft, neutron
 #   Productivity: discord, telegram, whatsapp, slack, quoth, foliate, newsflash,
 #           browser, localsend, freefilesync, syncthing, alto, onlyoffice, morrow
 #   alto        Alto (Celeste successor) — desktop two-way folder sync for
@@ -49,6 +49,8 @@
 #               (Node.js 22.19+, npm global, full ffmpeg)
 #   net-merge   net-merge — load-balance Wi-Fi/Ethernet/tethering at once
 #               (signed dnf repo from pkg.net-merge.org)
+#   neutron     Neutron/Collider (BETA) — run your licensed Adobe CC apps on Linux
+#               (Wayland + GPU; own Adobe subscription)
 #   artcraft    ArtCraft Launcher — install/update Craft App Suite apps on
 #               demand from ArtCraft's official signed Flatpak OCI remote
 #   godot       Godot Engine — Fedora package, updated with dnf/update-all
@@ -97,7 +99,7 @@ LOG_FILE="/var/log/fedora-postinstall.log"
 REPO_RAW="https://raw.githubusercontent.com/Isidro-Zertucha/fedora-postinstall/main/fedora-postinstall.sh"
 UPDATE_NOTICE="update-all does not refresh this app; install the latest release from the project GitHub releases page."
 DEFAULT_SECTIONS=(base codecs nvidia flatpak snapper virt)
-OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn net-merge battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow)
+OPTIONAL_SECTIONS=(privacy automount tailscale protonvpn net-merge battery legion asus solaar piper openrgb input-remapper openmouse printing flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow neutron)
 
 # Encrypted DNS providers for the optional `privacy` section. Each value is the
 # systemd-resolved DNS= list; the #hostname suffix is what lets resolved verify
@@ -777,6 +779,7 @@ declare -A SECTION_DESC=(
     [photos]="Ente Photos — end-to-end encrypted photo backup (Flathub)"
     [opencodesign]="Open CoDesign — local-first AI design workbench (latest RPM, SHA-256 verified)"
     [artcraft]="ArtCraft Launcher — install/update Craft App Suite apps on demand (signed Flatpak remote)"
+    [neutron]="Neutron/Collider — run your licensed Adobe CC apps on Linux (BETA; Wayland + GPU; own Adobe subscription)"
     [discord]="Discord (official RPM, self-updating)"
     [telegram]="Telegram (Flathub)"
     [whatsapp]="ZapFast — native WhatsApp companion client (signed repo)"
@@ -801,6 +804,7 @@ declare -A SECTION_NOTICE=(
     [openxplorer]="installs from the project's own signed Flatpak remote (not Flathub); leaves your default file manager and other apps' Open/Save dialogs unchanged"
     [artcraft]="installs only the ArtCraft Launcher from the project's own signed Flatpak OCI remote (not Flathub); apps you choose inside the launcher are installed separately"
     [net-merge]="adds a vendor dnf repo (pkg.net-merge.org); does nothing with a VPN app on the same computer, websites may see different public IPs, and phone tethering uses mobile data"
+    [neutron]="BETA Wine-based compatibility layer for Adobe CC; needs your own paid Adobe subscription, Wayland + GPU and 32-bit libs; only download from neutronproject.org or github.com/Nico-LaFoucate (a fake copy on GitHub has malware)"
 )
 
 # Category order used only by the interactive picker. Execution order stays in
@@ -820,7 +824,7 @@ MENU_CATEGORY_MEMBERS=(
     "flatpak flatseal warehouse gearlever extension-manager appearance mycomputer mousam gsconnect aura disk-usage gnome-tweaks archives fonts fastfetch tldr wl-clipboard mission-center openxplorer"
     "cli-tools podman distrobox nvm uv go rust fvm javm vscode dbeaver orca opencode claude codex cli-anything agent-skills agent-pipeline agent-guardrails engram context7 android-sdk kotlin deskdive godot"
     "steam gametweaks heroic aurora heronite fastclient fullsteam nexus anvildroid gamypad"
-    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft"
+    "vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft neutron"
     "discord telegram whatsapp slack quoth foliate newsflash browser localsend freefilesync syncthing alto onlyoffice morrow"
 )
 
@@ -7443,6 +7447,49 @@ section_artcraft() {
         flatpak install -y --noninteractive artcraft-oci ai.storyteller.artcraft-launcher
     ok "Open ArtCraft Launcher to install/update only the Craft apps you choose."
     ok "The Launcher updates through flatpak update/update-all via the artcraft-oci remote."
+}
+
+section_neutron() {
+    header "NEUTRON / COLLIDER — run your licensed Adobe CC apps on Linux (BETA)"
+
+    # Neutron is a patched Wine runtime for Adobe Creative Cloud (Photoshop,
+    # Premiere Pro, After Effects, Lightroom Classic, Illustrator, InDesign,
+    # Audition, Media Encoder, Animate) and some other Windows creative apps.
+    # It is NOT a license workaround: you need your own paid Adobe subscription
+    # and sign in inside the Adobe apps. Install only Collider (the launcher,
+    # Apache-2.0) from the official GitHub release with the release-API SHA-256
+    # digest; its Setup button downloads the Neutron engine/runtime, Mud Hut
+    # and Adobe's own installer. Do not run upstream's remote setup script
+    # from here; let the user click Set up in the app.
+    warn "Neutron is BETA (beta 2, Dec 2026): expect rough edges and breakage when Adobe updates. It needs a Wayland session, a Vulkan GPU (NVIDIA/AMD/Intel), 32-bit libraries and your own legally licensed Adobe CC subscription. It includes no Adobe software and is not affiliated with Adobe."
+    warn "Only download Neutron/Collider from neutronproject.org or github.com/Nico-LaFoucate — a fake copy on GitHub distributes malware."
+
+    step "Neutron prerequisites (AppImage, 32-bit libs, cabextract)" \
+        dnf -y install python3 cabextract fuse fuse-libs glibc.i686 \
+        libwayland-client.so.0 libwayland-egl.so.1 libxkbcommon.so.0 \
+        libxkbregistry.so.0 libfreetype.so.6 libfontconfig.so.1 libgnutls.so.30 \
+        libX11.so.6 libXext.so.6 libxcb.so.1 libxcb-randr.so.0 libXrender.so.1 \
+        libXrandr.so.2 libXi.so.6 libXcursor.so.1 libXfixes.so.3 libXcomposite.so.1
+    if has_amd_gpu; then
+        step_soft "AMD OpenCL for Premiere/Photoshop (Mesa)" dnf -y install mesa-libOpenCL
+    fi
+    if has_intel_gpu; then
+        step_soft "Intel OpenCL + media driver" \
+            dnf -y install intel-opencl intel-compute-runtime intel-media-driver
+    fi
+
+    step "Collider launcher (latest AppImage, SHA-256 verified)" \
+        install_latest_github_appimage_user "Nico-LaFoucate/Collider" \
+        "-x86_64.AppImage" "$REAL_HOME/AppImages/Collider.AppImage"
+
+    local group
+    group=$(id -gn "$REAL_USER")
+    install -d -o "$REAL_USER" -g "$group" -m 0755 "$REAL_HOME/.local/bin"
+    ln -sfn "$REAL_HOME/AppImages/Collider.AppImage" "$REAL_HOME/.local/bin/collider"
+
+    ok "First run: open Collider (~/.local/bin/collider or ~/AppImages/Collider.AppImage) and click 'Set up'. Setup downloads Neutron's engine/Wine runtime, Mud Hut and Adobe's installer (~3 GB), then adds Collider to your app menu."
+    ok "Install Photoshop/Premiere/After Effects inside Collider (from Adobe with your subscription, or from an offline/existing Windows install). Dynamic Link works when Premiere and After Effects share a prefix."
+    ok "Updates: Collider > Update Neutron and its Adobe app update checks; update-all does not refresh Neutron/Collider."
 }
 
 # ---------------------------------------------------------------------------

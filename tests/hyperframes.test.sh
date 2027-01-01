@@ -20,7 +20,7 @@ bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 assert_contains "$SCRIPT" 'hyperframes_node_ok() {'
 assert_contains "$SCRIPT" 'section_hyperframes() {'
 assert_contains "$SCRIPT" '[hyperframes]="HyperFrames — HTML-to-MP4 motion graphics CLI + agent skills (npm)"'
-assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft"'
+assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft neutron"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]filmcraft[[:space:]]hyperframes[[:space:]]drift([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'hyperframes must be an optional section between filmcraft and drift'
 fi

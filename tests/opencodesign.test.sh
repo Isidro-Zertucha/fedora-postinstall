@@ -20,7 +20,7 @@ bash -n "$SCRIPT" || fail 'script has a bash syntax error'
 assert_contains "$SCRIPT" 'section_opencodesign() {'
 assert_contains "$SCRIPT" 'install_latest_github_rpm "OpenCoworkAI/open-codesign" "-x64.rpm" "open-codesign.rpm"'
 assert_contains "$SCRIPT" '[opencodesign]="Open CoDesign — local-first AI design workbench (latest RPM, SHA-256 verified)"'
-assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft"'
+assert_contains "$SCRIPT" '"vlc easyeffects aptx streaming ytdlgui limusic gimp inkscape krita filmcraft hyperframes drift audacity blender drawio upscayl photos opencodesign artcraft neutron"'
 if ! grep -Eq '^OPTIONAL_SECTIONS=.*[[:space:]]opencodesign([[:space:]]|\)|$)' "$SCRIPT"; then
     fail 'opencodesign must be an optional section'
 fi
